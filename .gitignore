@@ -84,3 +84,12 @@ tmp/
 # ==============================
 
 docker-compose.override.yml
+
+# Test results and coverage
+TestResults/
+coverage/
+*.trx
+coverage.cobertura.xml
+
+# TypeScript build cache
+*.tsbuildinfo
