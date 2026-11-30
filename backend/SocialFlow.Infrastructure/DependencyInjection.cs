@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Options;
 using SocialFlow.Infrastructure.Configuration;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
@@ -25,13 +26,13 @@ public static class DependencyInjection
                 "DefaultConnection is required.")
             .ValidateOnStart();
 
-        var connectionString =
-            configuration.GetConnectionString("DefaultConnection")
-            ?? throw new InvalidOperationException(
-                "DefaultConnection is missing.");
+        services.AddDbContext<ApplicationDbContext>((ServiceProvider, options) =>
+        {
+            var databaseOptions = ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
 
-        services.AddDbContext<ApplicationDbContext>(
-            options => options.UseNpgsql(connectionString));
+            options.UseNpgsql(databaseOptions.DefaultConnection);
+        });
+
 
         services
             .AddIdentity<ApplicationUser, IdentityRole<Guid>>()
