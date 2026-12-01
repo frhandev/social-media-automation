@@ -4,6 +4,7 @@ using SocialFlow.API.ErrorHandling;
 using SocialFlow.Application;
 using SocialFlow.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,8 +30,11 @@ builder.Services.AddProblemDetails(options =>
                 problem.Status
                 ?? context.HttpContext.Response.StatusCode;
 
+
             problem.Extensions["code"] = status switch
             {
+                StatusCodes.Status400BadRequest
+                    when problem is ValidationProblemDetails => "VALIDATION_FAILED",
                 StatusCodes.Status400BadRequest => "BAD_REQUEST",
                 StatusCodes.Status401Unauthorized => "UNAUTHORIZED",
                 StatusCodes.Status403Forbidden => "FORBIDDEN",
@@ -48,6 +52,8 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(
      new AutoValidateAntiforgeryTokenAttribute()
     );
+
+    options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
 });
 
 

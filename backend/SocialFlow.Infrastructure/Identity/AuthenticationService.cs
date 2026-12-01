@@ -1,0 +1,76 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using SocialFlow.Application.Authentication;
+using SocialFlow.Application.Authentication.DTOs;
+
+namespace SocialFlow.Infrastructure.Identity;
+
+public class AuthenticationService(
+    UserManager<ApplicationUser> userManager
+) : IAuthenticationService
+{
+    public async Task<AuthenticationResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var email = request.Email.Trim();
+        var userId = Guid.NewGuid();
+
+        var user = new ApplicationUser
+        {
+            Id = userId,
+            FullName = request.FullName.Trim(),
+            Email = email,
+            UserName = userId.ToString("N"),
+            EmailConfirmed = false,
+        };
+
+        IdentityResult result;
+
+        try
+        {
+            result = await userManager.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException postgres
+                && postgres.SqlState == PostgresErrorCodes.UniqueViolation
+                && postgres.ConstraintName == "EmailIndex")
+        {
+            return new AuthenticationResult(null, "EMAIL_ALREADY_EXISTS");
+        }
+
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(error => error.Code == "DuplicateEmail"))
+            {
+                return new AuthenticationResult(null, "EMAIL_ALREADY_EXISTS");
+            }
+
+            var errors = result.Errors
+                .GroupBy(error =>
+                    error.Code.StartsWith("Password",
+                        StringComparison.Ordinal)
+                        ? "password"
+                        : "registration")
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Select(error =>
+                        error.Code.StartsWith("Password",
+                            StringComparison.Ordinal)
+                            ? error.Description
+                            : "Invalid registration data.")
+                        .Distinct()
+                        .ToArray());
+
+            return new AuthenticationResult(null, "VALIDATION_FAILED", errors);
+        }
+
+        return new AuthenticationResult(
+            new UserResponse(
+                user.Id,
+                user.FullName,
+                user.Email!,
+                user.EmailConfirmed));
+    }
+}

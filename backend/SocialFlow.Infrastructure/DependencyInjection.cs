@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using SocialFlow.Application.Authentication;
 using SocialFlow.Infrastructure.Configuration;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
@@ -35,6 +36,8 @@ public static class DependencyInjection
 
 
         services.AddSocialFlowIdentity(isDevelopment);
+
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

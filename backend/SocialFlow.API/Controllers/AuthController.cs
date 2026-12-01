@@ -1,24 +1,77 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SocialFlow.Application.Authentication;
 using SocialFlow.Application.Authentication.DTOs;
 
 namespace SocialFlow.API.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public class AuthController(IAntiforgery antiforgery) : ControllerBase
+public class AuthController(
+    IAntiforgery antiforgery,
+    IAuthenticationService authenticationService)
+    : ControllerBase
 {
     [AllowAnonymous]
     [HttpGet("csrf")]
     [ResponseCache(
         NoStore = true,
-        Location = ResponseCacheLocation.None
-    )]
+        Location = ResponseCacheLocation.None)]
     public ActionResult<CsrfResponse> GetCsrfToken()
     {
-        var tokens = antiforgery.GetAndStoreTokens(HttpContext);
+        var tokens =
+            antiforgery.GetAndStoreTokens(HttpContext);
 
         return Ok(new CsrfResponse(tokens.RequestToken!));
+    }
+
+    [AllowAnonymous]
+    [HttpPost("register")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<UserResponse>> Register(
+        RegisterRequest request,
+        CancellationToken cancellationToken)
+    {
+        var result =
+            await authenticationService.RegisterAsync(
+                request,
+                cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return StatusCode(
+                StatusCodes.Status201Created,
+                result.User);
+        }
+
+        if (result.ErrorCode == "EMAIL_ALREADY_EXISTS")
+        {
+            var problem = ProblemDetailsFactory.CreateProblemDetails(
+                HttpContext,
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Unable to register with this email.");
+
+            problem.Extensions["code"] = "EMAIL_ALREADY_EXISTS";
+
+            return Conflict(problem);
+        }
+
+        if (result.Errors is not null)
+        {
+            foreach (var field in result.Errors)
+            {
+                foreach (var error in field.Value)
+                {
+                    ModelState.AddModelError(
+                        field.Key,
+                        error);
+                }
+            }
+        }
+
+        return ValidationProblem(ModelState);
     }
 }
