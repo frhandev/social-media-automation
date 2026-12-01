@@ -197,4 +197,194 @@ public class LoginTests : IAsyncLifetime
             HttpStatusCode.Unauthorized,
             session.StatusCode);
     }
+
+
+    [Fact]
+    public async Task Login_FiveFailures_LocksAccount()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var response = await client.PostAsJsonAsync(
+                "/api/v1/auth/login",
+                new LoginRequest
+                {
+                    Email = Email,
+                    Password = "WrongPassword123!"
+                });
+
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                response.StatusCode);
+        }
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await userManager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+
+            Assert.True(await userManager.IsLockedOutAsync(user));
+
+            Assert.NotNull(user.LockoutEnd);
+
+            Assert.InRange(
+                user.LockoutEnd.Value,
+                DateTimeOffset.UtcNow.AddMinutes(14),
+                DateTimeOffset.UtcNow.AddMinutes(16));
+        }
+
+        var lockedResponse = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            lockedResponse.StatusCode);
+
+        // Simulate lockout expiration without waiting 15 minutes.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var userManager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await userManager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+
+            var result = await userManager.SetLockoutEndDateAsync(
+                user, DateTimeOffset.UtcNow.AddMinutes(-1));
+
+            Assert.True(result.Succeeded);
+        }
+
+        var unlockedResponse = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            unlockedResponse.StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Login_Success_ResetsFailedAttemptCount()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        for (var i = 0; i < 2; i++)
+        {
+            var failed = await client.PostAsJsonAsync(
+                "/api/v1/auth/login",
+                new LoginRequest
+                {
+                    Email = Email,
+                    Password = "WrongPassword123!"
+                });
+
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                failed.StatusCode);
+        }
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await manager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+            Assert.Equal(2, user.AccessFailedCount);
+        }
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var verificationScope =
+            factory.Services.CreateScope();
+
+        var userManager = verificationScope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var verifiedUser =
+            await userManager.FindByEmailAsync(Email);
+
+        Assert.NotNull(verifiedUser);
+        Assert.Equal(0, verifiedUser.AccessFailedCount);
+    }
+
+
+    [Fact]
+    public async Task Login_ExceedingLimit_ReturnsTooManyRequests()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        for (var i = 0; i < 10; i++)
+        {
+            var response = await client.PostAsJsonAsync(
+                "/api/v1/auth/login",
+                new LoginRequest
+                {
+                    Email = $"unknown{i}@example.com",
+                    Password = Password
+                });
+
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                response.StatusCode);
+        }
+
+        // Untrusted forwarded IP must not bypass the limiter.
+        client.DefaultRequestHeaders.Add(
+            "X-Forwarded-For", "192.0.2.10");
+
+        var rejected = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        Assert.True(rejected.Headers.Contains("Retry-After"));
+
+        var problem = await rejected.Content
+            .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+
+        Assert.Equal(
+            "RATE_LIMITED",
+            problem.GetProperty("code").GetString());
+
+        var session = await client.GetAsync(
+            "/api/v1/test/session");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            session.StatusCode);
+    }
 }

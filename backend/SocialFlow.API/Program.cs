@@ -5,6 +5,7 @@ using SocialFlow.Application;
 using SocialFlow.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using SocialFlow.API.Configuration;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -77,6 +78,8 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.Domain = null;
 });
 
+builder.Services.AddSocialFlowRateLimiting();
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
@@ -87,7 +90,12 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseRouting();
+
 app.UseAuthentication();
+
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 app.MapHealthChecks("/api/v1/health/live",

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SocialFlow.API.Configuration;
 using SocialFlow.Application.Authentication;
 using SocialFlow.Application.Authentication.DTOs;
 
@@ -28,6 +30,7 @@ public class AuthController(
 
     [AllowAnonymous]
     [HttpPost("register")]
+    [EnableRateLimiting(RateLimitingConfiguration.RegisterPolicy)]
     [ResponseCache(
         NoStore = true,
         Location = ResponseCacheLocation.None)]
@@ -77,6 +80,7 @@ public class AuthController(
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitingConfiguration.LoginPolicy)]
     [ResponseCache(
         NoStore = true,
         Location = ResponseCacheLocation.None)]

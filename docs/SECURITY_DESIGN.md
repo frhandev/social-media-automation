@@ -1,6 +1,6 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-**Task:** #22 design only · **Baseline:** `main` `a89903237de5` · **Status:** security decisions proposed, not implemented/tested.  
+**Task:** #22 design baseline · Updated through #24.08 (Account Lockout & Rate Limiting) · **Baseline:** `main` `a89903237de5` · **Status:** authentication code reviewed through #24.07; #24.08 local suite reported 22/22 passed, with GitHub review pending. Other controls remain design proposals unless explicitly marked implemented.  
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md)
 
 ## 1. Threat model and security objectives
@@ -11,16 +11,16 @@
 
 Security objectives: deny cross-workspace reads/writes; make credential theft harder; prevent unauthorized/premature publishing; distinguish transient, permanent and ambiguous external failures; never overstate what a job achieved; recover safely from process restarts.
 
-| Priority | Threat | Mitigation and test |
-|---|---|---|
+| Priority | Threat                                  | Mitigation and test                                                                                                    |
+| -------- | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | Critical | Workspace ID swap exposes other tenants | Validate membership server-side on **every** route and nested resource; composite tenant FKs; two-workspace IDOR suite |
-| Critical | OAuth token leakage | Encrypted at rest / KMS, no secrets in JSON/logs/queue args, least-privilege scopes, rotate keys |
-| Critical | Unapproved or duplicate upload | Explicit approval, owner role, idempotency key, DB unique/lease, resumable reconciliation; injected crash tests |
-| High | Session hijack or CSRF | HttpOnly Secure cookie, anti-forgery header, SameSite, session invalidation, Origin/Fetch Metadata checks |
-| High | OAuth login/link CSRF and replay | High-entropy one-time state, PKCE where supported, bind to user+workspace+short expiry, atomic consume |
-| High | Malicious upload | Stream limits, MIME inspection, random object keys, isolated transcoding, antivirus if required |
-| High | Credential stuffing / brute force | Rate limits, Identity lockout, generic auth error, email confirmation, alerting |
-| Medium | User sees false success | Distinct scheduled/queued/publishing/published/needs_review; confirmed remote ID needed |
+| Critical | OAuth token leakage                     | Encrypted at rest / KMS, no secrets in JSON/logs/queue args, least-privilege scopes, rotate keys                       |
+| Critical | Unapproved or duplicate upload          | Explicit approval, owner role, idempotency key, DB unique/lease, resumable reconciliation; injected crash tests        |
+| High     | Session hijack or CSRF                  | HttpOnly Secure cookie, anti-forgery header, SameSite, session invalidation, Origin/Fetch Metadata checks              |
+| High     | OAuth login/link CSRF and replay        | High-entropy one-time state, PKCE where supported, bind to user+workspace+short expiry, atomic consume                 |
+| High     | Malicious upload                        | Stream limits, MIME inspection, random object keys, isolated transcoding, antivirus if required                        |
+| High     | Credential stuffing / brute force       | Rate limits, Identity lockout, generic auth error, email confirmation, alerting                                        |
+| Medium   | User sees false success                 | Distinct scheduled/queued/publishing/published/needs_review; confirmed remote ID needed                                |
 
 ## 2. Authentication decision: cookies, not browser-stored JWTs
 
@@ -34,7 +34,7 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 `app.example.test` is an **illustrative hostname**, not a deployed domain. Route `/api` through a trusted reverse proxy or verified Next.js rewrite that forwards cookies and anti-forgery headers safely. Browser fetches same-origin `/api/v1/...`; cross-origin credential configuration is unnecessary for production.
 
 - **ASP.NET Core Identity** backed by EF Core/PostgreSQL. Configure `IdentityUser<Guid>` for UUID IDs; Identity's PasswordHasher, security stamp, failed-attempt lockout and reset-token providers. Do not implement raw SHA or manually store passwords.
-- **Session cookie:** `__Host-socialflow=<opaque server-protected ticket>`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, **no Domain**. Use a short sliding expiration window (proposed 8h idle, max 7d absolute via additional server-side session tracking/revocation); enforce rotation/revalidation after password reset, role removal and sensitive actions. Actual deployment policy reviewed before coding.
+- **Session cookie:** `__Host-socialflow=<opaque server-protected ticket>`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, **no Domain**. Login uses a non-persistent cookie and an eight-hour authentication-ticket expiration with sliding renewal configured. The proposed seven-day absolute lifetime, additional server-side session tracking/revocation and revalidation after password reset, role removal and sensitive actions remain pending. Production cookie and key-ring configuration must be verified before deployment.
 - Avoid access/refresh JWT in `localStorage`, `sessionStorage` or Next.js public runtime config. Access to Identity session is via protected cookie only.
 - Backend must have a durable ASP.NET Core **Data Protection key ring** shared across instances and survive restarts. Keys at rest protected. Invalidation/revocation policy must be proven, not assumed from deleting the browser cookie alone.
 - Login and registration contracts are JSON; register does **not** implicitly login. Use `POST /auth/login`; unauthenticated browsing remains possible for landing/auth screens; authenticated pages eventually enforce `/auth/me` and redirect on `401`.
@@ -46,7 +46,7 @@ JWT in JavaScript-accessible storage increases token theft impact from XSS and c
 
 ## 3. CSRF, CORS, HTTP and endpoint policies
 
-- Antiforgery token bootstrapped via `GET /api/v1/auth/csrf`; bind it to an anti-forgery cookie/session; Next.js submits opaque token as `X-CSRF-TOKEN` on every unsafe request, including anonymous register/login (login CSRF matters). Use built-in ASP.NET Core antiforgery facilities with integration tests.
+- Antiforgery token bootstrapped via `GET /api/v1/auth/csrf`; bind it to an anti-forgery cookie/session; Next.js submits opaque token as `X-CSRF-TOKEN` on every unsafe request, including anonymous register/login (login CSRF matters). The built-in ASP.NET Core antiforgery implementation uses a global MVC `AutoValidateAntiforgeryTokenAttribute`, a separate HttpOnly/SameSite=Strict cookie (`socialflow-csrf-dev` in development; `__Host-socialflow-csrf` in production), and integration tests for missing, invalid and valid tokens. Obtain a fresh request token after changes in authentication state. Authenticated CSRF and production browser verification remain pending.
 - Authenticate first as appropriate, then validate CSRF and authorization; unsafe GET endpoints are forbidden. Standard OAuth callback GET is a narrow exception: it must validate the one-time state and intended actor/workspace, and should redirect via `303` without exposing code/tokens in page content/logging.
 - Enforce `Origin` / Fetch Metadata as defense in depth where feasible; `SameSite=Lax` is not a complete CSRF solution. Never rely on CORS to prevent CSRF.
 - Production browser calls stay same-origin; if cross-origin is needed for local development, configure **specific** origin(s) and `AllowCredentials` deliberately; never `AllowAnyOrigin` + credentials. Prefer local `/api` proxy to match production.
@@ -60,17 +60,17 @@ References: [Microsoft CSRF guidance](https://learn.microsoft.com/en-us/aspnet/c
 
 **Server-resolved identity:** verify authenticated `user_id`, then lookup active `WorkspaceMembers(user_id, X-Workspace-Id)` before controller/service accesses data. There is **no** implicit trust in a workspace supplied by a client, a claim that has gone stale, or a post/media ID. Query and mutate with `(workspace_id,id)`; ensure child FKs preserve workspace consistency. On membership revocation, invalidate affected sessions/claims/caches or resolve membership fresh for sensitive operations.
 
-| Action | Anonymous | Member | Admin | Owner |
-|---|---|---|---|---|
-| Register / login | Yes | Yes | Yes | Yes |
-| List own workspaces | No | Yes | Yes | Yes |
-| View workspace posts/media/status | No | Yes | Yes | Yes |
-| Create/edit drafts | No | Later (permissioned) | Later | Yes (MVP) |
-| Upload media | No | Later (permissioned) | Later | Yes (MVP) |
-| Connect/disconnect YouTube OAuth | No | No | Later | Yes (MVP) |
-| Approve/schedule/retry/cancel publication | No | No | Later | Yes (MVP) |
-| Change workspace role/members | No | No | Later | Owner (later feature) |
-| Read token ciphertext / worker secrets | No | No | No | **No** (backend worker only) |
+| Action                                    | Anonymous | Member               | Admin | Owner                        |
+| ----------------------------------------- | --------- | -------------------- | ----- | ---------------------------- |
+| Register / login                          | Yes       | Yes                  | Yes   | Yes                          |
+| List own workspaces                       | No        | Yes                  | Yes   | Yes                          |
+| View workspace posts/media/status         | No        | Yes                  | Yes   | Yes                          |
+| Create/edit drafts                        | No        | Later (permissioned) | Later | Yes (MVP)                    |
+| Upload media                              | No        | Later (permissioned) | Later | Yes (MVP)                    |
+| Connect/disconnect YouTube OAuth          | No        | No                   | Later | Yes (MVP)                    |
+| Approve/schedule/retry/cancel publication | No        | No                   | Later | Yes (MVP)                    |
+| Change workspace role/members             | No        | No                   | Later | Owner (later feature)        |
+| Read token ciphertext / worker secrets    | No        | No                   | No    | **No** (backend worker only) |
 
 Owners are not allowed to access another owner's workspace by guessing IDs. Forbidden workspace selection returns `403`; missing/foreign resource within authorized workspace returns `404`. Service-to-service worker contexts use explicit tenant and scoped service permissions; never impersonate a frontend user without traceability.
 
@@ -99,18 +99,39 @@ Official Google references: [OAuth server app](https://developers.google.com/ide
 
 ## 7. Rate limiting, abuse controls and session policy
 
-| Surface | Initial policy proposal | Response and logging |
-|---|---|---|
-| `/auth/login` | 5 failed attempts/15 min per normalized account + conservative IP bucket; use Identity lockout | `429` with `Retry-After`, **generic** login error and no account enumeration |
-| `/auth/register` | 5/1h per IP, spam checks as necessary | `429`, no password logging |
-| `/auth/forgot-password` and resend confirmation | 3/1h per account and IP, generic response regardless of account existence | `202` generic and throttling, avoid enumeration via timing/details |
-| YouTube OAuth connect/callback | 10 connects/hour per user/workspace; tight callback expiry and replay detection | Denied/expired state logged as hashed identifier only |
-| Media upload | Per-user concurrent upload limit, per-workspace byte quota; configurable 1 GiB max per file | `413`/`429`, clean abandoned bytes |
-| Schedule/publish/retry | Per-workspace/user limits and YouTube quota-aware admission | `429`/`409`, idempotent acceptance; no blind retries on quota failure |
+### Implemented design through #24.08 (local verification reported)
 
-These numbers are **initial proposals**, not proven production-safe constants. Apply limits behind trusted forwarding headers (do not accept spoofed arbitrary `X-Forwarded-For`), with sensible backoff and monitoring. A distributed limiter needs shared state if multiple API instances are deployed.
+| Surface / control        | Policy                                                                                                         | Response and logging                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Identity account lockout | 5 failed password attempts on an existing lockout-enabled account; 15-minute lockout; `lockoutOnFailure: true` | Generic `401 INVALID_CREDENTIALS` for wrong password, unknown account or locked account when login executes; never log credentials |
+| `/auth/login`            | `auth-login`: 10 requests per fixed 1-minute window per observed connection IP                                 | `429 RATE_LIMITED`, `Retry-After` when available                                                                                   |
+| `/auth/register`         | `auth-register`: 5 requests per fixed 1-hour window per observed connection IP                                 | `429 RATE_LIMITED`, `Retry-After` when available; no account creation for rejected request                                         |
 
-Sessions and security stamps: log out by invalidating server-side session where supported; revoke on password reset/role removal; rotate session identifier after login/elevation; guard against session fixation. Report sign-in failures without echoing the submitted password/email in raw logs.
+Account lockout is distinct from request throttling. Identity persists `AccessFailedCount`, `LockoutEnabled`, and `LockoutEnd` in PostgreSQL. Successful sign-in resets the failed-attempt counter under the current policy; a locked account remains denied until expiry. Five failed attempts is a count threshold, not a rolling 15-minute observation window. No new migration is needed. Lockout protects an individual account but can be abused to deny access to a victim; it does not prevent password spraying across accounts.
+
+The #24.08 `RateLimitingConfiguration` design uses ASP.NET Core `AddRateLimiter`, independent named fixed-window policies, automatic replenishment, and `QueueLimit = 0`. `UseRateLimiter` is placed after `UseRouting` and `UseAuthentication`, before `UseAuthorization` and MVC antiforgery/action execution. `[EnableRateLimiting]` selects the policy for login and registration. All admitted requests count, including invalid JSON/DTO, CSRF failures, invalid credentials and successful operations. Over-limit requests are rejected before the action. A generic `application/problem+json` response contains status `429`, code `RATE_LIMITED`, trace ID, request path, and `Cache-Control: no-store`; `Retry-After` is a positive integer number of seconds if retry metadata is available. This response must not reveal account existence. Frontend header handling and user-facing cooldown remain planned.
+
+### Proxy trust, storage and production limitations
+
+- Partition by `HttpContext.Connection.RemoteIpAddress`, normalizing IPv4-mapped IPv6 addresses. Missing addresses use a shared `unknown` bucket. Do not directly accept arbitrary `X-Forwarded-For` headers as the key.
+- Next.js rewrites may cause ASP.NET Core to see only the proxy address; different browsers can share the same quota. This is an observed-connection limit, not verified per-client IP protection in production. Configure trusted proxy/network addresses, forwarding limits and header sanitization at the edge, restrict direct backend access, and verify end-user address resolution in the actual deployment before relying on per-client quotas.
+- Request counters are in-process, are reset on API restart, and are not shared across replicas. Fixed windows permit boundary bursts; NAT/shared IPs can cause false positives. Distributed storage/edge limits, monitoring, backoff and appropriate thresholds are future deployment decisions.
+- Generic login failures reduce response-based enumeration but not timing-based enumeration (unknown users can skip password hashing); explicit duplicate-registration `409` also discloses registered emails. Review disclosure policy, password-hash timing behavior, abuse monitoring, intentional account lockout and distributed credential attacks before public deployment.
+
+### Remaining proposed limits (not implemented by #24.08)
+
+| Surface                                         | Initial policy proposal                                                                     | Response and logging                                                  |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `/auth/forgot-password` and resend confirmation | 3/1h per account and IP, generic response regardless of account existence                   | `202` generic and throttling, avoid enumeration via timing/details    |
+| YouTube OAuth connect/callback                  | 10 connects/hour per user/workspace; tight callback expiry and replay detection             | Denied/expired state logged as hashed identifier only                 |
+| Media upload                                    | Per-user concurrent upload limit, per-workspace byte quota; configurable 1 GiB max per file | `413`/`429`, clean abandoned bytes                                    |
+| Schedule/publish/retry                          | Per-workspace/user limits and YouTube quota-aware admission                                 | `429`/`409`, idempotent acceptance; no blind retries on quota failure |
+
+All thresholds are initial policy values, not proven production-safe constants. The existing registration and login limits require no paid service. Additional controls need review when their endpoints are implemented.
+
+Sessions and security stamps: log out by invalidating server-side session where supported; revoke on password reset/role removal; rotate session identifier after login/elevation; guard against session fixation. Report sign-in failures without echoing the submitted password/email in raw logs. Full session revocation and absolute lifetime are not implemented yet.
+
+Reference: [ASP.NET Core rate limiting middleware](https://learn.microsoft.com/en-us/aspnet/core/performance/rate-limit?view=aspnetcore-10.0).
 
 ## 8. Publishing authorization, retry and uncertainty
 
@@ -139,28 +160,45 @@ Use `ProblemDetails` for `400/401/403/404/409/412/413/415/422/428/429/5xx`, with
 
 Hangfire dashboard and `/health/ready` must be protected or internal-only; public `/health/live` exposes no DB details. Use backups, encrypted storage, restricted DB credentials, key rotation and restore drills. Production readiness requires tests for privacy visibility and upload quotas on a permitted YouTube test account.
 
-## 11. Security acceptance test matrix (future implementation)
+## 11. Security acceptance test matrix and verification status
 
-| ID | Test scenario | Expected result |
-|---|---|---|
-| SEC-01 | User A sets `X-Workspace-Id` to B's workspace | `403` and no data, including nested resources |
-| SEC-02 | Authenticated user in W1 requests W2 post/media/publication ID | `404`, no existence leak |
-| SEC-03 | Missing/invalid CSRF token on authenticated POST/PATCH/DELETE | Rejected; no state change |
-| SEC-04 | Cookie present but invalid/expired Identity session | `401`; no protected data |
-| SEC-05 | Repeated bad password attempts | Lockout/rate limit, generic error |
-| SEC-06 | OAuth callback without/expired/reused state | Rejected; no connection created |
-| SEC-07 | OAuth callback from different user/session/workspace | Rejected; bind state to initiator |
-| SEC-08 | Revoked refresh token at worker execution | Account `expired`; fail safely without posting |
-| SEC-09 | Try to publish unready video, disconnected account or unapproved content | `422`/`409`; no queue job |
-| SEC-10 | Two simultaneous schedule requests with same idempotency key | One Publication, same accepted response |
-| SEC-11 | Reuse key with different payload | `409`, original operation unchanged |
-| SEC-12 | Worker dies after provider accepts upload but before DB update | Reconcile / `needs_review`; no blind second upload |
-| SEC-13 | Upload malicious type, oversized file, cross-tenant media ID | Rejected and private storage cleaned safely |
-| SEC-14 | Read public API, Hangfire args and structured logs | No password, OAuth token, presigned URL, upload session URI |
-| SEC-15 | Logout, password reset, membership revocation | Sessions/permissions become invalid according to documented TTL/refresh rule |
-| SEC-16 | Provider defaults to public, while user selected private | Explicit `privacyStatus=private` used; no unexpected public upload |
+| ID     | Test scenario                                                            | Expected result                                                                                        |
+| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| SEC-01 | User A sets `X-Workspace-Id` to B's workspace                            | `403` and no data, including nested resources                                                          |
+| SEC-02 | Authenticated user in W1 requests W2 post/media/publication ID           | `404`, no existence leak                                                                               |
+| SEC-03 | Missing/invalid CSRF token on authenticated POST/PATCH/DELETE            | Rejected; no state change                                                                              |
+| SEC-04 | Cookie present but invalid/expired Identity session                      | `401`; no protected data                                                                               |
+| SEC-05 | Repeated bad password attempts                                           | Lockout/rate limit, generic error; local #24.08 suite reported passing (implementation review pending) |
+| SEC-06 | OAuth callback without/expired/reused state                              | Rejected; no connection created                                                                        |
+| SEC-07 | OAuth callback from different user/session/workspace                     | Rejected; bind state to initiator                                                                      |
+| SEC-08 | Revoked refresh token at worker execution                                | Account `expired`; fail safely without posting                                                         |
+| SEC-09 | Try to publish unready video, disconnected account or unapproved content | `422`/`409`; no queue job                                                                              |
+| SEC-10 | Two simultaneous schedule requests with same idempotency key             | One Publication, same accepted response                                                                |
+| SEC-11 | Reuse key with different payload                                         | `409`, original operation unchanged                                                                    |
+| SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                     |
+| SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                            |
+| SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                            |
+| SEC-15 | Logout, password reset, membership revocation                            | Sessions/permissions become invalid according to documented TTL/refresh rule                           |
+| SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                     |
 
-All tests remain **Not run** in TASK #22; documentation is **not** evidence of a hardened or operational system.
+All acceptance tests were **Not run** at the #22 design baseline. By #24.08, the developer reports local authentication integration coverage, including partial SEC-03/SEC-04 coverage and SEC-05 lockout/request-limiting scenarios. Full authenticated CSRF, invalid/expired ticket, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
+
+### Local verification through #24.08
+
+| Test group                        | Passed (expected group counts from lesson) |
+| --------------------------------- | -----------------------------------------: |
+| Backend foundation                |                                          5 |
+| CSRF                              |                                          3 |
+| Registration + registration quota |                                          7 |
+| Login + lockout + login quota     |                                          7 |
+| **Total**                         |                                     **22** |
+
+```text
+Test summary: total: 22, failed: 0, succeeded: 22, skipped: 0, duration: 28.0s
+Build succeeded in 30.3s
+```
+
+The four #24.08 cases specified in the lesson cover account lockout and simulated expiry, reset of the failed-attempt counter after valid login, login request quota (including ignored untrusted forwarding header and no authenticated session), and registration quota (including independent login quota and no persisted user). The developer supplied the aggregate local result; individual new test bodies and CI results have not been independently verified. Real Next.js/browser traffic, window replenishment over elapsed time, multi-instance behavior, and real per-client IP separation are not established by this test summary.
 
 ## 12. Residual risks and decisions needing explicit sign-off
 
@@ -171,4 +209,7 @@ All tests remain **Not run** in TASK #22; documentation is **not** evidence of a
 5. YouTube requested scopes, quotas, privacy defaults and Google OAuth verification rules must be revalidated at implementation/deployment time. Current official docs (November 2026) differ from many older tutorials.
 6. No browser test, penetration test, database migration or secret-scanning CI was executed during this documentation-only task.
 
-**Implementation may start only after reviewing the four #22 documents together, including the named outstanding decisions.**
+7. Request limits are currently per process and may collapse to a shared proxy bucket. Trusted forwarding, direct-backend restrictions, production HTTPS and real-browser verification are deployment gates.
+8. Login timing differences, duplicate-registration enumeration, intentional lockout abuse and potentially sensitive raw exception logging remain outstanding. Session revocation, durable Data Protection key storage and additional endpoint limits must be completed or explicitly risk-assessed before production.
+
+**Historical #22 gate:** review all four planning documents together, including outstanding decisions. Authentication implementation has since started; the updated status above distinguishes local verification from production readiness.

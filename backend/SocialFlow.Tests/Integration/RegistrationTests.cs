@@ -188,4 +188,52 @@ public class RegistrationTests : IAsyncLifetime
         Assert.Equal(
             HttpStatusCode.BadRequest, response.StatusCode);
     }
+
+
+    [Fact]
+    public async Task Register_ExceedingLimit_ReturnsTooManyRequests()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        for (var i = 0; i < 5; i++)
+        {
+            var response = await client.PostAsJsonAsync(
+                "/api/v1/auth/register",
+                CreateRequest(password: "123"));
+
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                response.StatusCode);
+        }
+
+        var rejected = await client.PostAsJsonAsync(
+            "/api/v1/auth/register",
+            CreateRequest());
+
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        Assert.True(rejected.Headers.Contains("Retry-After"));
+
+        var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = "unknown@example.com",
+                Password = "ExamplePass123!"
+            });
+
+        // Login has a separate rate-limiting policy.
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            login.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        Assert.Equal(0, await db.Users.CountAsync());
+    }
 }
