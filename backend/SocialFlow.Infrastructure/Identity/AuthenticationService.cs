@@ -7,7 +7,8 @@ using SocialFlow.Application.Authentication.DTOs;
 namespace SocialFlow.Infrastructure.Identity;
 
 public class AuthenticationService(
-    UserManager<ApplicationUser> userManager
+    UserManager<ApplicationUser> userManager,
+    SignInManager<ApplicationUser> signInManager
 ) : IAuthenticationService
 {
     public async Task<AuthenticationResult> RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -64,6 +65,39 @@ public class AuthenticationService(
                         .ToArray());
 
             return new AuthenticationResult(null, "VALIDATION_FAILED", errors);
+        }
+
+        return new AuthenticationResult(
+            new UserResponse(
+                user.Id,
+                user.FullName,
+                user.Email!,
+                user.EmailConfirmed));
+    }
+
+    public async Task<AuthenticationResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByEmailAsync(
+            request.Email.Trim()
+        );
+
+        if (user is null)
+        {
+            return new AuthenticationResult(null, "INVALID_CREDENTIALS");
+        }
+
+        var result = await signInManager.PasswordSignInAsync(
+            user,
+            request.Password,
+            isPersistent: false,
+            lockoutOnFailure: true
+        );
+
+        if (!result.Succeeded)
+        {
+            return new AuthenticationResult(null, "INVALID_CREDENTIALS");
         }
 
         return new AuthenticationResult(

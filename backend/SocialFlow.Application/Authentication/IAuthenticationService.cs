@@ -9,4 +9,9 @@ public interface IAuthenticationService
         RegisterRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<AuthenticationResult> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default
+    );
 }

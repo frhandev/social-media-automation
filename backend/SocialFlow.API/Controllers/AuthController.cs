@@ -74,4 +74,31 @@ public class AuthController(
 
         return ValidationProblem(ModelState);
     }
+
+    [AllowAnonymous]
+    [HttpPost("login")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<UserResponse>> Login(
+        LoginRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var result = await authenticationService.LoginAsync(request, cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return Ok(result.User);
+        }
+
+        var problem = ProblemDetailsFactory.CreateProblemDetails(
+            HttpContext,
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "Invalid email or password.");
+
+        problem.Extensions["code"] = "INVALID_CREDENTIALS";
+
+        return Unauthorized(problem);
+    }
 }
