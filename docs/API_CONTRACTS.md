@@ -1,7 +1,7 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design only · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
-**Status:** proposed contracts; **no endpoints are implemented** in this task.  
+**Task:** #22 design baseline · Updated through #24.06 (Register API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
+**Status:** CSRF and registration endpoints implemented in the authentication branch; other authentication and business endpoints remain planned unless separately implemented. Registration code reviewed; post-fix test results not independently verified.  
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
 ## 1. Wire protocol and invariants
@@ -22,109 +22,141 @@
 
 Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP); `Publisher` owner for MVP, potentially extended later; `WS` requires `X-Workspace-Id`; `{id}` UUID.
 
-| HTTP | Endpoint (prefix `/api/v1`) | Auth | Request DTO / purpose | Success | Scope |
-|---|---|---|---|---|---|
-| GET | `/auth/csrf` | Public | Issue antiforgery token | 200 `CsrfResponse` | MVP |
-| POST | `/auth/register` | Public + CSRF | `RegisterRequest` | 201 `UserResponse`; cookie behavior documented | MVP |
-| POST | `/auth/login` | Public + CSRF | `LoginRequest` | 200 `UserResponse` + cookie | MVP |
-| POST | `/auth/logout` | User + CSRF | none | 204 | MVP |
-| GET | `/auth/me` | User | none | 200 `UserResponse` | MVP |
-| POST | `/auth/forgot-password` | Public + CSRF | `ForgotPasswordRequest` | 202 generic acknowledgment | MVP if email delivery configured |
-| POST | `/auth/reset-password` | Public + CSRF | `ResetPasswordRequest` | 204 | MVP if email delivery configured |
-| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 | MVP if email delivery configured |
-| POST | `/auth/resend-confirmation` | Public + CSRF | `{email}` | 202 generic acknowledgment | MVP if email delivery configured |
-| GET | `/workspaces` | User | page/pageSize | 200 `Paged<WorkspaceResponse>` | MVP |
-| POST | `/workspaces` | User + CSRF | `CreateWorkspaceRequest` | 201 `WorkspaceResponse` | MVP |
-| GET | `/workspaces/{id}` | User, member | workspace ID | 200 `WorkspaceResponse` | MVP |
-| PATCH | `/workspaces/{id}` | Owner + CSRF | `UpdateWorkspaceRequest`, If-Match | 200 `WorkspaceResponse` | Later |
-| GET | `/workspaces/{id}/members` | Owner, WS | page/pageSize | 200 `Paged<MemberResponse>` | Later |
-| POST | `/workspaces/{id}/members` | Owner + CSRF, WS | invitation/role DTO | 202 | Later |
-| PATCH | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS | `ChangeRoleRequest`, If-Match | 200 | Later |
-| GET | `/media` | User, WS | page, status, type, search, sort | 200 `Paged<MediaResponse>` | MVP |
-| POST | `/media` | Publisher + CSRF, WS | streamed multipart `file` | 201/202 `MediaResponse` | MVP |
-| GET | `/media/{id}` | User, WS | ID | 200 `MediaResponse` | MVP |
-| GET | `/media/{id}/download-url` | User, WS | ID | 200 `{url,expiresAtUtc}` short-lived private URL | MVP |
-| DELETE | `/media/{id}` | Owner + CSRF, WS | ID, If-Match | 204 (eligible only) | Later |
-| GET | `/posts` | User, WS | page, search, status, platform, from/to | 200 `Paged<PostSummaryResponse>` | MVP |
-| POST | `/posts` | Publisher + CSRF, WS | `CreatePostRequest` | 201 `PostDetailResponse` | MVP |
-| GET | `/posts/{id}` | User, WS | ID | 200 `PostDetailResponse` | MVP |
-| PATCH | `/posts/{id}` | Publisher + CSRF, WS | `UpdatePostRequest`, If-Match | 200 `PostDetailResponse` | MVP |
-| DELETE | `/posts/{id}` | Owner + CSRF, WS | ID, If-Match | 204 for eligible unsubmitted draft | Later |
-| GET | `/social-accounts` | User, WS | platform, status | 200 `SocialAccountResponse[]` | MVP |
-| POST | `/social-accounts/youtube/connect` | Owner + CSRF, WS | `{returnPath}` allowlisted | 200 `AuthorizationUrlResponse` | MVP |
-| GET | `/integrations/youtube/callback` | Signed OAuth state | Google `code,state` or `error,state` | 303 to allowlisted frontend route | MVP |
-| DELETE | `/social-accounts/{id}` | Owner + CSRF, WS | disconnect/revoke | 204 | MVP |
-| POST | `/posts/{id}/schedule` | Publisher + CSRF, WS | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse` | MVP |
-| POST | `/posts/{id}/publish` | Publisher + CSRF, WS | `PublishPostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse` | MVP |
-| GET | `/publications` | User, WS | page, postId, platform, status, dateFrom/dateTo | 200 `Paged<PublicationResponse>` | MVP |
-| GET | `/publications/{id}` | User, WS | ID | 200 `PublicationDetailResponse` incl. attempts | MVP |
-| POST | `/publications/{id}/retry` | Publisher + CSRF, WS | `RetryPublicationRequest` + Idempotency-Key | 202 `PublicationResponse` | MVP |
-| POST | `/publications/{id}/cancel` | Publisher + CSRF, WS | `{reason?}` + If-Match | 202 `PublicationResponse` | MVP |
-| PATCH | `/publications/{id}/schedule` | Publisher + CSRF, WS | `{scheduledAtUtc}` + If-Match | 200 `PublicationResponse` | Later |
-| GET | `/analytics/overview` | User, WS | from, to, platform | 200 `AnalyticsOverviewResponse` | Later |
-| GET | `/analytics/daily` | User, WS | from, to, platform, postId | 200 `AnalyticsDailyResponse[]` | Later |
-| GET | `/analytics/top-posts` | User, WS | from, to, platform, limit<=20 | 200 `TopPostResponse[]` | Later |
-| GET | `/health/live` | Infrastructure | no private data | 200 | MVP |
-| GET | `/health/ready` | Internal/ops only | DB, queue and storage checks | 200/503 | MVP |
+| HTTP   | Endpoint (prefix `/api/v1`)         | Auth                 | Request DTO / purpose                              | Success                                          | Scope                            |
+| ------ | ----------------------------------- | -------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
+| GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                |
+| POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                |
+| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + cookie                      | MVP                              |
+| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204                                              | MVP                              |
+| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP                              |
+| POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP if email delivery configured |
+| POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204                                              | MVP if email delivery configured |
+| POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204                                              | MVP if email delivery configured |
+| POST   | `/auth/resend-confirmation`         | Public + CSRF        | `{email}`                                          | 202 generic acknowledgment                       | MVP if email delivery configured |
+| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | MVP                              |
+| POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse`                          | MVP                              |
+| GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | MVP                              |
+| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS     | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Later                            |
+| GET    | `/workspaces/{id}/members`          | Owner, WS            | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                            |
+| POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS     | invitation/role DTO                                | 202                                              | Later                            |
+| PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS     | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                            |
+| GET    | `/media`                            | User, WS             | page, status, type, search, sort                   | 200 `Paged<MediaResponse>`                       | MVP                              |
+| POST   | `/media`                            | Publisher + CSRF, WS | streamed multipart `file`                          | 201/202 `MediaResponse`                          | MVP                              |
+| GET    | `/media/{id}`                       | User, WS             | ID                                                 | 200 `MediaResponse`                              | MVP                              |
+| GET    | `/media/{id}/download-url`          | User, WS             | ID                                                 | 200 `{url,expiresAtUtc}` short-lived private URL | MVP                              |
+| DELETE | `/media/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 (eligible only)                              | Later                            |
+| GET    | `/posts`                            | User, WS             | page, search, status, platform, from/to            | 200 `Paged<PostSummaryResponse>`                 | MVP                              |
+| POST   | `/posts`                            | Publisher + CSRF, WS | `CreatePostRequest`                                | 201 `PostDetailResponse`                         | MVP                              |
+| GET    | `/posts/{id}`                       | User, WS             | ID                                                 | 200 `PostDetailResponse`                         | MVP                              |
+| PATCH  | `/posts/{id}`                       | Publisher + CSRF, WS | `UpdatePostRequest`, If-Match                      | 200 `PostDetailResponse`                         | MVP                              |
+| DELETE | `/posts/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 for eligible unsubmitted draft               | Later                            |
+| GET    | `/social-accounts`                  | User, WS             | platform, status                                   | 200 `SocialAccountResponse[]`                    | MVP                              |
+| POST   | `/social-accounts/youtube/connect`  | Owner + CSRF, WS     | `{returnPath}` allowlisted                         | 200 `AuthorizationUrlResponse`                   | MVP                              |
+| GET    | `/integrations/youtube/callback`    | Signed OAuth state   | Google `code,state` or `error,state`               | 303 to allowlisted frontend route                | MVP                              |
+| DELETE | `/social-accounts/{id}`             | Owner + CSRF, WS     | disconnect/revoke                                  | 204                                              | MVP                              |
+| POST   | `/posts/{id}/schedule`              | Publisher + CSRF, WS | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse`                           | MVP                              |
+| POST   | `/posts/{id}/publish`               | Publisher + CSRF, WS | `PublishPostRequest` + If-Match + Idempotency-Key  | 202 `ScheduleResponse`                           | MVP                              |
+| GET    | `/publications`                     | User, WS             | page, postId, platform, status, dateFrom/dateTo    | 200 `Paged<PublicationResponse>`                 | MVP                              |
+| GET    | `/publications/{id}`                | User, WS             | ID                                                 | 200 `PublicationDetailResponse` incl. attempts   | MVP                              |
+| POST   | `/publications/{id}/retry`          | Publisher + CSRF, WS | `RetryPublicationRequest` + Idempotency-Key        | 202 `PublicationResponse`                        | MVP                              |
+| POST   | `/publications/{id}/cancel`         | Publisher + CSRF, WS | `{reason?}` + If-Match                             | 202 `PublicationResponse`                        | MVP                              |
+| PATCH  | `/publications/{id}/schedule`       | Publisher + CSRF, WS | `{scheduledAtUtc}` + If-Match                      | 200 `PublicationResponse`                        | Later                            |
+| GET    | `/analytics/overview`               | User, WS             | from, to, platform                                 | 200 `AnalyticsOverviewResponse`                  | Later                            |
+| GET    | `/analytics/daily`                  | User, WS             | from, to, platform, postId                         | 200 `AnalyticsDailyResponse[]`                   | Later                            |
+| GET    | `/analytics/top-posts`              | User, WS             | from, to, platform, limit<=20                      | 200 `TopPostResponse[]`                          | Later                            |
+| GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
+| GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
 
-**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, decide in implementation whether it issues a session immediately or requires verified email and separate login; the **contract here chooses no automatic login** and `201 UserResponse`, followed by explicit login. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users.
+**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login once the login endpoint is implemented. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not implemented in #24.06.
 
 ## 3. Core DTO shapes and validation
 
 ### Authentication & workspace
 
-| DTO | Fields and validation |
-|---|---|
-| `CsrfResponse` | `csrfToken: string` opaque, non-secret session-bound anti-forgery token |
-| `RegisterRequest` | `fullName` 1–120 chars; `email` syntactically valid, max 254, normalized/unique; `password` per Identity strength policy (initial min 12), `confirmPassword` checked only client-side/server DTO may ignore; never echo password |
-| `LoginRequest` | `email`, `password` required; generic failure messages; rate-limit by IP/account |
-| `UserResponse` | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps** |
-| `ForgotPasswordRequest` | `email`; always generic 202 to avoid enumeration |
-| `ResetPasswordRequest` | `email`, `resetToken`, `newPassword`; short-lived single-use Identity reset token (bound to security stamp); never log token |
-| `ConfirmEmailRequest` | `userId`, `confirmationToken`; validate short-lived token and user, prevent leaking it in logs; no automatic OAuth linkage |
-| `CreateWorkspaceRequest` | `name` 1–120; optional `timeZone` valid IANA ID, defaults Europe/Istanbul |
-| `WorkspaceResponse` | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc` |
-| `UpdateWorkspaceRequest` | optional `name`, `timeZone`; at least one field; If-Match required |
-| `MemberResponse` | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?` |
+| DTO                      | Fields and validation                                                                                                                                                                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CsrfResponse`           | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
+| `RegisterRequest`        | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
+| `LoginRequest`           | `email`, `password` required; generic failure messages; rate-limit by IP/account                                                                                                                                                                                                                                                               |
+| `UserResponse`           | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
+| `ForgotPasswordRequest`  | `email`; always generic 202 to avoid enumeration                                                                                                                                                                                                                                                                                               |
+| `ResetPasswordRequest`   | `email`, `resetToken`, `newPassword`; short-lived single-use Identity reset token (bound to security stamp); never log token                                                                                                                                                                                                                   |
+| `ConfirmEmailRequest`    | `userId`, `confirmationToken`; validate short-lived token and user, prevent leaking it in logs; no automatic OAuth linkage                                                                                                                                                                                                                     |
+| `CreateWorkspaceRequest` | `name` 1–120; optional `timeZone` valid IANA ID, defaults Europe/Istanbul                                                                                                                                                                                                                                                                      |
+| `WorkspaceResponse`      | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`                                                                                                                                                                                                                                                                         |
+| `UpdateWorkspaceRequest` | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
+| `MemberResponse`         | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
 ### Media, post and content
 
-| DTO | Fields and validation |
-|---|---|
-| `MediaResponse` | `id`, `originalFilename`, `type`, `mimeType`, `sizeBytes`, `status`, `durationMs?`, `width?`, `height?`, `uploadedAtUtc`, `version`; **no storageKey** |
-| `CreatePostRequest` | `title` 1–200; `description?` ≤5000; `mediaId?` UUID within workspace, `platformContents` array (can be empty for draft) |
-| `UpdatePostRequest` | partial `title`,`description`,`mediaId`,`platformContents`; only draft/ready; `version` check; changing approved content requires explicit new approval in future |
-| `PlatformContentDto` | `platform` enum youtube/tiktok/instagram, `title?`, `body`, `tags: string[]`, `callToAction?`; uniquely one entry/platform; on YouTube publish title 1–100, description ≤5000, tags provider limits enforced by YouTube adapter |
-| `PostSummaryResponse` | `id`, `title`, `mediaId?`, `platforms`, `createdAtUtc`, `scheduledAtUtc?`, `displayStatus` derived, `version` |
-| `PostDetailResponse` | summary + `description`, `workflowStatus`, `platformContents`, `publications: PublicationResponse[]`, `updatedAtUtc` |
-| `SocialAccountResponse` | `id`, `platform`, `displayName`, `providerAccountId` (public channel id only), `status`, `scopes` non-secret, `lastVerifiedAtUtc?`; never credentials |
-| `AuthorizationUrlResponse` | `authorizationUrl` limited to trusted Google origin and short-lived state; must not be persisted in logs |
+| DTO                        | Fields and validation                                                                                                                                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MediaResponse`            | `id`, `originalFilename`, `type`, `mimeType`, `sizeBytes`, `status`, `durationMs?`, `width?`, `height?`, `uploadedAtUtc`, `version`; **no storageKey**                                                                          |
+| `CreatePostRequest`        | `title` 1–200; `description?` ≤5000; `mediaId?` UUID within workspace, `platformContents` array (can be empty for draft)                                                                                                        |
+| `UpdatePostRequest`        | partial `title`,`description`,`mediaId`,`platformContents`; only draft/ready; `version` check; changing approved content requires explicit new approval in future                                                               |
+| `PlatformContentDto`       | `platform` enum youtube/tiktok/instagram, `title?`, `body`, `tags: string[]`, `callToAction?`; uniquely one entry/platform; on YouTube publish title 1–100, description ≤5000, tags provider limits enforced by YouTube adapter |
+| `PostSummaryResponse`      | `id`, `title`, `mediaId?`, `platforms`, `createdAtUtc`, `scheduledAtUtc?`, `displayStatus` derived, `version`                                                                                                                   |
+| `PostDetailResponse`       | summary + `description`, `workflowStatus`, `platformContents`, `publications: PublicationResponse[]`, `updatedAtUtc`                                                                                                            |
+| `SocialAccountResponse`    | `id`, `platform`, `displayName`, `providerAccountId` (public channel id only), `status`, `scopes` non-secret, `lastVerifiedAtUtc?`; never credentials                                                                           |
+| `AuthorizationUrlResponse` | `authorizationUrl` limited to trusted Google origin and short-lived state; must not be persisted in logs                                                                                                                        |
 
 ### Schedule and publications
 
-| DTO | Fields and validation |
-|---|---|
-| `SchedulePostRequest` | `scheduledAtUtc` future RFC3339 UTC, `targets: [{socialAccountId,platform}]` (MVP exactly one YouTube target), `privacyStatus: private/unlisted/public`, `approval: true`; server verifies media READY, account CONNECTED, YouTube content valid, membership and consent |
-| `PublishPostRequest` | same target/approval/visibility fields, without scheduledAtUtc; immediate queue, not synchronous network upload |
-| `ScheduleResponse` | `postId`, `publications: PublicationResponse[]`, `acceptedAtUtc`, `status: accepted` |
-| `PublicationResponse` | `id`, `postId`, `socialAccountId`, `platform`, `status`, `scheduledAtUtc?`, `publishedAtUtc?`, `providerPostId?`, `providerProcessingStatus?`, `attemptCount`, `version`, `lastErrorCode?`, `canRetry`, `canCancel` |
-| `PublicationDetailResponse` | `PublicationResponse` plus `attempts: AttemptResponse[]` (sanitized) and approved content summary; `needs_review` is a visible status |
-| `AttemptResponse` | `id`, `attemptNo`, `status`, `startedAtUtc`, `endedAtUtc?`, `errorCode?`, `sanitizedMessage?`, `retryable?`; **no session URI/token** |
-| `RetryPublicationRequest` | `acknowledgePreviousFailure: true`; only definitive retryable `failed` state, never `published/needs_review` without reconciliation |
+| DTO                         | Fields and validation                                                                                                                                                                                                                                                    |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `SchedulePostRequest`       | `scheduledAtUtc` future RFC3339 UTC, `targets: [{socialAccountId,platform}]` (MVP exactly one YouTube target), `privacyStatus: private/unlisted/public`, `approval: true`; server verifies media READY, account CONNECTED, YouTube content valid, membership and consent |
+| `PublishPostRequest`        | same target/approval/visibility fields, without scheduledAtUtc; immediate queue, not synchronous network upload                                                                                                                                                          |
+| `ScheduleResponse`          | `postId`, `publications: PublicationResponse[]`, `acceptedAtUtc`, `status: accepted`                                                                                                                                                                                     |
+| `PublicationResponse`       | `id`, `postId`, `socialAccountId`, `platform`, `status`, `scheduledAtUtc?`, `publishedAtUtc?`, `providerPostId?`, `providerProcessingStatus?`, `attemptCount`, `version`, `lastErrorCode?`, `canRetry`, `canCancel`                                                      |
+| `PublicationDetailResponse` | `PublicationResponse` plus `attempts: AttemptResponse[]` (sanitized) and approved content summary; `needs_review` is a visible status                                                                                                                                    |
+| `AttemptResponse`           | `id`, `attemptNo`, `status`, `startedAtUtc`, `endedAtUtc?`, `errorCode?`, `sanitizedMessage?`, `retryable?`; **no session URI/token**                                                                                                                                    |
+| `RetryPublicationRequest`   | `acknowledgePreviousFailure: true`; only definitive retryable `failed` state, never `published/needs_review` without reconciliation                                                                                                                                      |
 
 ### Analytics (deferred)
 
-| DTO | Fields and validation |
-|---|---|
+| DTO                         | Fields and validation                                                                                                                      |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AnalyticsOverviewResponse` | `period: {from,to,timeZone}`, `views`, `likes`, `comments`, `sharesAvailable`, `sharesMissingCount`, `engagementRate?` where no views→null |
-| `AnalyticsDailyResponse` | `date: YYYY-MM-DD`, `platform`, `publicationId`, `views`, `likes`, `comments`, `shares: number|null` |
-| `TopPostResponse` | `postId`, `title`, `platforms`, `views`, `engagements`, `engagementRate?` |
+| `AnalyticsDailyResponse`    | `date: YYYY-MM-DD`, `platform`, `publicationId`, `views`, `likes`, `comments`, `shares: number\|null`                                      |
+| `TopPostResponse`           | `postId`, `title`, `platforms`, `views`, `engagements`, `engagementRate?`                                                                  |
 
-**Frontend auth compatibility note:** the current registration UI enforces a lower minimum password length than the proposed server-side 12-character policy. Align the UI validation with the finalized Identity policy before enabling real registration. Likewise, frontend `/reset-password` and `/confirm-email` views must be added or adapted when a real email sender is configured.
+**Frontend auth compatibility note:** the current registration UI must be aligned with the implemented 12–128-character password policy and Identity complexity requirements before enabling real registration. The server remains authoritative. Align Login and Reset Password validation with the supported password length limit when implementing those endpoints. Likewise, frontend `/reset-password` and `/confirm-email` views must be added or adapted when a real email sender is configured.
 
 **Important frontend migration:** current Next.js `PostRow.status` is a demo aggregate; future API uses `displayStatus` derived from Publications. `mediaId`, IDs, publication IDs and platform content must remain consistent across Dashboard/Posts/Calendar/Publishing/Analytics. Replace mocked persistence and mocked auth only when server-backed endpoints exist.
 
 ## 4. Concrete request/response examples
+
+### 4.0 Register a user (#24.06)
+
+First call `GET /api/v1/auth/csrf` and retain the antiforgery cookie through the same-origin browser session. Send the returned `csrfToken` in `X-CSRF-TOKEN`.
+
+```http
+POST /api/v1/auth/register
+Content-Type: application/json
+X-CSRF-TOKEN: <antiforgery-token>
+Cookie: __Host-socialflow-csrf=<antiforgery-cookie>
+
+{
+  "fullName": "Alex Morgan",
+  "email": "alex@example.com",
+  "password": "ExamplePass123!"
+}
+```
+
+The cookie name shown is for HTTPS production. Local development uses `socialflow-csrf-dev`. All values in these examples are illustrative.
+
+Response `201 Created`:
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "fullName": "Alex Morgan",
+  "email": "alex@example.com",
+  "emailConfirmed": false
+}
+```
+
+Registration stores a user through ASP.NET Core Identity `UserManager.CreateAsync(user, password)`. The server trims the name and email, generates an internal username from the user's UUID, and relies on Identity for password hashing and email normalization. PostgreSQL enforces a unique `EmailIndex` on `NormalizedEmail`. No authentication cookie or JWT is issued, and no workspace is created automatically. The response must not include a password, password hash, security stamp, or authentication token. Registration and CSRF token responses are not cacheable.
 
 ### 4.1 Create workspace
 
@@ -139,10 +171,12 @@ Cookie: __Host-socialflow=<opaque-cookie>
 
 ```json
 {
-  "id":"f1b10111-98af-4a30-8629-9ed99c2ea111",
-  "name":"Creator Studio","timeZone":"Europe/Istanbul",
-  "currentUserRole":"owner","version":1,
-  "createdAtUtc":"2026-11-12T09:00:00Z"
+  "id": "f1b10111-98af-4a30-8629-9ed99c2ea111",
+  "name": "Creator Studio",
+  "timeZone": "Europe/Istanbul",
+  "currentUserRole": "owner",
+  "version": 1,
+  "createdAtUtc": "2026-11-12T09:00:00Z"
 }
 ```
 
@@ -163,11 +197,17 @@ Response `201 Created` if metadata is ready; otherwise `202 Accepted` if process
 
 ```json
 {
-  "id":"aa380989-30b3-44f1-b0bc-747350fa0001",
-  "originalFilename":"tutorial.mp4","type":"video",
-  "mimeType":"video/mp4","sizeBytes":104857600,
-  "status":"ready","durationMs":92000,"width":1920,"height":1080,
-  "uploadedAtUtc":"2026-11-12T09:01:00Z","version":1
+  "id": "aa380989-30b3-44f1-b0bc-747350fa0001",
+  "originalFilename": "tutorial.mp4",
+  "type": "video",
+  "mimeType": "video/mp4",
+  "sizeBytes": 104857600,
+  "status": "ready",
+  "durationMs": 92000,
+  "width": 1920,
+  "height": 1080,
+  "uploadedAtUtc": "2026-11-12T09:01:00Z",
+  "version": 1
 }
 ```
 
@@ -218,17 +258,25 @@ Content-Type: application/json
 
 ```json
 {
-  "postId":"35f073ad-53f6-4f64-bbeb-1e10f9012001",
-  "status":"accepted","acceptedAtUtc":"2026-11-12T09:10:00Z",
-  "publications":[{
-    "id":"93f83e45-ff84-4e9d-9bf7-59f1f0982002",
-    "postId":"35f073ad-53f6-4f64-bbeb-1e10f9012001",
-    "socialAccountId":"feae0133-0b18-4227-91ec-133d23162004",
-    "platform":"youtube","status":"scheduled",
-    "scheduledAtUtc":"2026-11-13T17:00:00Z",
-    "publishedAtUtc":null,"providerPostId":null,
-    "attemptCount":0,"version":1,"canRetry":false,"canCancel":true
-  }]
+  "postId": "35f073ad-53f6-4f64-bbeb-1e10f9012001",
+  "status": "accepted",
+  "acceptedAtUtc": "2026-11-12T09:10:00Z",
+  "publications": [
+    {
+      "id": "93f83e45-ff84-4e9d-9bf7-59f1f0982002",
+      "postId": "35f073ad-53f6-4f64-bbeb-1e10f9012001",
+      "socialAccountId": "feae0133-0b18-4227-91ec-133d23162004",
+      "platform": "youtube",
+      "status": "scheduled",
+      "scheduledAtUtc": "2026-11-13T17:00:00Z",
+      "publishedAtUtc": null,
+      "providerPostId": null,
+      "attemptCount": 0,
+      "version": 1,
+      "canRetry": false,
+      "canCancel": true
+    }
+  ]
 }
 ```
 
@@ -240,23 +288,32 @@ Response `202 Accepted`. This is **not** a claim that a video was published. Sch
 
 ```json
 {
-  "id":"93f83e45-ff84-4e9d-9bf7-59f1f0982002",
-  "postId":"35f073ad-53f6-4f64-bbeb-1e10f9012001",
-  "socialAccountId":"feae0133-0b18-4227-91ec-133d23162004",
-  "platform":"youtube","status":"failed",
-  "scheduledAtUtc":"2026-11-13T17:00:00Z",
-  "publishedAtUtc":null,"providerPostId":null,"providerProcessingStatus":null,
-  "attemptCount":1,"version":3,"lastErrorCode":"YOUTUBE_TEMPORARY_UNAVAILABLE",
-  "canRetry":true,"canCancel":false,
-  "attempts":[{
-    "id":"d8350e5b-2d98-4763-951e-b8161b2a3303",
-    "attemptNo":1,"status":"failed",
-    "startedAtUtc":"2026-11-13T17:00:03Z",
-    "endedAtUtc":"2026-11-13T17:00:08Z",
-    "errorCode":"YOUTUBE_TEMPORARY_UNAVAILABLE",
-    "sanitizedMessage":"Provider temporarily unavailable",
-    "retryable":true
-  }]
+  "id": "93f83e45-ff84-4e9d-9bf7-59f1f0982002",
+  "postId": "35f073ad-53f6-4f64-bbeb-1e10f9012001",
+  "socialAccountId": "feae0133-0b18-4227-91ec-133d23162004",
+  "platform": "youtube",
+  "status": "failed",
+  "scheduledAtUtc": "2026-11-13T17:00:00Z",
+  "publishedAtUtc": null,
+  "providerPostId": null,
+  "providerProcessingStatus": null,
+  "attemptCount": 1,
+  "version": 3,
+  "lastErrorCode": "YOUTUBE_TEMPORARY_UNAVAILABLE",
+  "canRetry": true,
+  "canCancel": false,
+  "attempts": [
+    {
+      "id": "d8350e5b-2d98-4763-951e-b8161b2a3303",
+      "attemptNo": 1,
+      "status": "failed",
+      "startedAtUtc": "2026-11-13T17:00:03Z",
+      "endedAtUtc": "2026-11-13T17:00:08Z",
+      "errorCode": "YOUTUBE_TEMPORARY_UNAVAILABLE",
+      "sanitizedMessage": "Provider temporarily unavailable",
+      "retryable": true
+    }
+  ]
 }
 ```
 
@@ -270,49 +327,84 @@ Example `422 Unprocessable Content`:
 
 ```json
 {
-  "type":"https://socialflow.example/problems/validation",
-  "title":"Validation failed",
-  "status":422,
-  "detail":"The request contains invalid fields.",
-  "instance":"/api/v1/posts/35f073ad-53f6-4f64-bbeb-1e10f9012001/schedule",
-  "code":"VALIDATION_FAILED",
-  "traceId":"00-77be72aa3fae4d7b-14ed1f949e220a77-01",
-  "errors":{"scheduledAtUtc":["Must be in the future."]}
+  "type": "https://socialflow.example/problems/validation",
+  "title": "Validation failed",
+  "status": 422,
+  "detail": "The request contains invalid fields.",
+  "instance": "/api/v1/posts/35f073ad-53f6-4f64-bbeb-1e10f9012001/schedule",
+  "code": "VALIDATION_FAILED",
+  "traceId": "00-77be72aa3fae4d7b-14ed1f949e220a77-01",
+  "errors": { "scheduledAtUtc": ["Must be in the future."] }
 }
 ```
 
 `socialflow.example` is an **illustrative placeholder**, not a deployed domain; replace it when implementation has a stable documentation URL.
 
+### Registration-specific errors (#24.06)
+
+| HTTP status               | Error code             | Condition                                                                                             |
+| ------------------------- | ---------------------- | ----------------------------------------------------------------------------------------------------- |
+| 400 Bad Request           | `VALIDATION_FAILED`    | Invalid registration DTO fields or Identity validation failures, including password policy violations |
+| 400 Bad Request           | `BAD_REQUEST`          | Missing or invalid CSRF token; generic bad request when no field-validation details are available     |
+| 409 Conflict              | `EMAIL_ALREADY_EXISTS` | Duplicate normalized email detected by Identity or the PostgreSQL `EmailIndex` unique constraint      |
+| 500 Internal Server Error | `INTERNAL_ERROR`       | Unexpected server failure; sanitized response                                                         |
+
+Example field-validation response (illustrative subset of ProblemDetails):
+
+```json
+{
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "errors": {
+    "password": ["Passwords must have at least one digit."]
+  }
+}
+```
+
+Example duplicate-email response (illustrative subset of ProblemDetails):
+
+```json
+{
+  "title": "Unable to register with this email.",
+  "status": 409,
+  "code": "EMAIL_ALREADY_EXISTS"
+}
+```
+
+The duplicate-email policy is case-insensitive through normalized email comparison. The explicit `409` response allows account enumeration and is a known residual risk; review the disclosure policy and implement registration abuse controls before public deployment. Rate limiting and concurrent registration tests remain pending. The `errors` property maps field names to arrays of error messages, not single strings. The frontend must use the stable `code` and field errors rather than depend on exact message wording.
+
 ### Standard endpoint-specific errors
 
-| Group | Validation / expected failure codes |
-|---|---|
-| Auth | 400 malformed, 401 invalid credentials/session, 403 unconfirmed account when needed, 409 duplicate email (registration policy), 429 login limits, 503 email delivery unavailable |
-| Workspace | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match |
-| Media | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable |
-| Posts | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match |
-| YouTube OAuth | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code |
-| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable |
-| Retry/cancel | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified |
-| Analytics | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are *not mapped* yet |
+| Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth             | 400 malformed or CSRF rejection (`BAD_REQUEST` for generic bad requests) / invalid registration fields (`VALIDATION_FAILED`), 401 invalid credentials/session, 403 unconfirmed account when needed, 409 duplicate email (`EMAIL_ALREADY_EXISTS`), 429 login limits, 503 email delivery unavailable |
+| Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                              |
+| Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                           |
+| Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                              |
+| YouTube OAuth    | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code                                                                 |
+| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable                                                                                         |
+| Retry/cancel     | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified                                                                                                                                                                      |
+| Analytics        | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are _not mapped_ yet                                                                                                                                                   |
 
-**Status conventions:** `400` malformed JSON/format; `401` missing auth; `403` denied workspace/role; `404` missing/foreign resource; `409` business/state/idempotency conflict; `412` stale ETag; `413` file too large; `415` unsupported media; `422` valid JSON but invalid business fields; `428` precondition required; `429` rate limited; `500` unexpected internal error; `502/503/504` upstream/service unavailable. `Retry-After` accompanies applicable 429/503 responses.
+**Status conventions:** `400` malformed JSON/format, invalid registration fields or missing/invalid CSRF; `401` missing auth; `403` denied workspace/role; `404` missing/foreign resource; `409` business/state/idempotency conflict; `412` stale ETag; `413` file too large; `415` unsupported media; `422` valid JSON but invalid business fields; `428` precondition required; `429` rate limited; `500` unexpected internal error; `502/503/504` upstream/service unavailable. `Retry-After` accompanies applicable 429/503 responses.
 
 ## 6. Filtering and Next.js screen mapping
 
-| Current UI screen | Planned API resource | Notes |
-|---|---|---|
-| Landing / Register / Login / Forgot password | `/auth/*` | Existing frontend auth is **UI only**; reset-password route may need adding |
-| Dashboard | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants |
-| Media | `/media` and `/media/{id}` | Wait for `ready`, disable selection otherwise |
-| Posts & post details | `/posts`, `/posts/{id}` | Use derived display status, show nested publication history |
-| Create Post wizard | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish` | One final approval; idempotency required; no fake save success |
-| Calendar | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection | Show past history accurately; timezone resolved server-side |
-| Social Accounts | `/social-accounts`, YouTube connect/callback/disconnect | MVP only real YouTube, other platforms stay explicitly preview-only |
-| Publishing | `/publications`, `/publications/{id}`, retry/cancel | Per-account publication and attempt states |
-| Analytics | `/analytics/*` | Deferred; mock stays visibly illustrative until actual source data exists |
-| Settings | `/auth/me`, `/workspaces`, `/workspaces/{id}` | Member management deferred |
+| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF and Register backend implemented; existing frontend auth is **UI only** until form integration; reset-password route may need adding |
+| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                        |
+| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                             |
+| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                               |
+| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                            |
+| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                               |
+| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                       |
+| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                |
+| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                 |
+| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Member management deferred                                                                                                                |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
-**No controllers, OpenAPI generator, network requests or API runtime were created during TASK #22.**
+**Registration integration tests (#24.06):** valid registration and password hash verification, duplicate normalized email and `EMAIL_ALREADY_EXISTS`, invalid email, short password, weak password, and missing CSRF. The duplicate-email ProblemDetails fix is present in commit `3a2bef9`; a successful post-fix full test run is not yet independently verified. Additional tests for concurrent registration, authenticated CSRF, rate limiting, and full browser integration remain pending.
+
+**Historical baseline:** no controllers, OpenAPI generator, network requests or API runtime were created during TASK #22. Implementation started in subsequent tasks.
