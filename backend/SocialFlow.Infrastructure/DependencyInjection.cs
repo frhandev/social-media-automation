@@ -1,5 +1,4 @@
 
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,7 +14,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        bool isDevelopment)
     {
         services.AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(
@@ -34,10 +34,7 @@ public static class DependencyInjection
         });
 
 
-        services
-            .AddIdentity<ApplicationUser, IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddDefaultTokenProviders();
+        services.AddSocialFlowIdentity(isDevelopment);
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(
