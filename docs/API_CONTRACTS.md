@@ -1,14 +1,14 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.06 (Register API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
-**Status:** CSRF and registration endpoints implemented in the authentication branch; other authentication and business endpoints remain planned unless separately implemented. Registration code reviewed; post-fix test results not independently verified.  
+**Task:** #22 design baseline · Updated through #24.07 (Login API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
+**Status:** CSRF, registration and login endpoints implemented and code-reviewed in `feature/authentication` (implementation reviewed at `f8655c7`). Local test results reported on 2026-12-01: 18 passed, 0 failed, 0 skipped. Remaining authentication and business endpoints are planned unless separately implemented.  
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
 ## 1. Wire protocol and invariants
 
 - All API calls from Next.js use same-origin `https://<app-host>/api/v1/*` routed by a trusted proxy to ASP.NET Core. JSON: `Content-Type: application/json`; media upload: `multipart/form-data` with streaming.
-- **Identity**: server-backed ASP.NET Core Identity session cookie (`HttpOnly`, Secure), sent automatically via same origin. No JWT in browser local storage. `GET /auth/me` exposes the current user, not secrets.
-- **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. OAuth callback uses one-time validated state.
+- **Identity**: ASP.NET Core Identity cookie authentication with an opaque, Data Protection-protected authentication ticket (`HttpOnly`, Secure in production), sent automatically via same origin. No JWT in browser local storage. Login issues a non-persistent browser session cookie. `GET /auth/me` is planned to expose the current user, not secrets. Server-side session tracking/revocation and an absolute session lifetime are not yet implemented.
+- **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. Obtain a fresh request token after successful login or logout because antiforgery validation depends on the authenticated identity. OAuth callback uses one-time validated state.
 - **Tenancy**: authenticated workspace-scoped endpoints require `X-Workspace-Id: <uuid>`. API validates an **active membership** and required role. No trust in a workspace ID merely because a user provided it. Auth and `GET /workspaces` do not require the header. For endpoints containing a workspace ID in the URL, it must equal the selected header workspace and pass membership authorization.
 - **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
 - **Pagination**: `page` starts at 1, `pageSize` defaults to 20 and max 100; stable sort by `createdAtUtc DESC,id DESC`; return `{items,page,pageSize,totalItems,totalPages}`. Validate query enums, integer bounds, and date ordering.
@@ -26,7 +26,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | ------ | ----------------------------------- | -------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
 | GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                |
 | POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                |
-| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + cookie                      | MVP                              |
+| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                |
 | POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204                                              | MVP                              |
 | GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP                              |
 | POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP if email delivery configured |
@@ -67,7 +67,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
 | GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
 
-**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login once the login endpoint is implemented. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not implemented in #24.06.
+**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not yet implemented as of #24.07.
 
 ## 3. Core DTO shapes and validation
 
@@ -77,7 +77,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CsrfResponse`           | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
 | `RegisterRequest`        | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
-| `LoginRequest`           | `email`, `password` required; generic failure messages; rate-limit by IP/account                                                                                                                                                                                                                                                               |
+| `LoginRequest`           | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; IP/account rate limiting planned for #24.08                                                                              |
 | `UserResponse`           | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
 | `ForgotPasswordRequest`  | `email`; always generic 202 to avoid enumeration                                                                                                                                                                                                                                                                                               |
 | `ResetPasswordRequest`   | `email`, `resetToken`, `newPassword`; short-lived single-use Identity reset token (bound to security stamp); never log token                                                                                                                                                                                                                   |
@@ -120,7 +120,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | `AnalyticsDailyResponse`    | `date: YYYY-MM-DD`, `platform`, `publicationId`, `views`, `likes`, `comments`, `shares: number\|null`                                      |
 | `TopPostResponse`           | `postId`, `title`, `platforms`, `views`, `engagements`, `engagementRate?`                                                                  |
 
-**Frontend auth compatibility note:** the current registration UI must be aligned with the implemented 12–128-character password policy and Identity complexity requirements before enabling real registration. The server remains authoritative. Align Login and Reset Password validation with the supported password length limit when implementing those endpoints. Likewise, frontend `/reset-password` and `/confirm-email` views must be added or adapted when a real email sender is configured.
+**Frontend auth compatibility note:** the current registration UI must be aligned with the implemented 12–128-character password policy and Identity complexity requirements before enabling real registration. The server remains authoritative. Align the login UI with the implemented `LoginRequest` validation (email required and max 254; password required and max 128). Align Reset Password validation with the supported password length limit when implementing that endpoint. Likewise, frontend `/reset-password` and `/confirm-email` views must be added or adapted when a real email sender is configured.
 
 **Important frontend migration:** current Next.js `PostRow.status` is a demo aggregate; future API uses `displayStatus` derived from Publications. `mediaId`, IDs, publication IDs and platform content must remain consistent across Dashboard/Posts/Calendar/Publishing/Analytics. Replace mocked persistence and mocked auth only when server-backed endpoints exist.
 
@@ -157,6 +157,52 @@ Response `201 Created`:
 ```
 
 Registration stores a user through ASP.NET Core Identity `UserManager.CreateAsync(user, password)`. The server trims the name and email, generates an internal username from the user's UUID, and relies on Identity for password hashing and email normalization. PostgreSQL enforces a unique `EmailIndex` on `NormalizedEmail`. No authentication cookie or JWT is issued, and no workspace is created automatically. The response must not include a password, password hash, security stamp, or authentication token. Registration and CSRF token responses are not cacheable.
+
+### 4.0.1 Sign in (#24.07)
+
+First call `GET /api/v1/auth/csrf` and retain the antiforgery cookie in the same-origin browser session. Send the returned request token in `X-CSRF-TOKEN`.
+
+```http
+POST /api/v1/auth/login
+Content-Type: application/json
+X-CSRF-TOKEN: <antiforgery-token>
+Cookie: __Host-socialflow-csrf=<antiforgery-cookie>
+
+{
+  "email": "alex@example.com",
+  "password": "ExamplePass123!"
+}
+```
+
+Response `200 OK` with `UserResponse`:
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "fullName": "Alex Morgan",
+  "email": "alex@example.com",
+  "emailConfirmed": false
+}
+```
+
+Illustrative production response header (HTTPS):
+
+```http
+Set-Cookie: __Host-socialflow=<opaque-protected-ticket>; Path=/; Secure; HttpOnly; SameSite=Lax
+```
+
+In development the authentication cookie is named `socialflow-dev`, the antiforgery cookie is named `socialflow-csrf-dev`, and `CookieSecurePolicy.SameAsRequest` applies. Production uses `__Host-socialflow` and `__Host-socialflow-csrf`, `SecurePolicy.Always`, `Path=/`, and no Domain attribute. The antiforgery cookie uses `HttpOnly` and `SameSite=Strict`; the authentication cookie uses `HttpOnly` and `SameSite=Lax`.
+
+**Implemented behavior:**
+
+- The service trims the email and uses `UserManager.FindByEmailAsync` for normalized lookup, then `SignInManager.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true)` for existing users.
+- Login verifies the stored password hash through Identity. Passwords are not returned, stored in plaintext or trimmed. The response excludes password hashes, security stamps and authentication tokens.
+- `isPersistent: false` produces a non-persistent browser session cookie (no Remember Me option). The authentication ticket has an eight-hour expiration with sliding renewal configured; a seven-day absolute session lifetime and server-side revocation are still planned.
+- Identity is configured for a lockout after five failed password attempts for lockout-enabled accounts, for 15 minutes. Login now enables failure counting; dedicated lockout and request rate-limiting tests are planned for #24.08. Request rate limiting is not implemented yet.
+- Unknown email, incorrect password and locked or otherwise unsuccessful Identity sign-in return the same `401 INVALID_CREDENTIALS` response for validly formed requests. This reduces response-based account enumeration but does not equalize timing differences. The registration-specific `409` disclosure remains a known residual risk.
+- Unconfirmed accounts may sign in under the current policy; confirmed email is still required before connecting/publishing in a public deployment. Those business endpoints and email confirmation are not implemented yet.
+- Login success returns `UserResponse` and an authentication cookie, not a JWT or a redirect. Successful login responses use `NoStore` and `ResponseCacheLocation.None`.
+- The browser retains the HttpOnly cookie automatically. Frontend code must obtain a fresh antiforgery request token after successful login. Keep authentication tickets out of localStorage and JavaScript state. Form integration and `/auth/me` remain planned.
 
 ### 4.1 Create workspace
 
@@ -373,38 +419,78 @@ Example duplicate-email response (illustrative subset of ProblemDetails):
 
 The duplicate-email policy is case-insensitive through normalized email comparison. The explicit `409` response allows account enumeration and is a known residual risk; review the disclosure policy and implement registration abuse controls before public deployment. Rate limiting and concurrent registration tests remain pending. The `errors` property maps field names to arrays of error messages, not single strings. The frontend must use the stable `code` and field errors rather than depend on exact message wording.
 
+### Login-specific errors (#24.07)
+
+| HTTP status               | Error code            | Condition                                                                                |
+| ------------------------- | --------------------- | ---------------------------------------------------------------------------------------- |
+| 400 Bad Request           | `VALIDATION_FAILED`   | Invalid or missing login DTO fields                                                      |
+| 400 Bad Request           | `BAD_REQUEST`         | Missing or invalid CSRF token; generic bad request without field-validation details      |
+| 401 Unauthorized          | `INVALID_CREDENTIALS` | Unknown email, incorrect password, locked account or other unsuccessful Identity sign-in |
+| 500 Internal Server Error | `INTERNAL_ERROR`      | Unexpected server failure; sanitized response                                            |
+
+Example invalid-credentials response (illustrative subset of ProblemDetails):
+
+```json
+{
+  "title": "Invalid email or password.",
+  "status": 401,
+  "code": "INVALID_CREDENTIALS"
+}
+```
+
+The controller creates ProblemDetails through `ProblemDetailsFactory` and assigns the stable `code` extension by dictionary indexer to avoid duplicate-key exceptions. Login failures must not expose which credential or account condition caused the failure. `429 Too Many Requests` and `Retry-After` handling are planned for #24.08, not implemented in #24.07.
+
 ### Standard endpoint-specific errors
 
-| Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth             | 400 malformed or CSRF rejection (`BAD_REQUEST` for generic bad requests) / invalid registration fields (`VALIDATION_FAILED`), 401 invalid credentials/session, 403 unconfirmed account when needed, 409 duplicate email (`EMAIL_ALREADY_EXISTS`), 429 login limits, 503 email delivery unavailable |
-| Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                              |
-| Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                           |
-| Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                              |
-| YouTube OAuth    | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code                                                                 |
-| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable                                                                                         |
-| Retry/cancel     | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified                                                                                                                                                                      |
-| Analytics        | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are _not mapped_ yet                                                                                                                                                   |
+| Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                                                                                                     |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth             | 400 malformed or CSRF rejection (`BAD_REQUEST` for generic bad requests) / invalid registration or login fields (`VALIDATION_FAILED`), 401 invalid login credentials (`INVALID_CREDENTIALS`) or missing/invalid session (`UNAUTHORIZED`), 403 unconfirmed account when needed, 409 duplicate email (`EMAIL_ALREADY_EXISTS`), 429 login limits (planned), 503 email delivery unavailable |
+| Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                                                                                                                   |
+| Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                                                                                                                |
+| Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                                                                                                                   |
+| YouTube OAuth    | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code                                                                                                                                                      |
+| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable                                                                                                                                                                              |
+| Retry/cancel     | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified                                                                                                                                                                                                                                                           |
+| Analytics        | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are _not mapped_ yet                                                                                                                                                                                                                                        |
 
-**Status conventions:** `400` malformed JSON/format, invalid registration fields or missing/invalid CSRF; `401` missing auth; `403` denied workspace/role; `404` missing/foreign resource; `409` business/state/idempotency conflict; `412` stale ETag; `413` file too large; `415` unsupported media; `422` valid JSON but invalid business fields; `428` precondition required; `429` rate limited; `500` unexpected internal error; `502/503/504` upstream/service unavailable. `Retry-After` accompanies applicable 429/503 responses.
+**Status conventions:** `400` malformed JSON/format, invalid registration/login fields or missing/invalid CSRF; `401` invalid credentials or missing/invalid auth; `403` denied workspace/role; `404` missing/foreign resource; `409` business/state/idempotency conflict; `412` stale ETag; `413` file too large; `415` unsupported media; `422` valid JSON but invalid business fields; `428` precondition required; `429` rate limited; `500` unexpected internal error; `502/503/504` upstream/service unavailable. `Retry-After` accompanies applicable 429/503 responses.
 
 ## 6. Filtering and Next.js screen mapping
 
-| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                     |
-| -------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF and Register backend implemented; existing frontend auth is **UI only** until form integration; reset-password route may need adding |
-| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                        |
-| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                             |
-| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                               |
-| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                            |
-| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                               |
-| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                       |
-| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                |
-| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                 |
-| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Member management deferred                                                                                                                |
+| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                   |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register and Login backend implemented; existing frontend auth forms are **UI only** until form integration; reset-password route may need adding |
+| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                      |
+| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                           |
+| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                             |
+| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                                          |
+| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                                             |
+| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                     |
+| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                              |
+| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                               |
+| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Member management deferred                                                                                                                              |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
-**Registration integration tests (#24.06):** valid registration and password hash verification, duplicate normalized email and `EMAIL_ALREADY_EXISTS`, invalid email, short password, weak password, and missing CSRF. The duplicate-email ProblemDetails fix is present in commit `3a2bef9`; a successful post-fix full test run is not yet independently verified. Additional tests for concurrent registration, authenticated CSRF, rate limiting, and full browser integration remain pending.
+**Registration integration tests (#24.06):** valid registration and password hash verification, duplicate normalized email and `EMAIL_ALREADY_EXISTS`, invalid email, short password, weak password, and missing CSRF. The duplicate-email ProblemDetails fix is present in commit `3a2bef9`. The full local suite reported after #24.07 passed all 18 tests, including these six registration cases. Additional tests for concurrent registration, authenticated CSRF, rate limiting, and full browser integration remain pending.
+
+**Login integration tests (#24.07):** four cases in `LoginTests.cs`: valid credentials (including normalized email lookup, unconfirmed account login, HttpOnly/SameSite cookie and protected endpoint access before/after login), wrong password, unknown email, and missing CSRF. Failed sign-in cases verify `401 INVALID_CREDENTIALS` and lack of authenticated access; the missing-CSRF case verifies `400` and lack of authenticated access. The protected `TestSessionController` is registered in the test host only; it is not a public application endpoint. Tests use PostgreSQL Testcontainers and `WebApplicationFactory` with automatic cookie handling and redirects disabled.
+
+**Local verification reported on 2026-12-01 (through #24.07):**
+
+| Test group                                     | Passed |
+| ---------------------------------------------- | -----: |
+| Backend foundation / database / error handling |      5 |
+| CSRF                                           |      3 |
+| Registration                                   |      6 |
+| Login                                          |      4 |
+| **Total**                                      | **18** |
+
+```text
+Test summary: total: 18, failed: 0, succeeded: 18, skipped: 0, duration: 21.9s
+Build succeeded in 24.0s
+```
+
+These results are from the developer's local test output supplied for review, not an independently executed CI run. GitHub code review at `f8655c7` found the Login implementation and test files consistent with #24.07; no combined commit statuses were returned. Browser/proxy behavior is not established by these in-process integration tests alone. Production HTTPS cookie behavior, real browser integration, authenticated CSRF token refresh, lockout/rate limiting tests, login timing mitigation, session revocation, and sanitization of sensitive exception logging remain outstanding before production readiness.
 
 **Historical baseline:** no controllers, OpenAPI generator, network requests or API runtime were created during TASK #22. Implementation started in subsequent tasks.
