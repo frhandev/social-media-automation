@@ -13,11 +13,11 @@ public class ApplicationDbContext(
     {
         base.OnModelCreating(modelBuilder);
 
-        modelBuilder.Entity<ApplicationUser> (entity =>
+        modelBuilder.Entity<ApplicationUser>(entity =>
         {
             entity.Property(e => e.FullName)
                 .IsRequired()
-                .HasMaxLength(100);
+                .HasMaxLength(120);
 
             entity.HasIndex(user => user.NormalizedEmail)
                 .IsUnique()
