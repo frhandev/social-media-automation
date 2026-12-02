@@ -122,4 +122,12 @@ public class AuthenticationService(
 
         return new UserResponse(user.Id, user.FullName, user.Email!, user.EmailConfirmed);
     }
+
+    public async Task LogoutAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await signInManager.SignOutAsync();
+    }
+    
 }

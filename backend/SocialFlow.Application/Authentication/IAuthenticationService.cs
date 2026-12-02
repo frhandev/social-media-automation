@@ -19,4 +19,6 @@ public interface IAuthenticationService
         Guid userId,
         CancellationToken cancellationToken = default
     );
+
+    Task LogoutAsync(CancellationToken cancellationToken = default);
 }

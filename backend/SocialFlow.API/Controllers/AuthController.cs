@@ -130,5 +130,17 @@ public class AuthController(
 
         return Ok(user);
     }
-    
+
+    [Authorize]
+    [HttpPost("logout")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult> Logout(CancellationToken cancellationToken)
+    {
+        await authenticationService.LogoutAsync(cancellationToken);
+
+        return NoContent();
+    }
+
 }
