@@ -387,4 +387,175 @@ public class LoginTests : IAsyncLifetime
             HttpStatusCode.Unauthorized,
             session.StatusCode);
     }
+
+
+    private async Task<HttpClient> CreateSignedInClientAsync()
+    {
+        var client = await CreateCsrfClientAsync();
+
+        var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+
+        return client;
+    }
+
+
+    [Fact]
+    public async Task Me_WithoutCookie_ReturnsUnauthorized()
+    {
+        using var client = CreateClient();
+
+        var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+
+        Assert.True(
+            response.Headers.CacheControl?.NoStore == true);
+
+        var problem = await response.Content
+            .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+
+        Assert.Equal(
+            "UNAUTHORIZED",
+            problem.GetProperty("code").GetString());
+    }
+
+
+    [Fact]
+    public async Task Me_Authenticated_ReturnsCurrentUser()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var user = await response.Content
+            .ReadFromJsonAsync<UserResponse>();
+
+        Assert.NotNull(user);
+        Assert.Equal(Email, user.Email);
+        Assert.Equal("Alex Morgan", user.FullName);
+        Assert.False(user.EmailConfirmed);
+
+        Assert.True(
+            response.Headers.CacheControl?.NoStore == true);
+
+        var json = await response.Content
+            .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+
+        var fields = json.EnumerateObject()
+            .Select(property => property.Name)
+            .OrderBy(name => name)
+            .ToArray();
+
+        Assert.Equal(
+            new[] { "email", "emailConfirmed", "fullName", "id" },
+            fields);
+    }
+
+
+    [Fact]
+    public async Task Me_InvalidCookie_ReturnsUnauthorized()
+    {
+        using var client = factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                HandleCookies = false,
+                AllowAutoRedirect = false
+            });
+
+        client.DefaultRequestHeaders.TryAddWithoutValidation(
+            "Cookie",
+            "socialflow-dev=invalid-ticket");
+
+        var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+    }
+
+
+    [Fact]
+    public async Task Me_ReturnsUpdatedUserData()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await manager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+
+            user.FullName = "Updated Name";
+            user.EmailConfirmed = true;
+
+            var result = await manager.UpdateAsync(user);
+
+            Assert.True(result.Succeeded);
+        }
+
+        var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var currentUser = await response.Content
+            .ReadFromJsonAsync<UserResponse>();
+
+        Assert.NotNull(currentUser);
+        Assert.Equal("Updated Name", currentUser.FullName);
+        Assert.True(currentUser.EmailConfirmed);
+    }
+
+
+    [Fact]
+    public async Task Me_DeletedUser_ReturnsUnauthorized()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await manager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+
+            var result = await manager.DeleteAsync(user);
+
+            Assert.True(result.Succeeded);
+        }
+
+        var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+    }
+
 }

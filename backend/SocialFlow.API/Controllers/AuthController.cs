@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -105,4 +106,29 @@ public class AuthController(
 
         return Unauthorized(problem);
     }
+
+    [Authorize]
+    [HttpGet("me")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<UserResponse>> Me(CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+        if (!Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized();
+        }
+
+        var user = await authenticationService.GetCurrentUserAsync(userId, cancellationToken);
+
+        if (user is null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(user);
+    }
+    
 }

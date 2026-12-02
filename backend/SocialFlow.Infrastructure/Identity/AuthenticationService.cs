@@ -107,4 +107,19 @@ public class AuthenticationService(
                 user.Email!,
                 user.EmailConfirmed));
     }
+
+
+    public async Task<UserResponse?> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        return new UserResponse(user.Id, user.FullName, user.Email!, user.EmailConfirmed);
+    }
 }

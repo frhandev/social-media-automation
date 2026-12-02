@@ -14,4 +14,9 @@ public interface IAuthenticationService
         LoginRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<UserResponse?> GetCurrentUserAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default
+    );
 }

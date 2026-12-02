@@ -92,6 +92,21 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/v1/auth"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+
+            return Task.CompletedTask;
+        });
+    }
+
+    await next(context);
+});
+
 app.UseAuthentication();
 
 app.UseRateLimiter();
