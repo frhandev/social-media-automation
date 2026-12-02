@@ -121,7 +121,11 @@ public class LoginTests : IAsyncLifetime
         Assert.Equal(Email, user.Email);
         Assert.False(user.EmailConfirmed);
 
-        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie").Where(value => value.StartsWith("socialflow-dev=")));
+        var cookie = Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+                value => value.StartsWith(
+                    "socialflow-dev=",
+                    StringComparison.Ordinal));
 
         Assert.Contains(
             "httponly", cookie.ToLowerInvariant());

@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline · Updated through #24.10 (Logout API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.10 (Logout API) is implemented in `0190b91` and locally verified on 2026-12-02. Final GitHub code review is pending.
+**Status:** Task #24.10 (Logout API) is implemented and locally verified as of 2026-12-02. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0` and the integration tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`. Final closure is pending review of the latest corrective commit.
 
 Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
 
@@ -609,7 +609,7 @@ CI verification is unconfirmed. The targeted build reported one warning. Its tex
 
 **Logout integration tests (#24.10):** Seven cases in `LoginTests.cs` cover authenticated sign-out (empty `204`, no redirect, no-store, expiring authentication cookie and subsequent `/auth/me` rejection), no authentication cookie, missing CSRF token, invalid CSRF token, reuse of an anonymous token after login, a repeat logout after sign-out, and successful login again with a fresh anonymous token.
 
-**Developer-reported local verification for #24.10 (2026-12-02)**
+**Earlier developer-reported local verification for #24.10 (2026-12-02)**
 
 | Run | Passed / total | Failed | Skipped | Test duration | Build and test command duration |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -618,7 +618,20 @@ CI verification is unconfirmed. The targeted build reported one warning. Its tex
 
 Frontend ESLint, TypeScript type checking, and the Next.js production build all passed. These results were reported by the developer from local runs. CI verification is unconfirmed.
 
-Source inspection found that xUnit2031 still applies to `Login_ValidCredentials_CreatesSession` in `LoginTests.cs`. Its cookie assertion passes a LINQ `Where` result to `Assert.Single`. The new logout cookie assertion uses the predicate overload. [xUnit2031 rule](https://xunit.net/xunit.analyzers/rules/xUnit2031)
+**Final developer-reported local verification for #24.10 (2026-12-02)**
+
+The developer reported a successful build server shutdown followed by sequential clean (1.2s), restore (0.8s), and non-incremental build (7.3s). The build reported zero errors and zero warnings.
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Targeted logout integration tests | 7/7 | 0 | 0 | 25.7s | 26.0s |
+| Full backend regression | 34/34 | 0 | 0 | 52.5s | 52.8s |
+
+**xUnit2031 resolved locally.** In the reviewed test commit, the login cookie assertion in `Login_ValidCredentials_CreatesSession` passed a LINQ `Where` result to `Assert.Single`. Source inspection confirmed that the corrected `LoginTests.cs` passes the predicate directly to the `Assert.Single` overload. The final local non-incremental build reported zero warnings. [xUnit2031 rule](https://xunit.net/xunit.analyzers/rules/xUnit2031)
+
+An earlier test run encountered a transient infrastructure failure because `SocialFlow.API.deps.json` was missing. The failure did not recur after running clean, restore, rebuild, and tests sequentially. The underlying cause of the missing file remains unconfirmed.
+
+These are developer-reported local results. Independent CI verification remains unconfirmed.
 
 **Historical local verification reported through #24.08:**
 
