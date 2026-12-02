@@ -1,7 +1,8 @@
 # SocialFlow AI — REST API Contracts v1
 
 **Task:** #22 design baseline · Updated through #24.09 (Current User API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
-**Status:** CSRF, registration, login and request rate limiting code reviewed through #24.08 (`076427a`). Current User API and auth no-store middleware are present at `bdcbb83`; subsequent local fixes and the five passing targeted tests were reported by the developer on 2026-12-02. The final fixes await GitHub review and a full post-fix 27-test run. Other authentication and business endpoints remain planned unless separately implemented.  
+**Status:** Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
+
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
 ## 1. Wire protocol and invariants
@@ -9,7 +10,7 @@
 - All API calls from Next.js use same-origin `https://<app-host>/api/v1/*` routed by a trusted proxy to ASP.NET Core. JSON: `Content-Type: application/json`; media upload: `multipart/form-data` with streaming.
 - **Identity**: ASP.NET Core Identity cookie authentication with an opaque, Data Protection-protected authentication ticket (`HttpOnly`, Secure in production), sent automatically via same origin. No JWT in browser local storage. Login issues a non-persistent browser session cookie. `GET /auth/me` resolves the authenticated user ID from the protected identity and returns current database-backed profile data, not secrets. Server-side session tracking/revocation and an absolute session lifetime are not yet implemented.
 - **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. Obtain a fresh request token after successful login or logout because antiforgery validation depends on the authenticated identity. OAuth callback uses one-time validated state.
-- **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user; no caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. Explicit cookie challenge/forbid handlers are intended to return `401`/`403` without a `Location` header; the local fixes await GitHub review.
+- **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user. No caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. The reviewed cookie challenge and forbid handlers return `401` and `403`, respectively, without a `Location` header.
 - **Authentication abuse controls (#24.08):** Identity account lockout and separate fixed-window request quotas for login and registration. A rejected request returns `429 RATE_LIMITED`, with `Retry-After` in seconds when available and `Cache-Control: no-store`. Limits are local to a single API instance and keyed by the observed connection address, not a verified end-user IP behind a proxy. See §5 and [Security](SECURITY_DESIGN.md).
 - **Tenancy**: authenticated workspace-scoped endpoints require `X-Workspace-Id: <uuid>`. API validates an **active membership** and required role. No trust in a workspace ID merely because a user provided it. Auth and `GET /workspaces` do not require the header. For endpoints containing a workspace ID in the URL, it must equal the selected header workspace and pass membership authorization.
 - **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
@@ -235,7 +236,7 @@ Content-Type: application/json
 - `AuthenticationService.GetCurrentUserAsync` uses `UserManager.FindByIdAsync(userId.ToString())` to retrieve the current user from PostgreSQL. It returns the existing four-field `UserResponse` DTO or `null` when the account is absent. Profile fields, including `emailConfirmed`, reflect database values rather than potentially stale cookie claims. An unconfirmed account may access its own profile under the current policy.
 - Missing/invalid authentication, missing/malformed user ID claim or a deleted user returns `401 UNAUTHORIZED` (generic ProblemDetails under the configured error pipeline). Unexpected errors remain server failures; do not convert backend outages into an anonymous session.
 - The auth-path middleware in `Program.cs` registers `Response.OnStarting` before authentication and authorization to set `Cache-Control: no-store` for `/api/v1/auth` responses reaching that middleware, including early authentication/authorization rejection. The action also uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`.
-- The #24.09 local correction explicitly sets application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to `401` and `403`, respectively, and removes `Location`. Existing Identity events (including security-stamp validation) must be preserved. This is API-wide cookie challenge/forbid behavior, not a frontend navigation rule. The corrected code is pending GitHub review.
+- The reviewed #24.09 correction configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to return `401` and `403`, respectively, and remove `Location`. It preserves existing Identity events, including security-stamp validation. These handlers apply to cookie challenges and forbids across the API.
 - The client uses same-origin credentials and `cache: "no-store"`; it should fetch `/auth/me` again after reload to resolve authentication state. A `401` indicates unauthenticated access to this endpoint; network and server errors must be handled separately. `AuthContext` and server-side protected routes are deferred to #24.17–#24.18.
 - A deleted user is rejected by this endpoint even if a previously issued ticket is still presented. This does not prove immediate revocation of that ticket at every other authorized endpoint. Logout/session management, absolute lifetime and revocation remain pending. No new migration or DTO is needed.
 
@@ -559,22 +560,27 @@ Retry-After: 43
 
 **Rate limiting and account-lockout tests (#24.08):** four additional cases specified in the lesson: `Login_FiveFailures_LocksAccount` (five failures, stored lockout end, correct password denied during lockout, successful login after simulated expiry); `Login_Success_ResetsFailedAttemptCount`; `Login_ExceedingLimit_ReturnsTooManyRequests` (10 permitted unknown-account attempts, rejected 11th request with `RATE_LIMITED` and `Retry-After`, spoofed forwarding header does not change quota, no session); `Register_ExceedingLimit_ReturnsTooManyRequests` (5 admitted invalid requests, sixth rejected, separate login quota and no user created). The developer reports the complete suite passed; all four new test bodies were reviewed at `076427a`.
 
-**Current user integration tests (#24.09):** five cases in `LoginTests.cs`: `Me_WithoutCookie_ReturnsUnauthorized` (401, no Location, no-store and UNAUTHORIZED), `Me_Authenticated_ReturnsCurrentUser` (200, no-store and exactly four safe DTO fields, without CSRF header), `Me_InvalidCookie_ReturnsUnauthorized` (401 without Location), `Me_ReturnsUpdatedUserData` (fresh name and email-confirmation status from PostgreSQL), and `Me_DeletedUser_ReturnsUnauthorized` (401 after deleting the fixture account). The initial implementations are present at `bdcbb83`. The initial full-suite run failed three of these tests: two unexpected Location headers and one closed-stream exception from reading JSON twice. The local correction specifies explicit cookie challenge/forbid handling while preserving other Identity events and a single response-body read followed by JSON deserialization/field inspection. The corrected implementation awaits GitHub review.
+**Current user integration tests (#24.09):** five cases in `LoginTests.cs`: `Me_WithoutCookie_ReturnsUnauthorized` (401, no Location, no-store and UNAUTHORIZED), `Me_Authenticated_ReturnsCurrentUser` (200, no-store and exactly four safe DTO fields, without CSRF header), `Me_InvalidCookie_ReturnsUnauthorized` (401 without Location), `Me_ReturnsUpdatedUserData` (fresh name and email-confirmation status from PostgreSQL), and `Me_DeletedUser_ReturnsUnauthorized` (401 after deleting the fixture account). The initial implementations are present at `bdcbb83`. The initial full-suite run failed three of these tests: two unexpected Location headers and one closed-stream exception from reading JSON twice. The reviewed correction configures explicit cookie challenge and forbid handling while preserving other Identity events. The corrected test reads the response body once for both JSON deserialization and field inspection.
 
-**Local verification reported on 2026-12-02 (through #24.09):**
+**Developer-reported local verification on 2026-12-02 (through #24.09):**
 
 | Run                                      |       Total | Passed | Failed | Skipped | Test duration |
 | ---------------------------------------- | ----------: | -----: | -----: | ------: | ------------: |
 | Initial full suite, before fixes         |          27 |     24 |      3 |       0 |         38.2s |
 | Targeted current-user suite, after fixes |           5 |      5 |      0 |       0 |         15.9s |
-| Full suite, after fixes                  | 27 expected |      — |      — |       — |  Not reported |
+| Final regression suite, after fixes      |          27 |     27 |      0 |       0 |         40.5s |
 
 ```text
 Test summary: total: 5, failed: 0, succeeded: 5, skipped: 0, duration: 15.9s
 Build succeeded with 1 warning(s) in 18.9s
 ```
 
-The build warning text was not supplied; its cause and significance are unverified. The five passing cases are developer-reported local results, not CI evidence. The earlier 22 passing tests and the targeted five passing cases are separate runs; do not claim a successful 27/27 post-fix regression run. The full suite should be rerun, and the warning and final code should be reviewed. Browser refresh/persistence through the actual Next.js proxy, expiry, forbid behavior, missing/malformed-claim cases, and global revocation are not independently established by these five tests.
+```text
+Test summary: total: 27, failed: 0, succeeded: 27, skipped: 0, duration: 40.5s
+Build succeeded in 42.5s
+```
+
+CI verification is unconfirmed. The targeted build reported one warning. Its text was unavailable, and its resolution remains unverified. The five current-user cases leave browser refresh and session persistence through the actual Next.js proxy, ticket expiry, `403` forbid behavior, missing or malformed ID claims, and global session revocation unverified.
 
 **Historical local verification reported through #24.08:**
 

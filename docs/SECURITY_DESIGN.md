@@ -1,6 +1,7 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-**Task:** #22 design baseline · Updated through #24.09 (Current User API) · **Baseline:** `main` `a89903237de5` · **Status:** authentication code reviewed through #24.08 (`076427a`), with 22/22 local tests reported at that milestone. #24.09 Current User API and auth no-store middleware are present at `bdcbb83`; five targeted tests passed locally after reported fixes on 2026-12-02. Final fixes await GitHub review and a complete post-fix regression run. Other controls remain design proposals unless explicitly marked implemented.  
+**Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`. **Status:** Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. The #24.08 milestone recorded 22/22 passing local tests and code review at `076427a`. Other controls remain design proposals unless explicitly marked implemented.
+
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md)
 
 ## 1. Threat model and security objectives
@@ -45,7 +46,7 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 - `GET /api/v1/auth/me` is a read-only `[Authorize]` endpoint. Identity authentication supplies the validated `ClaimsPrincipal`; the API reads `ClaimTypes.NameIdentifier`, validates the GUID, and uses `UserManager.FindByIdAsync` through the application service to resolve the existing account in PostgreSQL. No user ID supplied by the client, arbitrary header, browser state or query parameter is trusted as the identity.
 - Only `UserResponse` (`id`, `fullName`, `email`, `emailConfirmed`) is returned, with current database values. Password hashes, security stamps and other internal Identity fields are excluded. No CSRF request token is required for this safe GET. Email-unconfirmed accounts can read their own profile; the later confirmed-email publishing restriction remains unchanged.
 - An absent/invalid authentication ticket, missing/malformed identifier or absent user record must produce `401 UNAUTHORIZED` with no protected profile data. Backend errors must not be mistaken for unauthenticated sessions. Authorization is still required separately at every protected endpoint; `/auth/me` is not an authorization gateway for all other requests.
-- The local #24.09 fix configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to remove `Location` and return `401`/`403` instead of MVC login/access-denied redirects. The other Identity event handlers, particularly security-stamp validation, must remain intact. This explicit API challenge policy addresses the initial tests that observed a `401` with a login Location header; the final code and forbid case still require verification.
+- The reviewed #24.09 fix configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to remove `Location` and return `401` and `403`, respectively. It preserves the other Identity event handlers, including security-stamp validation. The challenge fix addresses the unexpected login `Location` header in the initial tests. The `403` forbid case remains unverified by the current-user tests.
 - Rejecting a deleted account in `/auth/me` does not immediately revoke every previously issued authentication ticket on all endpoints. Durable key storage, session revocation, security-stamp revalidation, logout and absolute session expiry remain separate controls. Do not claim full session invalidation from this read endpoint alone.
 
 ### Why not bearer JWT as the browser authentication primitive?
@@ -191,7 +192,7 @@ Hangfire dashboard and `/health/ready` must be protected or internal-only; publi
 
 All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05 lockout/request-limiting scenarios, including invalid-cookie rejection on `/auth/me`. Full authenticated CSRF, expired tickets, global revocation, actual browser/proxy behavior, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
 
-### Local verification through #24.09
+### Developer-reported local verification through #24.09 (2026-12-02)
 
 | Current user test scenario | Reported post-fix targeted result               |
 | -------------------------- | ----------------------------------------------- |
@@ -201,14 +202,19 @@ All acceptance tests were **Not run** at the #22 design baseline. By #24.09, loc
 | Updated profile data       | Pass — fresh name and confirmation status       |
 | Deleted account            | Pass — 401                                      |
 
-The initial full run reported 24/27 passing, 3 failing (38.2s). Two tests failed on a non-null login Location header and one on a closed response stream during repeated JSON deserialization. The local correction uses explicit application-cookie challenge/forbid events (preserving other Identity events) and reads the response body once for both DTO and field assertions. Initial code reviewed at `bdcbb83`; the corrected code is not yet verified on GitHub.
+The initial full run reported 24/27 passing and 3 failing in 38.2s. Two tests failed on an unexpected login `Location` header and one on a closed response stream during repeated JSON deserialization. The initial implementation was reviewed at `bdcbb83`. The reviewed correction configures the cookie challenge and forbid events while preserving other Identity events. The corrected test reads the response body once for both DTO and field assertions. The targeted post-fix run passed 5/5 tests, and the final post-fix regression passed 27/27 tests.
 
 ```text
 Test summary: total: 5, failed: 0, succeeded: 5, skipped: 0, duration: 15.9s
 Build succeeded with 1 warning(s) in 18.9s
 ```
 
-This is a developer-reported targeted run, not a CI result or a 27/27 regression run. One build warning remains unclassified because its text was not supplied. Rerun the complete suite and inspect the warning before closing #24.09. The five tests do not prove real browser reload persistence, production cookie/proxy behavior, expired-session handling, missing/malformed ID claims, 403 behavior or immediate global ticket revocation.
+```text
+Test summary: total: 27, failed: 0, succeeded: 27, skipped: 0, duration: 40.5s
+Build succeeded in 42.5s
+```
+
+CI verification is unconfirmed. The targeted build reported one warning. Its text was unavailable, and its resolution remains unverified. The five current-user cases leave real browser reload persistence, production cookie and proxy behavior, expired-session handling, missing or malformed ID claims, `403` forbid behavior, and immediate global ticket revocation unverified.
 
 ### Historical local verification through #24.08
 
