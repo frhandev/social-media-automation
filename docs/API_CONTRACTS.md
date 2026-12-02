@@ -1,7 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.09 (Current User API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
-**Status:** Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
+**Task:** #22 design baseline · Updated through #24.10 (Logout API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+
+**Status:** Task #24.10 (Logout API) is implemented in `0190b91` and locally verified on 2026-12-02. Final GitHub code review is pending.
+
+Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
 
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
@@ -30,7 +33,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                |
 | POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                |
 | POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                |
-| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204                                              | MVP                              |
+| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204 No Content                                   | MVP (implemented)                |
 | GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                |
 | POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP if email delivery configured |
 | POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204                                              | MVP if email delivery configured |
@@ -238,7 +241,29 @@ Content-Type: application/json
 - The auth-path middleware in `Program.cs` registers `Response.OnStarting` before authentication and authorization to set `Cache-Control: no-store` for `/api/v1/auth` responses reaching that middleware, including early authentication/authorization rejection. The action also uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`.
 - The reviewed #24.09 correction configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to return `401` and `403`, respectively, and remove `Location`. It preserves existing Identity events, including security-stamp validation. These handlers apply to cookie challenges and forbids across the API.
 - The client uses same-origin credentials and `cache: "no-store"`; it should fetch `/auth/me` again after reload to resolve authentication state. A `401` indicates unauthenticated access to this endpoint; network and server errors must be handled separately. `AuthContext` and server-side protected routes are deferred to #24.17–#24.18.
-- A deleted user is rejected by this endpoint even if a previously issued ticket is still presented. This does not prove immediate revocation of that ticket at every other authorized endpoint. Logout/session management, absolute lifetime and revocation remain pending. No new migration or DTO is needed.
+- A deleted user is rejected by this endpoint even if a previously issued ticket is still presented. This does not prove immediate revocation of that ticket at every other authorized endpoint. Task #24.10 implements browser cookie sign-out. Server-side session management, absolute lifetime and revocation remain pending. No new migration or DTO is needed.
+
+### 4.0.3 Sign out (#24.10)
+
+```http
+POST /api/v1/auth/logout
+Cookie: __Host-socialflow=<opaque-cookie>; __Host-socialflow-csrf=<antiforgery-cookie>
+X-CSRF-TOKEN: <authenticated-request-token>
+```
+
+The endpoint requires a valid Identity authentication cookie and an antiforgery cookie paired with a request token from `GET /api/v1/auth/csrf` while signed in. The example uses production cookie names. The request has no body and requires no workspace header.
+
+| HTTP status | Result |
+| --- | --- |
+| `204 No Content` | Signs out the requesting browser and sends an expiring authentication `Set-Cookie` header. The response has an empty body and no `Location` header. |
+| `400 Bad Request` | Antiforgery validation rejects a missing, invalid, or identity-mismatched token for an authenticated request. The existing sign-in is preserved. |
+| `401 Unauthorized` | The request has no valid authenticated session, including a repeat request after sign-out. The cookie challenge sends no `Location` header. |
+
+`AuthController.Logout` requires `[Authorize]` and is covered by the global MVC antiforgery filter. `AuthenticationService.LogoutAsync` calls ASP.NET Core Identity's `SignInManager.SignOutAsync()`, which causes the cookie handler to expire the application authentication cookie in the response. The logout action uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`. The auth-path middleware sets `Cache-Control: no-store` on `204`, `400`, and `401` responses that reach it.
+
+The frontend `logout(): Promise<void>` helper in `frontend/src/lib/api/auth.ts` fetches a fresh authenticated CSRF token and posts through the shared API client. The client sends same-origin credentials, uses `cache: "no-store"`, and handles `204` without parsing a body. The sidebar's demo exit link remains separate from this helper. After successful login or logout, fetch a new CSRF request token before the next unsafe call. After logout, the next token is anonymous and can be used to log in again.
+
+This endpoint expires the cookie in the requesting browser. Previously issued tickets held elsewhere can remain valid. Server-side session revocation and logout across all devices are deferred.
 
 ### 4.1 Create workspace
 
@@ -541,7 +566,7 @@ Retry-After: 43
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register, Login and Current User backend implemented; #24.08 request quotas apply to Login/Register; existing frontend auth forms are **UI only** until form integration; reset-password route may need adding |
+| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register, Login, Current User and Logout backend implemented; #24.08 request quotas apply to Login/Register; existing frontend auth forms are **UI only** until form integration; reset-password route may need adding |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -581,6 +606,19 @@ Build succeeded in 42.5s
 ```
 
 CI verification is unconfirmed. The targeted build reported one warning. Its text was unavailable, and its resolution remains unverified. The five current-user cases leave browser refresh and session persistence through the actual Next.js proxy, ticket expiry, `403` forbid behavior, missing or malformed ID claims, and global session revocation unverified.
+
+**Logout integration tests (#24.10):** Seven cases in `LoginTests.cs` cover authenticated sign-out (empty `204`, no redirect, no-store, expiring authentication cookie and subsequent `/auth/me` rejection), no authentication cookie, missing CSRF token, invalid CSRF token, reuse of an anonymous token after login, a repeat logout after sign-out, and successful login again with a fresh anonymous token.
+
+**Developer-reported local verification for #24.10 (2026-12-02)**
+
+| Run | Passed / total | Failed | Skipped | Test duration | Build and test command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Targeted logout integration tests | 7/7 | 0 | 0 | 23.2s | 25.2s |
+| Full backend regression | 34/34 | 0 | 0 | 55.2s | 55.5s |
+
+Frontend ESLint, TypeScript type checking, and the Next.js production build all passed. These results were reported by the developer from local runs. CI verification is unconfirmed.
+
+Source inspection found that xUnit2031 still applies to `Login_ValidCredentials_CreatesSession` in `LoginTests.cs`. Its cookie assertion passes a LINQ `Where` result to `Assert.Single`. The new logout cookie assertion uses the predicate overload. [xUnit2031 rule](https://xunit.net/xunit.analyzers/rules/xUnit2031)
 
 **Historical local verification reported through #24.08:**
 

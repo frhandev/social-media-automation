@@ -121,10 +121,7 @@ public class LoginTests : IAsyncLifetime
         Assert.Equal(Email, user.Email);
         Assert.False(user.EmailConfirmed);
 
-        var cookie = Assert.Single(
-            response.Headers.GetValues("Set-Cookie")
-                .Where(value =>
-                    value.StartsWith("socialflow-dev=")));
+        var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie").Where(value => value.StartsWith("socialflow-dev=")));
 
         Assert.Contains(
             "httponly", cookie.ToLowerInvariant());
@@ -567,4 +564,281 @@ public class LoginTests : IAsyncLifetime
             response.StatusCode);
     }
 
+    private async Task<string> GetLogoutCsrfTokenAsync(
+        HttpClient client)
+    {
+        var csrf = await client.GetFromJsonAsync<CsrfResponse>(
+            "/api/v1/auth/csrf");
+
+        Assert.NotNull(csrf);
+
+        return csrf.CsrfToken;
+    }
+
+    private async Task<HttpResponseMessage> PostLogoutAsync(
+        HttpClient client,
+        string? csrfToken = null)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/api/v1/auth/logout");
+
+        if (csrfToken is not null)
+        {
+            request.Headers.Add(
+                "X-CSRF-TOKEN",
+                csrfToken);
+        }
+
+        return await client.SendAsync(request);
+    }
+
+    private async Task<HttpResponseMessage> LoginForLogoutAsync(
+    HttpClient client,
+    string csrfToken)
+    {
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            "/api/v1/auth/login");
+
+        request.Headers.Add(
+            "X-CSRF-TOKEN",
+            csrfToken);
+
+        request.Content = JsonContent.Create(
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task Logout_Authenticated_ReturnsNoContent()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using var before = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        var csrfToken = await GetLogoutCsrfTokenAsync(client);
+
+        using var response = await PostLogoutAsync(
+            client,
+            csrfToken);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+
+        Assert.True(
+            response.Headers.CacheControl?.NoStore == true);
+
+        Assert.Empty(
+            await response.Content.ReadAsByteArrayAsync());
+
+        var cookieHeader = Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+            header => header.StartsWith(
+                "socialflow-dev=",
+                StringComparison.Ordinal));
+
+        var cookie =
+            Microsoft.Net.Http.Headers.SetCookieHeaderValue
+                .Parse(cookieHeader);
+
+        Assert.True(
+            (cookie.Expires.HasValue &&
+             cookie.Expires.Value <= DateTimeOffset.UtcNow)
+            ||
+            (cookie.MaxAge.HasValue &&
+             cookie.MaxAge.Value <= TimeSpan.Zero));
+
+        using var after = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            after.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_WithoutCookie_ReturnsUnauthorized()
+    {
+        using var client = CreateClient();
+
+        var csrfToken = await GetLogoutCsrfTokenAsync(client);
+
+        using var response = await PostLogoutAsync(
+            client,
+            csrfToken);
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+
+        Assert.True(
+            response.Headers.CacheControl?.NoStore == true);
+    }
+
+    [Fact]
+    public async Task Logout_WithoutCsrfToken_ReturnsBadRequest()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using var response = await PostLogoutAsync(client);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+
+        using var session = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            session.StatusCode);
+    }
+
+
+    [Fact]
+    public async Task Logout_InvalidCsrfToken_ReturnsBadRequest()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        await GetLogoutCsrfTokenAsync(client);
+
+        using var response = await PostLogoutAsync(
+            client,
+            "invalid-csrf-token");
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+
+        using var session = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            session.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_AnonymousCsrfToken_ReturnsBadRequest()
+    {
+        using var client = CreateClient();
+
+        var anonymousToken =
+            await GetLogoutCsrfTokenAsync(client);
+
+        using var login = await LoginForLogoutAsync(
+            client,
+            anonymousToken);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            login.StatusCode);
+
+        using var response = await PostLogoutAsync(
+            client,
+            anonymousToken);
+
+        Assert.Equal(
+            HttpStatusCode.BadRequest,
+            response.StatusCode);
+
+        using var session = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            session.StatusCode);
+    }
+
+    [Fact]
+    public async Task Logout_AlreadySignedOut_ReturnsUnauthorized()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        var authenticatedToken =
+            await GetLogoutCsrfTokenAsync(client);
+
+        using var firstLogout = await PostLogoutAsync(
+            client,
+            authenticatedToken);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            firstLogout.StatusCode);
+
+        var anonymousToken =
+            await GetLogoutCsrfTokenAsync(client);
+
+        using var secondLogout = await PostLogoutAsync(
+            client,
+            anonymousToken);
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            secondLogout.StatusCode);
+
+        Assert.Null(secondLogout.Headers.Location);
+    }
+
+    [Fact]
+    public async Task Logout_UserCanLoginAgain()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        var authenticatedToken =
+            await GetLogoutCsrfTokenAsync(client);
+
+        using var logout = await PostLogoutAsync(
+            client,
+            authenticatedToken);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            logout.StatusCode);
+
+        using var before = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            before.StatusCode);
+
+        var anonymousToken =
+            await GetLogoutCsrfTokenAsync(client);
+
+        using var login = await LoginForLogoutAsync(
+            client,
+            anonymousToken);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            login.StatusCode);
+
+        using var session = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            session.StatusCode);
+
+        var user = await session.Content
+            .ReadFromJsonAsync<UserResponse>();
+
+        Assert.NotNull(user);
+        Assert.Equal(Email, user.Email);
+    }
 }

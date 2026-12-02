@@ -1,6 +1,10 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-**Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`. **Status:** Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. The #24.08 milestone recorded 22/22 passing local tests and code review at `076427a`. Other controls remain design proposals unless explicitly marked implemented.
+**Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
+
+**Status:** Task #24.10 (Logout API) is implemented in `0190b91` and locally verified on 2026-12-02. Final GitHub code review is pending.
+
+Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. The #24.08 milestone recorded 22/22 passing local tests and code review at `076427a`. Other controls remain design proposals unless explicitly marked implemented.
 
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md)
 
@@ -49,18 +53,25 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 - The reviewed #24.09 fix configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to remove `Location` and return `401` and `403`, respectively. It preserves the other Identity event handlers, including security-stamp validation. The challenge fix addresses the unexpected login `Location` header in the initial tests. The `403` forbid case remains unverified by the current-user tests.
 - Rejecting a deleted account in `/auth/me` does not immediately revoke every previously issued authentication ticket on all endpoints. Durable key storage, session revocation, security-stamp revalidation, logout and absolute session expiry remain separate controls. Do not claim full session invalidation from this read endpoint alone.
 
+### Browser cookie sign-out (#24.10)
+
+- `POST /api/v1/auth/logout` requires `[Authorize]` and a valid `X-CSRF-TOKEN` for the current authenticated identity, paired with the antiforgery cookie. The global MVC antiforgery filter rejects missing, invalid or identity-mismatched tokens with `400 Bad Request` and leaves the browser signed in. Requests without a valid authenticated session receive `401 Unauthorized` without a login redirect.
+- `AuthenticationService.LogoutAsync` calls Identity's `SignInManager.SignOutAsync()`. Its cookie handler sends an expiring application authentication cookie, and the action returns `204 No Content` with no body or redirect. The action and auth-path middleware apply `Cache-Control: no-store`, including auth-path errors that reach the middleware.
+- The frontend `logout()` API helper fetches the authenticated CSRF token before posting with same-origin credentials. Fetch a new request token after a successful authentication-state change and before the next unsafe request. After logout, the fresh token is anonymous. A token issued before login fails validation when reused for an authenticated logout.
+- Cookie expiration signs out the requesting browser when it processes the response. Tickets already copied or issued to other browsers or devices can remain valid. Server-side session revocation and logout across all devices remain deferred.
+
 ### Why not bearer JWT as the browser authentication primitive?
 
 JWT in JavaScript-accessible storage increases token theft impact from XSS and complicates logout/revocation. Cookies are practical for a browser-only graduation MVP with a same-origin proxy; however, cookie authentication **requires actual CSRF protection** and careful reverse-proxy/domain configuration. The choice is not a universal security claim that cookies are safer in every architecture.
 
 ## 3. CSRF, CORS, HTTP and endpoint policies
 
-- Antiforgery token bootstrapped via `GET /api/v1/auth/csrf`; bind it to an anti-forgery cookie/session; Next.js submits opaque token as `X-CSRF-TOKEN` on every unsafe request, including anonymous register/login (login CSRF matters). The built-in ASP.NET Core antiforgery implementation uses a global MVC `AutoValidateAntiforgeryTokenAttribute`, a separate HttpOnly/SameSite=Strict cookie (`socialflow-csrf-dev` in development; `__Host-socialflow-csrf` in production), and integration tests for missing, invalid and valid tokens. Obtain a fresh request token after changes in authentication state. Authenticated CSRF and production browser verification remain pending.
+- Antiforgery token bootstrapped via `GET /api/v1/auth/csrf`; bind it to an anti-forgery cookie/session; Next.js submits opaque token as `X-CSRF-TOKEN` on every unsafe request, including anonymous register/login (login CSRF matters). The built-in ASP.NET Core antiforgery implementation uses a global MVC `AutoValidateAntiforgeryTokenAttribute`, a separate HttpOnly/SameSite=Strict cookie (`socialflow-csrf-dev` in development; `__Host-socialflow-csrf` in production), and integration tests for missing, invalid and valid tokens. Obtain a fresh request token after changes in authentication state. Task #24.10 covers authenticated CSRF on logout. Broader authenticated CSRF coverage and production browser verification remain pending.
 - Authenticate first as appropriate, then validate CSRF and authorization; unsafe GET endpoints are forbidden. Standard OAuth callback GET is a narrow exception: it must validate the one-time state and intended actor/workspace, and should redirect via `303` without exposing code/tokens in page content/logging.
 - Enforce `Origin` / Fetch Metadata as defense in depth where feasible; `SameSite=Lax` is not a complete CSRF solution. Never rely on CORS to prevent CSRF.
 - Production browser calls stay same-origin; if cross-origin is needed for local development, configure **specific** origin(s) and `AllowCredentials` deliberately; never `AllowAnyOrigin` + credentials. Prefer local `/api` proxy to match production.
 - HTTPS and HSTS; secure forwarded headers only from known proxies; CORS and cookie settings must be tested behind actual deployment topology. Avoid broad shared-domain cookies.
-- #24.09 adds auth-path middleware after routing and before authentication/authorization, registering `Response.OnStarting` to set `Cache-Control: no-store` on `/api/v1/auth` responses reaching it, including authentication failures. `/auth/me` also has an action-level `ResponseCache` attribute. Earlier pipeline short-circuits (for example HTTPS redirection) and other paths are outside this middleware policy. Set `Cache-Control: no-store` for session, user profile, connection status, token workflows and other sensitive responses; use security headers (CSP with tested Next.js compatibility, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame restrictions) and input/output encoding.
+- #24.09 adds auth-path middleware after routing and before authentication/authorization, registering `Response.OnStarting` to set `Cache-Control: no-store` on `/api/v1/auth` responses reaching it, including authentication failures. `/auth/me` and `/auth/logout` also have action-level `ResponseCache` attributes. Earlier pipeline short-circuits (for example HTTPS redirection) and other paths are outside this middleware policy. Set `Cache-Control: no-store` for session, user profile, connection status, token workflows and other sensitive responses; use security headers (CSP with tested Next.js compatibility, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame restrictions) and input/output encoding.
 - Do not expose Hangfire dashboard publicly. Restrict it to internal ops or disable in MVP; audit privileged access.
 
 References: [Microsoft CSRF guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0), [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0), [ProblemDetails](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0).
@@ -187,10 +198,10 @@ Hangfire dashboard and `/health/ready` must be protected or internal-only; publi
 | SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                                                              |
 | SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                                                                     |
 | SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                                                                     |
-| SEC-15 | Logout, password reset, membership revocation                            | Sessions/permissions become invalid according to documented TTL/refresh rule                                                                    |
+| SEC-15 | Logout, password reset, membership revocation | Sessions/permissions become invalid according to the documented TTL/refresh rule. #24.10 tests cover browser cookie sign-out. Password-reset and membership revocation remain pending. |
 | SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                                                              |
 
-All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05 lockout/request-limiting scenarios, including invalid-cookie rejection on `/auth/me`. Full authenticated CSRF, expired tickets, global revocation, actual browser/proxy behavior, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
+All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05 lockout/request-limiting scenarios, including invalid-cookie rejection on `/auth/me`. Task #24.10 adds local coverage for authenticated logout CSRF (partial SEC-03) and browser cookie sign-out (partial SEC-15). Full authenticated CSRF coverage, expired tickets, global revocation, actual browser/proxy behavior, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
 
 ### Developer-reported local verification through #24.09 (2026-12-02)
 
@@ -215,6 +226,19 @@ Build succeeded in 42.5s
 ```
 
 CI verification is unconfirmed. The targeted build reported one warning. Its text was unavailable, and its resolution remains unverified. The five current-user cases leave real browser reload persistence, production cookie and proxy behavior, expired-session handling, missing or malformed ID claims, `403` forbid behavior, and immediate global ticket revocation unverified.
+
+### Developer-reported local verification for #24.10 (2026-12-02)
+
+The logout tests cover a successful `204` with no-store and cookie expiration, loss of access to `/auth/me` from the same client, unauthorized and repeat logout attempts, rejection of missing, invalid and anonymous CSRF tokens on authenticated requests, and login again with a fresh anonymous token.
+
+| Run | Passed / total | Failed | Skipped | Test duration | Build and test command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Targeted logout integration tests | 7/7 | 0 | 0 | 23.2s | 25.2s |
+| Full backend regression | 34/34 | 0 | 0 | 55.2s | 55.5s |
+
+Frontend ESLint, TypeScript type checking, and the Next.js production build all passed. These results were reported by the developer from local runs. CI verification is unconfirmed.
+
+Source inspection found that xUnit2031 still applies to `Login_ValidCredentials_CreatesSession` in `LoginTests.cs`. Its cookie assertion passes a LINQ `Where` result to `Assert.Single`. The new logout cookie assertion uses the predicate overload. [xUnit2031 rule](https://xunit.net/xunit.analyzers/rules/xUnit2031)
 
 ### Historical local verification through #24.08
 
@@ -245,6 +269,6 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 7. Request limits are currently per process and may collapse to a shared proxy bucket. Trusted forwarding, direct-backend restrictions, production HTTPS and real-browser verification are deployment gates.
 8. Login timing differences, duplicate-registration enumeration, intentional lockout abuse and potentially sensitive raw exception logging remain outstanding. Session revocation, durable Data Protection key storage and additional endpoint limits must be completed or explicitly risk-assessed before production.
 
-9. `/auth/me` performs fresh user resolution but does not establish universal session revocation. Complete the logout and session policy, verify expired/tampered tickets and authorization failures, and verify no-store behavior through the deployed proxy.
+9. `/auth/me` performs fresh user resolution but does not establish universal session revocation. Complete the server-side session policy, verify expired/tampered tickets and authorization failures, and verify no-store behavior through the deployed proxy.
 
 **Historical #22 gate:** review all four planning documents together, including outstanding decisions. Authentication implementation has since started; the updated status above distinguishes local verification from production readiness.
