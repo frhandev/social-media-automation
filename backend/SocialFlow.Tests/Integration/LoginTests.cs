@@ -1,6 +1,7 @@
 
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -435,6 +436,7 @@ public class LoginTests : IAsyncLifetime
     }
 
 
+
     [Fact]
     public async Task Me_Authenticated_ReturnsCurrentUser()
     {
@@ -443,10 +445,16 @@ public class LoginTests : IAsyncLifetime
         var response = await client.GetAsync(
             "/api/v1/auth/me");
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            HttpStatusCode.OK,
+            response.StatusCode);
 
-        var user = await response.Content
-            .ReadFromJsonAsync<UserResponse>();
+        var body = await response.Content.ReadAsStringAsync();
+
+        var user = JsonSerializer.Deserialize<UserResponse>(
+            body,
+            new JsonSerializerOptions(
+                JsonSerializerDefaults.Web));
 
         Assert.NotNull(user);
         Assert.Equal(Email, user.Email);
@@ -456,10 +464,10 @@ public class LoginTests : IAsyncLifetime
         Assert.True(
             response.Headers.CacheControl?.NoStore == true);
 
-        var json = await response.Content
-            .ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        using var document = JsonDocument.Parse(body);
 
-        var fields = json.EnumerateObject()
+        var fields = document.RootElement
+            .EnumerateObject()
             .Select(property => property.Name)
             .OrderBy(name => name)
             .ToArray();
@@ -468,6 +476,7 @@ public class LoginTests : IAsyncLifetime
             new[] { "email", "emailConfirmed", "fullName", "id" },
             fields);
     }
+
 
 
     [Fact]

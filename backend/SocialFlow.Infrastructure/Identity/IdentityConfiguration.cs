@@ -54,6 +54,28 @@ public static class IdentityConfiguration
 
             options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
+
+
+            options.Events.OnRedirectToLogin = context =>
+            {
+                context.Response.Headers.Remove("Location");
+
+                context.Response.StatusCode =
+                    StatusCodes.Status401Unauthorized;
+
+                return Task.CompletedTask;
+            };
+
+            options.Events.OnRedirectToAccessDenied = context =>
+            {
+                context.Response.Headers.Remove("Location");
+
+                context.Response.StatusCode =
+                    StatusCodes.Status403Forbidden;
+
+                return Task.CompletedTask;
+            };
+
         });
 
         return services;

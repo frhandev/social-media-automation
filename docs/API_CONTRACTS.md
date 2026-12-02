@@ -1,14 +1,15 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.08 (Account Lockout & Rate Limiting) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
-**Status:** CSRF, registration and login endpoints implemented and code-reviewed through #24.07 (`f8655c7`). #24.08 adds account-lockout verification and in-process request rate limiting; developer reports 22 local tests passed, 0 failed, 0 skipped. The #24.08 code is pending GitHub review. Remaining authentication and business endpoints are planned unless separately implemented.  
+**Task:** #22 design baseline · Updated through #24.09 (Current User API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`  
+**Status:** CSRF, registration, login and request rate limiting code reviewed through #24.08 (`076427a`). Current User API and auth no-store middleware are present at `bdcbb83`; subsequent local fixes and the five passing targeted tests were reported by the developer on 2026-12-02. The final fixes await GitHub review and a full post-fix 27-test run. Other authentication and business endpoints remain planned unless separately implemented.  
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
 ## 1. Wire protocol and invariants
 
 - All API calls from Next.js use same-origin `https://<app-host>/api/v1/*` routed by a trusted proxy to ASP.NET Core. JSON: `Content-Type: application/json`; media upload: `multipart/form-data` with streaming.
-- **Identity**: ASP.NET Core Identity cookie authentication with an opaque, Data Protection-protected authentication ticket (`HttpOnly`, Secure in production), sent automatically via same origin. No JWT in browser local storage. Login issues a non-persistent browser session cookie. `GET /auth/me` is planned to expose the current user, not secrets. Server-side session tracking/revocation and an absolute session lifetime are not yet implemented.
+- **Identity**: ASP.NET Core Identity cookie authentication with an opaque, Data Protection-protected authentication ticket (`HttpOnly`, Secure in production), sent automatically via same origin. No JWT in browser local storage. Login issues a non-persistent browser session cookie. `GET /auth/me` resolves the authenticated user ID from the protected identity and returns current database-backed profile data, not secrets. Server-side session tracking/revocation and an absolute session lifetime are not yet implemented.
 - **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. Obtain a fresh request token after successful login or logout because antiforgery validation depends on the authenticated identity. OAuth callback uses one-time validated state.
+- **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user; no caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. Explicit cookie challenge/forbid handlers are intended to return `401`/`403` without a `Location` header; the local fixes await GitHub review.
 - **Authentication abuse controls (#24.08):** Identity account lockout and separate fixed-window request quotas for login and registration. A rejected request returns `429 RATE_LIMITED`, with `Retry-After` in seconds when available and `Cache-Control: no-store`. Limits are local to a single API instance and keyed by the observed connection address, not a verified end-user IP behind a proxy. See §5 and [Security](SECURITY_DESIGN.md).
 - **Tenancy**: authenticated workspace-scoped endpoints require `X-Workspace-Id: <uuid>`. API validates an **active membership** and required role. No trust in a workspace ID merely because a user provided it. Auth and `GET /workspaces` do not require the header. For endpoints containing a workspace ID in the URL, it must equal the selected header workspace and pass membership authorization.
 - **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
@@ -29,7 +30,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                |
 | POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                |
 | POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204                                              | MVP                              |
-| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP                              |
+| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                |
 | POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP if email delivery configured |
 | POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204                                              | MVP if email delivery configured |
 | POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204                                              | MVP if email delivery configured |
@@ -68,7 +69,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
 | GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
 
-**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not yet implemented as of #24.08.
+**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not yet implemented as of #24.09.
 
 ## 3. Core DTO shapes and validation
 
@@ -203,7 +204,40 @@ In development the authentication cookie is named `socialflow-dev`, the antiforg
 - Unknown email, incorrect password and locked or otherwise unsuccessful Identity sign-in return the same `401 INVALID_CREDENTIALS` response for validly formed requests. This reduces response-based account enumeration but does not equalize timing differences. The registration-specific `409` disclosure remains a known residual risk.
 - Unconfirmed accounts may sign in under the current policy; confirmed email is still required before connecting/publishing in a public deployment. Those business endpoints and email confirmation are not implemented yet.
 - Login success returns `UserResponse` and an authentication cookie, not a JWT or a redirect. Successful login responses use `NoStore` and `ResponseCacheLocation.None`.
-- The browser retains the HttpOnly cookie automatically. Frontend code must obtain a fresh antiforgery request token after successful login. Keep authentication tickets out of localStorage and JavaScript state. Form integration and `/auth/me` remain planned.
+- The browser retains the HttpOnly cookie automatically. Frontend code must obtain a fresh antiforgery request token after successful login. Keep authentication tickets out of localStorage and JavaScript state. `GET /auth/me` is available in #24.09; real form integration and protected Next.js routes remain planned.
+
+### 4.0.2 Get the current user (#24.09)
+
+```http
+GET /api/v1/auth/me
+Cookie: __Host-socialflow=<opaque-cookie>
+```
+
+No request body, caller-supplied user ID, workspace header or `X-CSRF-TOKEN` is required. The production cookie name above is illustrative; development uses `socialflow-dev`.
+
+Response `200 OK`:
+
+```http
+Cache-Control: no-store
+Content-Type: application/json
+```
+
+```json
+{
+  "id": "550e8400-e29b-41d4-a716-446655440000",
+  "fullName": "Alex Morgan",
+  "email": "alex@example.com",
+  "emailConfirmed": false
+}
+```
+
+- `[Authorize]` requires a validated authenticated principal. `AuthController.Me` obtains `ClaimTypes.NameIdentifier` from `User`, validates it with `Guid.TryParse`, and passes the GUID to `IAuthenticationService.GetCurrentUserAsync`. The caller cannot choose another user's ID through a query parameter or body.
+- `AuthenticationService.GetCurrentUserAsync` uses `UserManager.FindByIdAsync(userId.ToString())` to retrieve the current user from PostgreSQL. It returns the existing four-field `UserResponse` DTO or `null` when the account is absent. Profile fields, including `emailConfirmed`, reflect database values rather than potentially stale cookie claims. An unconfirmed account may access its own profile under the current policy.
+- Missing/invalid authentication, missing/malformed user ID claim or a deleted user returns `401 UNAUTHORIZED` (generic ProblemDetails under the configured error pipeline). Unexpected errors remain server failures; do not convert backend outages into an anonymous session.
+- The auth-path middleware in `Program.cs` registers `Response.OnStarting` before authentication and authorization to set `Cache-Control: no-store` for `/api/v1/auth` responses reaching that middleware, including early authentication/authorization rejection. The action also uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`.
+- The #24.09 local correction explicitly sets application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to `401` and `403`, respectively, and removes `Location`. Existing Identity events (including security-stamp validation) must be preserved. This is API-wide cookie challenge/forbid behavior, not a frontend navigation rule. The corrected code is pending GitHub review.
+- The client uses same-origin credentials and `cache: "no-store"`; it should fetch `/auth/me` again after reload to resolve authentication state. A `401` indicates unauthenticated access to this endpoint; network and server errors must be handled separately. `AuthContext` and server-side protected routes are deferred to #24.17–#24.18.
+- A deleted user is rejected by this endpoint even if a previously issued ticket is still presented. This does not prove immediate revocation of that ticket at every other authorized endpoint. Logout/session management, absolute lifetime and revocation remain pending. No new migration or DTO is needed.
 
 ### 4.1 Create workspace
 
@@ -443,6 +477,15 @@ Example invalid-credentials response (illustrative subset of ProblemDetails):
 
 The controller creates ProblemDetails through `ProblemDetailsFactory` and assigns the stable `code` extension by dictionary indexer to avoid duplicate-key exceptions. Login failures must not expose which credential or account condition caused the failure. `429 Too Many Requests` and `Retry-After` handling are specified below for #24.08.
 
+### Current user-specific errors (#24.09)
+
+| HTTP status               | Error code       | Condition                                                                                     |
+| ------------------------- | ---------------- | --------------------------------------------------------------------------------------------- |
+| 401 Unauthorized          | `UNAUTHORIZED`   | Missing/invalid authentication cookie, missing/malformed user ID claim or missing user record |
+| 500 Internal Server Error | `INTERNAL_ERROR` | Unexpected server failure; sanitized response                                                 |
+
+A valid authenticated user receives `200 UserResponse`, including when email is not confirmed. Cookie challenges must not emit a login redirect or `Location` header; cookie access-denied responses use `403` without `Location`. The general auth-path no-store policy also applies to these errors. Do not confuse `UNAUTHORIZED` with the login-specific `INVALID_CREDENTIALS` code.
+
 ### Authentication request quotas (#24.08)
 
 | Endpoint / control                      | Partition                                             | Limit                                         | Response when blocked                                                  |
@@ -495,18 +538,18 @@ Retry-After: 43
 
 ## 6. Filtering and Next.js screen mapping
 
-| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register and Login backend implemented; #24.08 request quotas apply to Login/Register; existing frontend auth forms are **UI only** until form integration; reset-password route may need adding |
-| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                     |
-| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                          |
-| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                            |
-| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                                                                                         |
-| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                                                                                            |
-| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                    |
-| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                             |
-| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                              |
-| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Member management deferred                                                                                                                                                                             |
+| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register, Login and Current User backend implemented; #24.08 request quotas apply to Login/Register; existing frontend auth forms are **UI only** until form integration; reset-password route may need adding |
+| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
+| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
+| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
+| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                                                                                                       |
+| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                                                                                                          |
+| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                  |
+| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                           |
+| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                            |
+| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Current user endpoint implemented; profile UI integration and member management deferred                                                                                                                             |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
@@ -514,9 +557,26 @@ Retry-After: 43
 
 **Login integration tests (#24.07):** four cases in `LoginTests.cs`: valid credentials (including normalized email lookup, unconfirmed account login, HttpOnly/SameSite cookie and protected endpoint access before/after login), wrong password, unknown email, and missing CSRF. Failed sign-in cases verify `401 INVALID_CREDENTIALS` and lack of authenticated access; the missing-CSRF case verifies `400` and lack of authenticated access. The protected `TestSessionController` is registered in the test host only; it is not a public application endpoint. Tests use PostgreSQL Testcontainers and `WebApplicationFactory` with automatic cookie handling and redirects disabled.
 
-**Rate limiting and account-lockout tests (#24.08):** four additional cases specified in the lesson: `Login_FiveFailures_LocksAccount` (five failures, stored lockout end, correct password denied during lockout, successful login after simulated expiry); `Login_Success_ResetsFailedAttemptCount`; `Login_ExceedingLimit_ReturnsTooManyRequests` (10 permitted unknown-account attempts, rejected 11th request with `RATE_LIMITED` and `Retry-After`, spoofed forwarding header does not change quota, no session); `Register_ExceedingLimit_ReturnsTooManyRequests` (5 admitted invalid requests, sixth rejected, separate login quota and no user created). The developer reports the complete suite passed; individual new test bodies await GitHub review.
+**Rate limiting and account-lockout tests (#24.08):** four additional cases specified in the lesson: `Login_FiveFailures_LocksAccount` (five failures, stored lockout end, correct password denied during lockout, successful login after simulated expiry); `Login_Success_ResetsFailedAttemptCount`; `Login_ExceedingLimit_ReturnsTooManyRequests` (10 permitted unknown-account attempts, rejected 11th request with `RATE_LIMITED` and `Retry-After`, spoofed forwarding header does not change quota, no session); `Register_ExceedingLimit_ReturnsTooManyRequests` (5 admitted invalid requests, sixth rejected, separate login quota and no user created). The developer reports the complete suite passed; all four new test bodies were reviewed at `076427a`.
 
-**Local verification reported through #24.08:**
+**Current user integration tests (#24.09):** five cases in `LoginTests.cs`: `Me_WithoutCookie_ReturnsUnauthorized` (401, no Location, no-store and UNAUTHORIZED), `Me_Authenticated_ReturnsCurrentUser` (200, no-store and exactly four safe DTO fields, without CSRF header), `Me_InvalidCookie_ReturnsUnauthorized` (401 without Location), `Me_ReturnsUpdatedUserData` (fresh name and email-confirmation status from PostgreSQL), and `Me_DeletedUser_ReturnsUnauthorized` (401 after deleting the fixture account). The initial implementations are present at `bdcbb83`. The initial full-suite run failed three of these tests: two unexpected Location headers and one closed-stream exception from reading JSON twice. The local correction specifies explicit cookie challenge/forbid handling while preserving other Identity events and a single response-body read followed by JSON deserialization/field inspection. The corrected implementation awaits GitHub review.
+
+**Local verification reported on 2026-12-02 (through #24.09):**
+
+| Run                                      |       Total | Passed | Failed | Skipped | Test duration |
+| ---------------------------------------- | ----------: | -----: | -----: | ------: | ------------: |
+| Initial full suite, before fixes         |          27 |     24 |      3 |       0 |         38.2s |
+| Targeted current-user suite, after fixes |           5 |      5 |      0 |       0 |         15.9s |
+| Full suite, after fixes                  | 27 expected |      — |      — |       — |  Not reported |
+
+```text
+Test summary: total: 5, failed: 0, succeeded: 5, skipped: 0, duration: 15.9s
+Build succeeded with 1 warning(s) in 18.9s
+```
+
+The build warning text was not supplied; its cause and significance are unverified. The five passing cases are developer-reported local results, not CI evidence. The earlier 22 passing tests and the targeted five passing cases are separate runs; do not claim a successful 27/27 post-fix regression run. The full suite should be rerun, and the warning and final code should be reviewed. Browser refresh/persistence through the actual Next.js proxy, expiry, forbid behavior, missing/malformed-claim cases, and global revocation are not independently established by these five tests.
+
+**Historical local verification reported through #24.08:**
 
 | Test group                                     | Passed (expected group counts from lesson) |
 | ---------------------------------------------- | -----------------------------------------: |
@@ -531,7 +591,7 @@ Test summary: total: 22, failed: 0, succeeded: 22, skipped: 0, duration: 28.0s
 Build succeeded in 30.3s
 ```
 
-These are developer-reported local results, not independently executed CI results. GitHub code review through #24.07 is complete; #24.08 implementation review remains pending. Browser/proxy behavior, production HTTPS and trusted forwarded-header setup, real form integration, authenticated CSRF refresh, distributed rate limiting, timing mitigation, session revocation, and sanitization of sensitive exception logging remain outstanding. Lockout expiry was simulated in the planned test; wall-clock rate-window renewal and independent real-client IP quotas have not been established by this summary.
+These are developer-reported local results, not independently executed CI results. GitHub code review through #24.08 is complete at `076427a`. Browser/proxy behavior, production HTTPS and trusted forwarded-header setup, real form integration, authenticated CSRF refresh, distributed rate limiting, timing mitigation, session revocation, and sanitization of sensitive exception logging remain outstanding. Lockout expiry was simulated in the reviewed test; wall-clock rate-window renewal and independent real-client IP quotas have not been established by this summary.
 
 **Historical local verification on 2026-12-01 (through #24.07):**
 

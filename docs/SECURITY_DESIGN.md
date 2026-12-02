@@ -1,6 +1,6 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-**Task:** #22 design baseline · Updated through #24.08 (Account Lockout & Rate Limiting) · **Baseline:** `main` `a89903237de5` · **Status:** authentication code reviewed through #24.07; #24.08 local suite reported 22/22 passed, with GitHub review pending. Other controls remain design proposals unless explicitly marked implemented.  
+**Task:** #22 design baseline · Updated through #24.09 (Current User API) · **Baseline:** `main` `a89903237de5` · **Status:** authentication code reviewed through #24.08 (`076427a`), with 22/22 local tests reported at that milestone. #24.09 Current User API and auth no-store middleware are present at `bdcbb83`; five targeted tests passed locally after reported fixes on 2026-12-02. Final fixes await GitHub review and a complete post-fix regression run. Other controls remain design proposals unless explicitly marked implemented.  
 **Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md)
 
 ## 1. Threat model and security objectives
@@ -37,8 +37,16 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 - **Session cookie:** `__Host-socialflow=<opaque server-protected ticket>`, `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, **no Domain**. Login uses a non-persistent cookie and an eight-hour authentication-ticket expiration with sliding renewal configured. The proposed seven-day absolute lifetime, additional server-side session tracking/revocation and revalidation after password reset, role removal and sensitive actions remain pending. Production cookie and key-ring configuration must be verified before deployment.
 - Avoid access/refresh JWT in `localStorage`, `sessionStorage` or Next.js public runtime config. Access to Identity session is via protected cookie only.
 - Backend must have a durable ASP.NET Core **Data Protection key ring** shared across instances and survive restarts. Keys at rest protected. Invalidation/revocation policy must be proven, not assumed from deleting the browser cookie alone.
-- Login and registration contracts are JSON; register does **not** implicitly login. Use `POST /auth/login`; unauthenticated browsing remains possible for landing/auth screens; authenticated pages eventually enforce `/auth/me` and redirect on `401`.
+- Login and registration contracts are JSON; register does **not** implicitly login. Use `POST /auth/login`; unauthenticated browsing remains possible for landing/auth screens; `GET /auth/me` now resolves the current authenticated user; protected Next.js pages and frontend redirect behavior remain planned.
 - **Public deployment email verification:** do not permit connection/publishing until verified email. This requires a real email sender and confirmation endpoints; no simulated successful verification. Local controlled tests may use explicitly confirmed fixture accounts.
+
+### Current user identity and cookie challenge policy (#24.09)
+
+- `GET /api/v1/auth/me` is a read-only `[Authorize]` endpoint. Identity authentication supplies the validated `ClaimsPrincipal`; the API reads `ClaimTypes.NameIdentifier`, validates the GUID, and uses `UserManager.FindByIdAsync` through the application service to resolve the existing account in PostgreSQL. No user ID supplied by the client, arbitrary header, browser state or query parameter is trusted as the identity.
+- Only `UserResponse` (`id`, `fullName`, `email`, `emailConfirmed`) is returned, with current database values. Password hashes, security stamps and other internal Identity fields are excluded. No CSRF request token is required for this safe GET. Email-unconfirmed accounts can read their own profile; the later confirmed-email publishing restriction remains unchanged.
+- An absent/invalid authentication ticket, missing/malformed identifier or absent user record must produce `401 UNAUTHORIZED` with no protected profile data. Backend errors must not be mistaken for unauthenticated sessions. Authorization is still required separately at every protected endpoint; `/auth/me` is not an authorization gateway for all other requests.
+- The local #24.09 fix configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to remove `Location` and return `401`/`403` instead of MVC login/access-denied redirects. The other Identity event handlers, particularly security-stamp validation, must remain intact. This explicit API challenge policy addresses the initial tests that observed a `401` with a login Location header; the final code and forbid case still require verification.
+- Rejecting a deleted account in `/auth/me` does not immediately revoke every previously issued authentication ticket on all endpoints. Durable key storage, session revocation, security-stamp revalidation, logout and absolute session expiry remain separate controls. Do not claim full session invalidation from this read endpoint alone.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -51,7 +59,7 @@ JWT in JavaScript-accessible storage increases token theft impact from XSS and c
 - Enforce `Origin` / Fetch Metadata as defense in depth where feasible; `SameSite=Lax` is not a complete CSRF solution. Never rely on CORS to prevent CSRF.
 - Production browser calls stay same-origin; if cross-origin is needed for local development, configure **specific** origin(s) and `AllowCredentials` deliberately; never `AllowAnyOrigin` + credentials. Prefer local `/api` proxy to match production.
 - HTTPS and HSTS; secure forwarded headers only from known proxies; CORS and cookie settings must be tested behind actual deployment topology. Avoid broad shared-domain cookies.
-- Set `Cache-Control: no-store` for session, user profile, connection status, token workflows and other sensitive responses; use security headers (CSP with tested Next.js compatibility, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame restrictions) and input/output encoding.
+- #24.09 adds auth-path middleware after routing and before authentication/authorization, registering `Response.OnStarting` to set `Cache-Control: no-store` on `/api/v1/auth` responses reaching it, including authentication failures. `/auth/me` also has an action-level `ResponseCache` attribute. Earlier pipeline short-circuits (for example HTTPS redirection) and other paths are outside this middleware policy. Set `Cache-Control: no-store` for session, user profile, connection status, token workflows and other sensitive responses; use security headers (CSP with tested Next.js compatibility, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, frame restrictions) and input/output encoding.
 - Do not expose Hangfire dashboard publicly. Restrict it to internal ops or disable in MVP; audit privileged access.
 
 References: [Microsoft CSRF guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0), [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0), [ProblemDetails](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0).
@@ -99,7 +107,7 @@ Official Google references: [OAuth server app](https://developers.google.com/ide
 
 ## 7. Rate limiting, abuse controls and session policy
 
-### Implemented design through #24.08 (local verification reported)
+### Implemented design through #24.08 (code reviewed; local verification reported)
 
 | Surface / control        | Policy                                                                                                         | Response and logging                                                                                                               |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
@@ -162,28 +170,47 @@ Hangfire dashboard and `/health/ready` must be protected or internal-only; publi
 
 ## 11. Security acceptance test matrix and verification status
 
-| ID     | Test scenario                                                            | Expected result                                                                                        |
-| ------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| SEC-01 | User A sets `X-Workspace-Id` to B's workspace                            | `403` and no data, including nested resources                                                          |
-| SEC-02 | Authenticated user in W1 requests W2 post/media/publication ID           | `404`, no existence leak                                                                               |
-| SEC-03 | Missing/invalid CSRF token on authenticated POST/PATCH/DELETE            | Rejected; no state change                                                                              |
-| SEC-04 | Cookie present but invalid/expired Identity session                      | `401`; no protected data                                                                               |
-| SEC-05 | Repeated bad password attempts                                           | Lockout/rate limit, generic error; local #24.08 suite reported passing (implementation review pending) |
-| SEC-06 | OAuth callback without/expired/reused state                              | Rejected; no connection created                                                                        |
-| SEC-07 | OAuth callback from different user/session/workspace                     | Rejected; bind state to initiator                                                                      |
-| SEC-08 | Revoked refresh token at worker execution                                | Account `expired`; fail safely without posting                                                         |
-| SEC-09 | Try to publish unready video, disconnected account or unapproved content | `422`/`409`; no queue job                                                                              |
-| SEC-10 | Two simultaneous schedule requests with same idempotency key             | One Publication, same accepted response                                                                |
-| SEC-11 | Reuse key with different payload                                         | `409`, original operation unchanged                                                                    |
-| SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                     |
-| SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                            |
-| SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                            |
-| SEC-15 | Logout, password reset, membership revocation                            | Sessions/permissions become invalid according to documented TTL/refresh rule                           |
-| SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                     |
+| ID     | Test scenario                                                            | Expected result                                                                                                                                 |
+| ------ | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| SEC-01 | User A sets `X-Workspace-Id` to B's workspace                            | `403` and no data, including nested resources                                                                                                   |
+| SEC-02 | Authenticated user in W1 requests W2 post/media/publication ID           | `404`, no existence leak                                                                                                                        |
+| SEC-03 | Missing/invalid CSRF token on authenticated POST/PATCH/DELETE            | Rejected; no state change                                                                                                                       |
+| SEC-04 | Cookie absent, invalid or expired Identity session; deleted account      | `401`; no protected data. #24.09 targeted local tests cover absent/invalid cookie and deleted user; expiry and global revocation remain pending |
+| SEC-05 | Repeated bad password attempts                                           | Lockout/rate limit, generic error; local #24.08 suite reported passing (code reviewed at `076427a`)                                             |
+| SEC-06 | OAuth callback without/expired/reused state                              | Rejected; no connection created                                                                                                                 |
+| SEC-07 | OAuth callback from different user/session/workspace                     | Rejected; bind state to initiator                                                                                                               |
+| SEC-08 | Revoked refresh token at worker execution                                | Account `expired`; fail safely without posting                                                                                                  |
+| SEC-09 | Try to publish unready video, disconnected account or unapproved content | `422`/`409`; no queue job                                                                                                                       |
+| SEC-10 | Two simultaneous schedule requests with same idempotency key             | One Publication, same accepted response                                                                                                         |
+| SEC-11 | Reuse key with different payload                                         | `409`, original operation unchanged                                                                                                             |
+| SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                                                              |
+| SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                                                                     |
+| SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                                                                     |
+| SEC-15 | Logout, password reset, membership revocation                            | Sessions/permissions become invalid according to documented TTL/refresh rule                                                                    |
+| SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                                                              |
 
-All acceptance tests were **Not run** at the #22 design baseline. By #24.08, the developer reports local authentication integration coverage, including partial SEC-03/SEC-04 coverage and SEC-05 lockout/request-limiting scenarios. Full authenticated CSRF, invalid/expired ticket, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
+All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05 lockout/request-limiting scenarios, including invalid-cookie rejection on `/auth/me`. Full authenticated CSRF, expired tickets, global revocation, actual browser/proxy behavior, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
 
-### Local verification through #24.08
+### Local verification through #24.09
+
+| Current user test scenario | Reported post-fix targeted result               |
+| -------------------------- | ----------------------------------------------- |
+| No authentication cookie   | Pass — 401, no Location, no-store, UNAUTHORIZED |
+| Authenticated profile      | Pass — 200, no-store, exactly four DTO fields   |
+| Invalid cookie             | Pass — 401 without Location                     |
+| Updated profile data       | Pass — fresh name and confirmation status       |
+| Deleted account            | Pass — 401                                      |
+
+The initial full run reported 24/27 passing, 3 failing (38.2s). Two tests failed on a non-null login Location header and one on a closed response stream during repeated JSON deserialization. The local correction uses explicit application-cookie challenge/forbid events (preserving other Identity events) and reads the response body once for both DTO and field assertions. Initial code reviewed at `bdcbb83`; the corrected code is not yet verified on GitHub.
+
+```text
+Test summary: total: 5, failed: 0, succeeded: 5, skipped: 0, duration: 15.9s
+Build succeeded with 1 warning(s) in 18.9s
+```
+
+This is a developer-reported targeted run, not a CI result or a 27/27 regression run. One build warning remains unclassified because its text was not supplied. Rerun the complete suite and inspect the warning before closing #24.09. The five tests do not prove real browser reload persistence, production cookie/proxy behavior, expired-session handling, missing/malformed ID claims, 403 behavior or immediate global ticket revocation.
+
+### Historical local verification through #24.08
 
 | Test group                        | Passed (expected group counts from lesson) |
 | --------------------------------- | -----------------------------------------: |
@@ -198,7 +225,7 @@ Test summary: total: 22, failed: 0, succeeded: 22, skipped: 0, duration: 28.0s
 Build succeeded in 30.3s
 ```
 
-The four #24.08 cases specified in the lesson cover account lockout and simulated expiry, reset of the failed-attempt counter after valid login, login request quota (including ignored untrusted forwarding header and no authenticated session), and registration quota (including independent login quota and no persisted user). The developer supplied the aggregate local result; individual new test bodies and CI results have not been independently verified. Real Next.js/browser traffic, window replenishment over elapsed time, multi-instance behavior, and real per-client IP separation are not established by this test summary.
+The four #24.08 cases specified in the lesson cover account lockout and simulated expiry, reset of the failed-attempt counter after valid login, login request quota (including ignored untrusted forwarding header and no authenticated session), and registration quota (including independent login quota and no persisted user). The developer supplied the aggregate local result; the four test bodies were reviewed at `076427a`; CI results have not been independently verified. Real Next.js/browser traffic, window replenishment over elapsed time, multi-instance behavior, and real per-client IP separation are not established by this test summary.
 
 ## 12. Residual risks and decisions needing explicit sign-off
 
@@ -211,5 +238,7 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 
 7. Request limits are currently per process and may collapse to a shared proxy bucket. Trusted forwarding, direct-backend restrictions, production HTTPS and real-browser verification are deployment gates.
 8. Login timing differences, duplicate-registration enumeration, intentional lockout abuse and potentially sensitive raw exception logging remain outstanding. Session revocation, durable Data Protection key storage and additional endpoint limits must be completed or explicitly risk-assessed before production.
+
+9. `/auth/me` performs fresh user resolution but does not establish universal session revocation. Complete the logout and session policy, verify expired/tampered tickets and authorization failures, and verify no-store behavior through the deployed proxy.
 
 **Historical #22 gate:** review all four planning documents together, including outstanding decisions. Authentication implementation has since started; the updated status above distinguishes local verification from production readiness.
