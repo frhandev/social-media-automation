@@ -166,7 +166,7 @@ The application defines `IEmailService` and `EmailDeliveryException` in `SocialF
 
 The local implementation uses unauthenticated SMTP with `SecureSocketOptions.None`. Enabling it outside Development is rejected by the options validator. Do not use it in Production, including by overriding the environment to Development. A disabled service throws `EmailDeliveryException` if called rather than reporting successful delivery. To disable mail locally, set `Email__Enabled=false` in the process environment or use a local configuration override.
 
-A new SMTP client and plain-text MIME message are created per send. No mail-sending HTTP endpoint, mail credentials, email templates, token-generation workflow or account-recovery API is introduced by this task. The service is not yet invoked by registration, recovery or confirmation flows. SMTP acceptance is not proof of delivery to a real mailbox.
+A new SMTP client and plain-text MIME message are created per send. #24.11 added no arbitrary mail-sending endpoint or mail credentials. In #24.12 the local background password-recovery service invokes this transport; registration and confirmation still do not send mail. SMTP acceptance is not proof of delivery to a real mailbox.
 
 **Resolved review item:** commit `1905296` links the caller cancellation token and SMTP timeout, passes the linked token to connect/send, and adds a cancellation-during-handshake regression test. The developer reported this test passing.
 
@@ -514,7 +514,90 @@ The developer initially reported 40/40 tests passing in 58.0s (58.3s command dur
 
 The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
 
-Local verification is complete. The above results are developer-reported, not independently executed CI results. The final readiness change and documentation still require GitHub review. Real mailbox delivery, production SMTP/TLS configuration, recovery and confirmation endpoints, and the associated token and abuse controls remain outside this milestone.
+Final local verification for #24.11 is complete. The above results are developer-reported, not independently executed CI results. Final static code and documentation review passed at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c` on 2026-12-03. Real mailbox delivery, production SMTP/TLS configuration and account-recovery/confirmation workflows were outside #24.11; subsequent milestones are tracked separately.
+
+### 14.2 Password recovery integration tests (#24.12)
+
+From `backend`, start the local development dependencies:
+
+```powershell
+docker compose --profile mail up -d
+docker compose --profile mail ps
+```
+
+Mailpit UI: `http://localhost:8025`; SMTP: `127.0.0.1:1025`. No additional NuGet dependency, paid service or schema migration is planned for #24.12. Recovery uses the existing PostgreSQL Identity tables and the development-only email transport. The queue is in memory; keep the API running while checking mail. A successful `202 Accepted` is not a delivery receipt.
+
+Stop manually running API instances and avoid parallel clean/build/test commands. Keep Docker running. Run sequentially from `backend`:
+
+```powershell
+dotnet build-server shutdown
+dotnet clean
+dotnet restore
+dotnet build --no-incremental
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --list-tests
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --filter "FullyQualifiedName~PasswordRecoveryTests"
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
+```
+
+The reported test suite uses isolated PostgreSQL Testcontainers and a test `IEmailService` that captures messages and simulates delivery failure. Existing #24.11 tests exercise actual SMTP in an isolated Mailpit container with TCP and Docker health readiness checks. Neither suite depends on messages in the manually started Mailpit inbox.
+
+For manual testing, use a deliberately prepared, confirmed development-only fixture account. Newly registered users are not yet confirmed; do not weaken confirmation checks for real users. Start the API with `dotnet run --project SocialFlow.API --launch-profile http` (local HTTP port 5233). Obtain `/api/v1/auth/csrf`, retain the antiforgery cookie, then post a JSON email to `/api/v1/auth/forgot-password` with `X-CSRF-TOKEN`. Inspect Mailpit for an eligible account's message; the link contains sensitive email/token values in its fragment. Use the token only in the reset JSON request; do not paste actual tokens or credentials into logs, screenshots, shell history or documentation. A successful reset returns 204 and the old password should no longer authenticate. The actual reset page remains deferred to #24.16.
+
+From `frontend`, verify the shared typed API helper:
+
+```powershell
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Expected and locally reported test totals: 17 recovery cases and 58 full regression cases. See the verification record below.
+
+#### Local verification record (#24.12)
+
+The 17 discovered and passing cases in `PasswordRecoveryTests` are:
+
+| # | Test / case | Expected coverage |
+| ---: | --- | --- |
+| 1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse` | Generic acknowledgment and eligible-account mail capture |
+| 2 | `Forgot_InvalidEmail_ReturnsBadRequest` | DTO validation |
+| 3 | `Forgot_WithoutCsrf_ReturnsBadRequest` | Missing antiforgery token |
+| 4 | `Forgot_DisabledEmail_ReturnsUnavailable` | Uniform service-unavailable response |
+| 5 | `Forgot_IpQuota_ReturnsTooManyRequests` | Observed-IP quota |
+| 6 | `Forgot_AccountQuota_LimitsNormalizedEmail` | Independent queue-level normalized-email quota |
+| 7 | `Forgot_DeliveryFailure_WorkerContinues` | Worker continues after simulated delivery failure |
+| 8 | `Reset_ValidToken_ChangesPassword` | Password change, old login rejected, new login works; no automatic sign-in |
+| 9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected |
+| 10 | Same theory (unknown account) | Unknown account rejected |
+| 11 | Same theory (different account) | Cross-account token rejected |
+| 12 | `Reset_ExpiredToken_ReturnsBadRequest` | Simulated token expiration |
+| 13 | `Reset_WeakPassword_ReturnsBadRequest` | Identity password policy |
+| 14 | `Reset_ReusedToken_ReturnsBadRequest` | Sequential replay rejected |
+| 15 | `Reset_WithoutCsrf_ReturnsBadRequest` | Missing CSRF rejected |
+| 16 | `Reset_Quota_ReturnsTooManyRequests` | Reset endpoint quota |
+| 17 | `Reset_UnconfirmedUser_IsRejected` | Confirmed-email eligibility |
+
+Coverage descriptions reflect the supplied implementation plan and discovered test names; final review must verify the actual assertions. Expiration is simulated, not a 30-minute wall-clock test. The normalized-email quota case is a direct queue test, not an end-to-end multi-IP test. Sequential replay coverage does not establish concurrent-reset behavior or immediate revocation of all existing sessions.
+
+Developer-reported local verification on 2026-12-03:
+
+| Operation | Result | Test / operation duration | Command duration |
+| --- | --- | ---: | ---: |
+| Build-server shutdown | MSBuild and VB/C# compiler servers shut down | — | — |
+| Clean | Successful | — | 1.3s |
+| Restore | Successful | 0.8s | 0.9s |
+| Non-incremental backend build | Successful, all five projects | — | 7.9s |
+| Explicit test discovery | 58 cases, including 17 recovery cases | 0.8s | 1.2s |
+| Targeted PasswordRecoveryTests | 17/17 passed; 0 failed; 0 skipped | 49.0s | 49.4s |
+| Full backend regression | 58/58 passed; 0 failed; 0 skipped | 65.9s | 66.3s |
+| Frontend ESLint (`npm run lint`) | Reported successful | — | — |
+| Frontend TypeScript (`npx tsc --noEmit`) | Reported successful | — | — |
+| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries | — | — |
+| Manual verification | Reported successful by developer | — | — |
+
+No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
+
+The manual check was reported as successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. The automated recovery tests use the intended isolated PostgreSQL/Identity fixture and captured-mail design; actual SMTP capture is covered by the existing #24.11 Mailpit tests. The #24.12 implementation and test bodies await GitHub static review. CI execution, production email delivery and real-browser integration are not independently verified. No fresh #24.12 dependency vulnerability audit result was supplied; retain the earlier #24.11 audit as historical evidence only.
 
 ## 15. Frontend Quality Checks
 
@@ -605,7 +688,9 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed final static review at `ba724a5`. #24.11 introduces local email transport; the cancellation correction and local verification are complete, with final GitHub review of the readiness correction and documentation pending. Password recovery, email confirmation, real mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
+Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed static review at `ba724a5`; #24.11 local email transport passed final review at `823dd7a`. #24.12 password recovery and initial quotas are developer-reported locally implemented with 17/17 recovery and 58/58 full backend tests passing. Final #24.12 GitHub review is pending. Email confirmation, production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
+
+<!-- task-24.12-documentation-update -->

@@ -2,7 +2,9 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.11 (Email Service & Mailpit Integration) is implemented at `bbdf14be79f180b2f851c4728437d97b4178fcaa`. Static review confirmed linked caller cancellation and the seventh email test at `1905296a25c70cfd8e56a03165cca75895266789`. Following the developer-reported Mailpit readiness correction, all seven email tests and two consecutive full regression runs (41/41 each) passed locally on 2026-12-03. Local verification is complete; final GitHub review of the readiness correction and updated documentation remains pending. Production email delivery and account-recovery endpoints are not implemented.
+**Status:** Task #24.12 (Forgot Password & Reset Password APIs) is developer-reported implemented and locally verified on 2026-12-03: 17/17 recovery tests and 58/58 full backend tests passed; frontend lint, TypeScript checking, production build and manual verification were reported successful. The #24.12 source has not yet been reviewed on GitHub; final code/security review and CI verification remain pending. Production email delivery, email confirmation and complete frontend authentication remain outside this milestone.
+
+Task #24.11 (Email Service & Mailpit Integration) passed final static review at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c`. The original implementation is at `bbdf14be79f180b2f851c4728437d97b4178fcaa`; linked caller cancellation and its regression test were reviewed at `1905296a25c70cfd8e56a03165cca75895266789`. Local evidence includes 7/7 email tests and two consecutive 41/41 regression runs. The readiness correction and its documentation were approved within the milestone scope.
 
 Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
 
@@ -64,13 +66,28 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 
 ### Development-only email transport (#24.11)
 
-- `IEmailService` is an internal application abstraction; `SmtpEmailService` uses MailKit/MimeKit 5.0.0 and constructs plain-text MIME messages. No general email-sending HTTP route is introduced, and authentication controllers do not yet send account-recovery or confirmation messages.
+- `IEmailService` is an internal application abstraction; `SmtpEmailService` uses MailKit/MimeKit 5.0.0 and plain-text MIME. #24.11 added no general mail-sending route; #24.12 locally connects this service to background recovery processing. Confirmation mail remains planned.
 - `EmailOptions` is bound and validated on startup. The base configuration disables transport. An enabled configuration is accepted only in Development, for `127.0.0.1` or `localhost`, a valid SMTP port, a nonblank sender name, a parseable sender mailbox and a timeout of 1–60 seconds. Disabled delivery fails explicitly with `EmailDeliveryException` if invoked.
 - The optional `mail` Compose profile runs `axllent/mailpit:v1.34.1`. SMTP 1025 and UI/API 8025 are bound to `127.0.0.1` on the development host. Mailpit is a local capture tool and may contain sensitive account links in future tasks. Restrict access to the development machine; never publish these ports, enable forwarding to real mailboxes or use real user data for tests.
 - The transport uses `SecureSocketOptions.None` and no SMTP authentication. This is acceptable only for the intended isolated local development topology. Production requires a separately reviewed authenticated TLS-enabled provider, safe secret storage and delivery configuration. Do not run production with the Development environment or weaken the existing guard.
 - A new SMTP client is created per message. Subject line breaks are rejected; recipients are parsed as mailboxes. Transport exceptions handled by the implementation are converted to a generic `EmailDeliveryException`. No message body, password, authentication token, reset link or SMTP credential should be logged. Do not retry an ambiguous send automatically: the SMTP server might already have accepted it.
 - **Resolved review finding at `1905296`:** the implementation checks pre-cancellation, links caller cancellation to its timeout source and supplies the linked token to SMTP connect/send. The seventh test verifies cancellation during the SMTP handshake and passed locally. Cancellation cannot retract an already accepted SMTP message; the test does not establish all post-acceptance behaviors.
-- SMTP acceptance and capture by Mailpit do not prove delivery to a real mailbox or ownership of an address. Email confirmation, resend confirmation, password recovery, token expiration/replay handling, generic responses and recovery-specific rate limits are separate pending workflows. Do not permit public connection/publishing for unverified accounts; enforcement remains a gate for those future endpoints.
+- SMTP acceptance and capture by Mailpit do not prove real mailbox delivery or address ownership. #24.12 covers local password recovery and its initial controls; confirmation/resend remains pending. Confirmed-email enforcement for public connection/publishing remains a gate for those future endpoints.
+
+### Password recovery security (#24.12)
+
+The implementation plan uses ASP.NET Core Identity and the existing development mail transport. The developer reports successful local execution; final source/security review remains pending.
+
+- A dedicated `SocialFlowPasswordReset` Data Protection token provider has a 30-minute lifespan. Identity binds validation to user, purpose and security stamp; Base64URL encoding is transport encoding, not encryption. The email-confirmation provider is unchanged.
+- Recovery is restricted to accounts whose email is confirmed. The fixture explicitly confirms eligible test users. Neither reset nor a recovery request changes `EmailConfirmed`, implicitly authenticates the caller or increments the login failure counter merely for requesting recovery.
+- Anonymous POST recovery routes retain global MVC antiforgery enforcement and no-store behavior. Use generic `202` for admitted addresses irrespective of account existence or confirmation state. The reset endpoint uses a generic failure for invalid/expired/reused/cross-account tokens or ineligible accounts and Identity password-policy failures.
+- The HTTP forgot action normalizes email and performs bounded queue admission only. A separate `BackgroundService` creates a scope per request and performs database lookup and mail delivery. This reduces account-dependent timing differences but is not proof of constant-time processing. The queue is volatile, has at most 100 waiting jobs and does not promise delivery or durable job acceptance. Shutdown/restart may lose accepted work; failed SMTP sends are not automatically retried.
+- Per-IP and per-normalized-email forgot quotas are independently limited to three per hour. Email counters use process-local HMAC keys and at most 4096 tracked entries. Raw addresses remain in memory in queued work; they and message contents must not be logged. Reset requests have a separate observed-IP limit of ten per five minutes. Disabled transport or exhausted admission capacity yields generic 503; quota exhaustion yields 429. Both apply independently of account existence.
+- The fixed local reset URL uses the fragment for email and encoded token; the browser does not send fragments as part of the HTTP request. Future frontend code must remove the fragment after reading it, avoid persistent storage and third-party analytics/scripts on sensitive flows, and set an appropriate referrer policy. A trusted configurable HTTPS origin is required for production; never build links from untrusted Host headers.
+- Identity changes the password hash and security stamp on successful reset, invalidating previously issued reset tokens. The reported test covers sequential reuse; concurrent use and security-stamp revalidation of existing cookies need separate verification. Do not equate password reset with immediate global session revocation.
+- Email delivery failure after queue acceptance must not disclose an account through HTTP status or response details. The worker's intended logs contain generic event descriptions, not the email, token, message, password or exception details. Audit actual application/framework/proxy logs before deployment.
+
+**Residual risks:** durable and protected Data Protection key storage; persistent monitored jobs and safe failure/retry semantics; production SMTP authentication/TLS and real delivery; user notification after password change; distributed and trusted-proxy-aware quotas; concurrent reset testing; full session invalidation policy; measured timing resistance; browser/proxy security and secret redaction. The local recovery feature is not a production-readiness certification.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -150,11 +167,21 @@ The #24.08 `RateLimitingConfiguration` design uses ASP.NET Core `AddRateLimiter`
 - Request counters are in-process, are reset on API restart, and are not shared across replicas. Fixed windows permit boundary bursts; NAT/shared IPs can cause false positives. Distributed storage/edge limits, monitoring, backoff and appropriate thresholds are future deployment decisions.
 - Generic login failures reduce response-based enumeration but not timing-based enumeration (unknown users can skip password hashing); explicit duplicate-registration `409` also discloses registered emails. Review disclosure policy, password-hash timing behavior, abuse monitoring, intentional account lockout and distributed credential attacks before public deployment.
 
-### Remaining proposed limits (not implemented by #24.08)
+### Password recovery request quotas (#24.12)
+
+| Control | Partition | Limit |
+| --- | --- | --- |
+| `auth-forgot-password` | Observed connection IP | 3 requests per fixed hour |
+| Forgot queue admission | Normalized email, keyed by process-local HMAC | 3 admitted requests per hour from first admission |
+| `auth-reset-password` | Observed connection IP | 10 requests per fixed 5 minutes |
+
+The middleware IP quotas count admitted requests even if later validation fails. Email-specific quota is checked only after DTO/CSRF validation and before admission; unknown and unconfirmed email addresses count as well. `PasswordRecoveryQueue` bounds waiting work to 100 entries and tracked email counters to 4096. Disabled mail or exhausted queue/counter capacity returns generic 503; exceeded quota returns 429. No account lookup is needed for admission. All quotas are process-local and reset with restart; observed IP may be a shared proxy address. These are initial MVP limits, not proven production-safe thresholds. No recovery request increments the Identity failed-login counter merely by requesting a reset.
+
+### Remaining proposed limits (not implemented by #24.12)
 
 | Surface                                         | Initial policy proposal                                                                     | Response and logging                                                  |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `/auth/forgot-password` and resend confirmation | 3/1h per account and IP, generic response regardless of account existence                   | `202` generic and throttling, avoid enumeration via timing/details    |
+| `/auth/resend-confirmation` | Proposed 3/hour per account and IP | Generic acknowledgment and throttling, avoid enumeration via timing/details; planned #24.13 |
 | YouTube OAuth connect/callback                  | 10 connects/hour per user/workspace; tight callback expiry and replay detection             | Denied/expired state logged as hashed identifier only                 |
 | Media upload                                    | Per-user concurrent upload limit, per-workspace byte quota; configurable 1 GiB max per file | `413`/`429`, clean abandoned bytes                                    |
 | Schedule/publish/retry                          | Per-workspace/user limits and YouTube quota-aware admission                                 | `429`/`409`, idempotent acceptance; no blind retries on quota failure |
@@ -210,10 +237,10 @@ Hangfire dashboard and `/health/ready` must be protected or internal-only; publi
 | SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                                                              |
 | SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                                                                     |
 | SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                                                                     |
-| SEC-15 | Logout, password reset, membership revocation | Sessions/permissions become invalid according to the documented TTL/refresh rule. #24.10 tests cover browser cookie sign-out. Password-reset and membership revocation remain pending. |
+| SEC-15 | Logout, password reset, membership revocation | #24.10 covers browser cookie sign-out; #24.12 locally covers password change and sequential reset-token replay. Existing-session revocation after reset and membership revocation remain unverified. |
 | SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                                                              |
 
-All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05 lockout/request-limiting scenarios, including invalid-cookie rejection on `/auth/me`. Task #24.10 adds local coverage for authenticated logout CSRF (partial SEC-03) and browser cookie sign-out (partial SEC-15). Full authenticated CSRF coverage, expired tickets, global revocation, actual browser/proxy behavior, production deployment, and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
+All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05. #24.10 adds authenticated logout CSRF and browser cookie sign-out (partial SEC-15). #24.12 adds reported local recovery CSRF, quota, eligibility, token validation/expiry/replay and password-change coverage (partial SEC-03/SEC-15). Expired session tickets, global revocation, real browser/proxy behavior, production deployment and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
 
 ### Developer-reported local verification through #24.09 (2026-12-02)
 
@@ -304,7 +331,53 @@ The developer initially reported 40/40 tests passing in 58.0s (58.3s command dur
 
 The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
 
-Local verification is complete. The above results are developer-reported, not independently executed CI results. The final readiness change and documentation still require GitHub review. Real mailbox delivery, production SMTP/TLS configuration, recovery and confirmation endpoints, and the associated token and abuse controls remain outside this milestone.
+Final local verification for #24.11 is complete. The above results are developer-reported, not independently executed CI results. Final static code and documentation review passed at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c` on 2026-12-03. Real mailbox delivery, production SMTP/TLS configuration and account-recovery/confirmation workflows were outside #24.11; subsequent milestones are tracked separately.
+
+### Password recovery verification (#24.12)
+
+The 17 discovered and passing cases in `PasswordRecoveryTests` are:
+
+| # | Test / case | Expected coverage |
+| ---: | --- | --- |
+| 1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse` | Generic acknowledgment and eligible-account mail capture |
+| 2 | `Forgot_InvalidEmail_ReturnsBadRequest` | DTO validation |
+| 3 | `Forgot_WithoutCsrf_ReturnsBadRequest` | Missing antiforgery token |
+| 4 | `Forgot_DisabledEmail_ReturnsUnavailable` | Uniform service-unavailable response |
+| 5 | `Forgot_IpQuota_ReturnsTooManyRequests` | Observed-IP quota |
+| 6 | `Forgot_AccountQuota_LimitsNormalizedEmail` | Independent queue-level normalized-email quota |
+| 7 | `Forgot_DeliveryFailure_WorkerContinues` | Worker continues after simulated delivery failure |
+| 8 | `Reset_ValidToken_ChangesPassword` | Password change, old login rejected, new login works; no automatic sign-in |
+| 9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected |
+| 10 | Same theory (unknown account) | Unknown account rejected |
+| 11 | Same theory (different account) | Cross-account token rejected |
+| 12 | `Reset_ExpiredToken_ReturnsBadRequest` | Simulated token expiration |
+| 13 | `Reset_WeakPassword_ReturnsBadRequest` | Identity password policy |
+| 14 | `Reset_ReusedToken_ReturnsBadRequest` | Sequential replay rejected |
+| 15 | `Reset_WithoutCsrf_ReturnsBadRequest` | Missing CSRF rejected |
+| 16 | `Reset_Quota_ReturnsTooManyRequests` | Reset endpoint quota |
+| 17 | `Reset_UnconfirmedUser_IsRejected` | Confirmed-email eligibility |
+
+Coverage descriptions reflect the supplied implementation plan and discovered test names; final review must verify the actual assertions. Expiration is simulated, not a 30-minute wall-clock test. The normalized-email quota case is a direct queue test, not an end-to-end multi-IP test. Sequential replay coverage does not establish concurrent-reset behavior or immediate revocation of all existing sessions.
+
+Developer-reported local verification on 2026-12-03:
+
+| Operation | Result | Test / operation duration | Command duration |
+| --- | --- | ---: | ---: |
+| Build-server shutdown | MSBuild and VB/C# compiler servers shut down | — | — |
+| Clean | Successful | — | 1.3s |
+| Restore | Successful | 0.8s | 0.9s |
+| Non-incremental backend build | Successful, all five projects | — | 7.9s |
+| Explicit test discovery | 58 cases, including 17 recovery cases | 0.8s | 1.2s |
+| Targeted PasswordRecoveryTests | 17/17 passed; 0 failed; 0 skipped | 49.0s | 49.4s |
+| Full backend regression | 58/58 passed; 0 failed; 0 skipped | 65.9s | 66.3s |
+| Frontend ESLint (`npm run lint`) | Reported successful | — | — |
+| Frontend TypeScript (`npx tsc --noEmit`) | Reported successful | — | — |
+| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries | — | — |
+| Manual verification | Reported successful by developer | — | — |
+
+No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
+
+The manual check was reported as successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. The automated recovery tests use the intended isolated PostgreSQL/Identity fixture and captured-mail design; actual SMTP capture is covered by the existing #24.11 Mailpit tests. The #24.12 implementation and test bodies await GitHub static review. CI execution, production email delivery and real-browser integration are not independently verified. No fresh #24.12 dependency vulnerability audit result was supplied; retain the earlier #24.11 audit as historical evidence only.
 
 ### Historical local verification through #24.08
 
@@ -328,7 +401,7 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 1. A same-origin proxy must be deployed correctly; separate-domain local development without same-origin routing changes cookie, CSRF and CORS assumptions.
 2. A database lease does **not** give exactly-once guarantees across YouTube; `needs_review` and safe reconciliation are mandatory controls.
 3. Workspace isolation must be checked in application queries and composite FKs; future RLS may add defense in depth but is not assumed.
-4. #24.11 provides a development-only SMTP capture service with reviewed linked caller cancellation and developer-reported passing tests. Email confirmation and password recovery require their own validated token flows, abuse controls and a real production mail delivery configuration; do not treat mock UI or local message capture as completed security workflows.
+4. #24.11 provides reviewed development-only SMTP capture. #24.12 implements local recovery by developer report, but durable processing, real mail delivery, confirmation/resend, production token/key handling, abuse controls and session revocation remain gates; do not treat local capture or mock UI as production-ready.
 5. YouTube requested scopes, quotas, privacy defaults and Google OAuth verification rules must be revalidated at implementation/deployment time. Current official docs (November 2026) differ from many older tutorials.
 6. No browser test, penetration test, database migration or secret-scanning CI was executed during this documentation-only task.
 
@@ -338,3 +411,5 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 9. `/auth/me` performs fresh user resolution but does not establish universal session revocation. Complete the server-side session policy, verify expired/tampered tickets and authorization failures, and verify no-store behavior through the deployed proxy.
 
 **Historical #22 gate:** review all four planning documents together, including outstanding decisions. Authentication implementation has since started; the updated status above distinguishes local verification from production readiness.
+
+<!-- task-24.12-documentation-update -->
