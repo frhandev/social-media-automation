@@ -18,6 +18,7 @@ using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
 using SocialFlow.Tests.Infrastructure;
 using Testcontainers.PostgreSql;
+using System.Text.Json;
 
 namespace SocialFlow.Tests.Integration;
 
@@ -837,5 +838,135 @@ public sealed class PasswordRecoveryTests : IAsyncLifetime
         {
             return messages.Reader.TryRead(out message);
         }
+    }
+
+    [Theory]
+    [InlineData(Email)]
+    [InlineData("missing@example.com")]
+    public async Task Forgot_AccountQuota_ReturnsCorrectHttpResponse(
+    string email)
+    {
+        var queue = host.Services
+            .GetRequiredService<PasswordRecoveryQueue>();
+
+        using var scope =
+            host.Services.CreateScope();
+
+        var normalizer = scope.ServiceProvider
+            .GetRequiredService<ILookupNormalizer>();
+
+        var normalizedEmail =
+            normalizer.NormalizeEmail(email)!;
+
+        // Exhaust the account quota independently
+        // of the HTTP IP quota.
+        for (var index = 0; index < 3; index++)
+        {
+            var admission = queue.TryEnqueue(
+                normalizedEmail,
+                out _);
+
+            Assert.Equal(
+                RecoveryAdmission.Accepted,
+                admission);
+        }
+
+        using var client =
+            await CreateCsrfClientAsync();
+
+        using var rejected = await ForgotAsync(
+            client,
+            email.ToUpperInvariant());
+
+        Assert.Equal(
+            HttpStatusCode.TooManyRequests,
+            rejected.StatusCode);
+
+        Assert.True(
+            rejected.Headers.Contains("Retry-After"));
+
+        Assert.True(
+            rejected.Headers.RetryAfter?.Delta >
+            TimeSpan.Zero);
+
+        Assert.True(
+            rejected.Headers.CacheControl?.NoStore == true);
+
+        var problem = await rejected.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(
+            "RATE_LIMITED",
+            problem.GetProperty("code").GetString());
+
+        // A different account must still be accepted.
+        using var other =
+            await ForgotAsync(client, OtherEmail);
+
+        Assert.Equal(
+            HttpStatusCode.Accepted,
+            other.StatusCode);
+    }
+
+    [Fact]
+    public async Task Reset_ConcurrentRequests_OnlyOneSucceeds()
+    {
+        var token = await GenerateTokenAsync();
+
+        using var firstClient =
+            await CreateCsrfClientAsync();
+
+        using var secondClient =
+            await CreateCsrfClientAsync();
+
+        var firstTask = ResetAsync(
+            firstClient,
+            Email,
+            token,
+            NewPassword);
+
+        var secondTask = ResetAsync(
+            secondClient,
+            Email,
+            token,
+            AnotherPassword);
+
+        var responses = await Task.WhenAll(
+            firstTask,
+            secondTask);
+
+        using var firstResponse = responses[0];
+        using var secondResponse = responses[1];
+
+        Assert.Single(
+            responses,
+            response =>
+                response.StatusCode ==
+                HttpStatusCode.NoContent);
+
+        Assert.Single(
+            responses,
+            response =>
+                response.StatusCode ==
+                HttpStatusCode.BadRequest);
+
+        Assert.Equal(
+            firstResponse.StatusCode ==
+                HttpStatusCode.NoContent,
+            await CheckPasswordAsync(
+                Email,
+                NewPassword));
+
+        Assert.Equal(
+            secondResponse.StatusCode ==
+                HttpStatusCode.NoContent,
+            await CheckPasswordAsync(
+                Email,
+                AnotherPassword));
+
+        Assert.False(
+            await CheckPasswordAsync(
+                Email,
+                OldPassword));
     }
 }

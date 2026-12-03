@@ -551,7 +551,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-Expected and locally reported test totals: 17 recovery cases and 58 full regression cases. See the verification record below.
+Latest locally reported test totals: 20 recovery cases and 61 full regression cases after the corrective update. Initial totals (17 and 58) are retained in the verification record below.
 
 #### Local verification record (#24.12)
 
@@ -597,7 +597,38 @@ Developer-reported local verification on 2026-12-03:
 
 No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
 
-The manual check was reported as successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. The automated recovery tests use the intended isolated PostgreSQL/Identity fixture and captured-mail design; actual SMTP capture is covered by the existing #24.11 Mailpit tests. The #24.12 implementation and test bodies await GitHub static review. CI execution, production email delivery and real-browser integration are not independently verified. No fresh #24.12 dependency vulnerability audit result was supplied; retain the earlier #24.11 audit as historical evidence only.
+The initial manual check was reported successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. Initial recovery tests used isolated PostgreSQL/Identity and a captured-mail fixture; SMTP capture was covered separately by #24.11. The initial verification above preceded the static review and corrective tests described below.
+
+#### Corrective local verification (#24.12)
+
+Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed the core recovery implementation, dedicated Identity reset-token provider, bounded in-process queue, rate-limit policies, global CSRF protection and frontend recovery API helpers. It identified two corrective items:
+
+- The controller used `Retry After` rather than `Retry-After` on the normalized-email quota rejection path. The prescribed correction uses the standard hyphenated header with positive integer seconds. The original IP-quota HTTP test and direct queue-quota test did not exercise this controller branch together.
+- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source is pending final static review; the new targeted tests do not independently verify shutdown logging.
+
+The developer reports implementing these corrections and passing the following additional cases:
+
+| # | Test / case | Expected coverage |
+| ---: | --- | --- |
+| 18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address |
+| 19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address) | Same HTTP quota contract for a nonexistent account |
+| 20 | `Reset_ConcurrentRequests_OnlyOneSucceeds` | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
+
+The account-quota HTTP tests prefill the queue directly before making HTTP requests to isolate the per-email rejection branch from the IP quota. They do not establish behavior for distinct real network clients. The concurrent reset test exercises two simultaneous submissions; it does not force overlap at a specific database write or prove all race conditions impossible.
+
+| Corrective verification | Result | Test / operation duration | Command duration |
+| --- | --- | ---: | ---: |
+| Backend build | Successful; all five projects | — | 8.0s |
+| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped | 13.7s | 14.2s |
+| Targeted PasswordRecoveryTests | 20/20 passed; 0 failed; 0 skipped | 59.6s | 60.1s |
+| Full backend regression | 61/61 passed; 0 failed; 0 skipped | 79.9s | 80.3s |
+| NuGet vulnerability audit | No vulnerable packages reported for any of the five projects against the current sources | Restore 0.7s | 0.8s |
+
+Audit command: `dotnet list package --vulnerable --include-transitive`. Sources reported: `https://api.nuget.org/v3/index.json` and `C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\`. The output lists SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests as having no vulnerable packages given the current sources. This is a point-in-time advisory check of direct and transitive packages, not proof that all dependencies or application code are vulnerability-free.
+
+The previous 17/17 recovery and 58/58 full regression results above remain historical evidence. The latest reported totals are 20 recovery cases and 61 full regression cases (41 baseline + 20 recovery). Frontend lint, TypeScript and production build results remain the earlier successful checks; no frontend change or repeat frontend build was reported for this backend-only correction. Manual verification remains developer-reported without detailed HTTP or browser evidence.
+
+The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final GitHub review of the corrected files and added tests remains pending. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
 
 ## 15. Frontend Quality Checks
 
@@ -688,9 +719,11 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed static review at `ba724a5`; #24.11 local email transport passed final review at `823dd7a`. #24.12 password recovery and initial quotas are developer-reported locally implemented with 17/17 recovery and 58/58 full backend tests passing. Final #24.12 GitHub review is pending. Email confirmation, production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
+Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed static review at `ba724a5`; #24.11 local email transport passed final review at `823dd7a`. #24.12 recovery was initially reviewed at `3e5f27d`; corrective local results are 20/20 recovery and 61/61 backend cases, with final corrective review pending. Email confirmation, production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
 
 <!-- task-24.12-documentation-update -->
+
+<!-- task-24.12-corrective-verification -->

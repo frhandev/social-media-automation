@@ -29,7 +29,7 @@ public sealed class PasswordRecoveryController(
 
         if (admission == RecoveryAdmission.RateLimited)
         {
-            Response.Headers["Retry After"] = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
+            Response.Headers["Retry-After"] = retryAfterSeconds.ToString(CultureInfo.InvariantCulture);
 
             return RecoveryProblem(StatusCodes.Status429TooManyRequests, "RATE_LIMITED", "Too many requests. Please try again later.");
         }

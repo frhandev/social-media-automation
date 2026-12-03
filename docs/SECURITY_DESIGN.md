@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.12 (Forgot Password & Reset Password APIs) is developer-reported implemented and locally verified on 2026-12-03: 17/17 recovery tests and 58/58 full backend tests passed; frontend lint, TypeScript checking, production build and manual verification were reported successful. The #24.12 source has not yet been reviewed on GitHub; final code/security review and CI verification remain pending. Production email delivery, email confirmation and complete frontend authentication remain outside this milestone.
+**Status:** Task #24.12 (Forgot Password & Reset Password APIs) passed developer-reported corrective local verification: 3/3 new regression cases, 20/20 recovery cases and 61/61 full backend cases; no vulnerable packages were reported by the NuGet audit against the configured sources. Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified an incorrect per-email `Retry-After` header and worker exception-handling discrepancies. The developer reports the corrections and added tests passing. Final static review of the corrective commit and independent CI verification remain pending. Production mail delivery, email confirmation and full frontend authentication remain outside this milestone.
 
 Task #24.11 (Email Service & Mailpit Integration) passed final static review at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c`. The original implementation is at `bbdf14be79f180b2f851c4728437d97b4178fcaa`; linked caller cancellation and its regression test were reviewed at `1905296a25c70cfd8e56a03165cca75895266789`. Local evidence includes 7/7 email tests and two consecutive 41/41 regression runs. The readiness correction and its documentation were approved within the milestone scope.
 
@@ -237,7 +237,7 @@ Hangfire dashboard and `/health/ready` must be protected or internal-only; publi
 | SEC-12 | Worker dies after provider accepts upload but before DB update           | Reconcile / `needs_review`; no blind second upload                                                                                              |
 | SEC-13 | Upload malicious type, oversized file, cross-tenant media ID             | Rejected and private storage cleaned safely                                                                                                     |
 | SEC-14 | Read public API, Hangfire args and structured logs                       | No password, OAuth token, presigned URL, upload session URI                                                                                     |
-| SEC-15 | Logout, password reset, membership revocation | #24.10 covers browser cookie sign-out; #24.12 locally covers password change and sequential reset-token replay. Existing-session revocation after reset and membership revocation remain unverified. |
+| SEC-15 | Logout, password reset, membership revocation | #24.10 covers browser cookie sign-out; #24.12 locally covers password change, sequential replay and the two-request concurrent reset case. Existing-session revocation after reset, broader race conditions and membership revocation remain unverified. |
 | SEC-16 | Provider defaults to public, while user selected private                 | Explicit `privacyStatus=private` used; no unexpected public upload                                                                              |
 
 All acceptance tests were **Not run** at the #22 design baseline. By #24.09, local authentication tests cover partial SEC-03/SEC-04 and SEC-05. #24.10 adds authenticated logout CSRF and browser cookie sign-out (partial SEC-15). #24.12 adds reported local recovery CSRF, quota, eligibility, token validation/expiry/replay and password-change coverage (partial SEC-03/SEC-15). Expired session tickets, global revocation, real browser/proxy behavior, production deployment and remaining acceptance tests are still pending. Documentation is not evidence of a fully hardened system.
@@ -377,7 +377,38 @@ Developer-reported local verification on 2026-12-03:
 
 No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
 
-The manual check was reported as successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. The automated recovery tests use the intended isolated PostgreSQL/Identity fixture and captured-mail design; actual SMTP capture is covered by the existing #24.11 Mailpit tests. The #24.12 implementation and test bodies await GitHub static review. CI execution, production email delivery and real-browser integration are not independently verified. No fresh #24.12 dependency vulnerability audit result was supplied; retain the earlier #24.11 audit as historical evidence only.
+The initial manual check was reported successful, without detailed HTTP responses, a Mailpit message capture or a browser trace. Do not infer individual manual steps or record secret-bearing links. Initial recovery tests used isolated PostgreSQL/Identity and a captured-mail fixture; SMTP capture was covered separately by #24.11. The initial verification above preceded the static review and corrective tests described below.
+
+#### Corrective local verification (#24.12)
+
+Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed the core recovery implementation, dedicated Identity reset-token provider, bounded in-process queue, rate-limit policies, global CSRF protection and frontend recovery API helpers. It identified two corrective items:
+
+- The controller used `Retry After` rather than `Retry-After` on the normalized-email quota rejection path. The prescribed correction uses the standard hyphenated header with positive integer seconds. The original IP-quota HTTP test and direct queue-quota test did not exercise this controller branch together.
+- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source is pending final static review; the new targeted tests do not independently verify shutdown logging.
+
+The developer reports implementing these corrections and passing the following additional cases:
+
+| # | Test / case | Expected coverage |
+| ---: | --- | --- |
+| 18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address |
+| 19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address) | Same HTTP quota contract for a nonexistent account |
+| 20 | `Reset_ConcurrentRequests_OnlyOneSucceeds` | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
+
+The account-quota HTTP tests prefill the queue directly before making HTTP requests to isolate the per-email rejection branch from the IP quota. They do not establish behavior for distinct real network clients. The concurrent reset test exercises two simultaneous submissions; it does not force overlap at a specific database write or prove all race conditions impossible.
+
+| Corrective verification | Result | Test / operation duration | Command duration |
+| --- | --- | ---: | ---: |
+| Backend build | Successful; all five projects | — | 8.0s |
+| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped | 13.7s | 14.2s |
+| Targeted PasswordRecoveryTests | 20/20 passed; 0 failed; 0 skipped | 59.6s | 60.1s |
+| Full backend regression | 61/61 passed; 0 failed; 0 skipped | 79.9s | 80.3s |
+| NuGet vulnerability audit | No vulnerable packages reported for any of the five projects against the current sources | Restore 0.7s | 0.8s |
+
+Audit command: `dotnet list package --vulnerable --include-transitive`. Sources reported: `https://api.nuget.org/v3/index.json` and `C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\`. The output lists SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests as having no vulnerable packages given the current sources. This is a point-in-time advisory check of direct and transitive packages, not proof that all dependencies or application code are vulnerability-free.
+
+The previous 17/17 recovery and 58/58 full regression results above remain historical evidence. The latest reported totals are 20 recovery cases and 61 full regression cases (41 baseline + 20 recovery). Frontend lint, TypeScript and production build results remain the earlier successful checks; no frontend change or repeat frontend build was reported for this backend-only correction. Manual verification remains developer-reported without detailed HTTP or browser evidence.
+
+The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final GitHub review of the corrected files and added tests remains pending. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
 
 ### Historical local verification through #24.08
 
@@ -413,3 +444,5 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 **Historical #22 gate:** review all four planning documents together, including outstanding decisions. Authentication implementation has since started; the updated status above distinguishes local verification from production readiness.
 
 <!-- task-24.12-documentation-update -->
+
+<!-- task-24.12-corrective-verification -->
