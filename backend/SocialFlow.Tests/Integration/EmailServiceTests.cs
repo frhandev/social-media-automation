@@ -93,7 +93,8 @@ public sealed class EmailServiceTests
                 .WithWaitStrategy(
                     Wait.ForUnixContainer()
                         .UntilExternalTcpPortIsAvailable(1025)
-                        .UntilExternalTcpPortIsAvailable(8025))
+                        .UntilExternalTcpPortIsAvailable(8025)
+                        .UntilContainerIsHealthy())
 
                 .Build();
 
@@ -285,7 +286,7 @@ public sealed class EmailServiceTests
             listener.Stop();
         }
     }
-    
+
     [Fact]
     public async Task Email_CancelledDuringSmtp_ThrowsCancellation()
     {

@@ -168,7 +168,7 @@ The local implementation uses unauthenticated SMTP with `SecureSocketOptions.Non
 
 A new SMTP client and plain-text MIME message are created per send. No mail-sending HTTP endpoint, mail credentials, email templates, token-generation workflow or account-recovery API is introduced by this task. The service is not yet invoked by registration, recovery or confirmation flows. SMTP acceptance is not proof of delivery to a real mailbox.
 
-**Open review item:** at commit `bbdf14b`, the SMTP timeout source is not linked to the caller's cancellation token. Pre-cancelled calls are rejected, but cancellation during I/O is not reliably propagated. The implementation must use a linked cancellation source and be retested before the task is approved.
+**Resolved review item:** commit `1905296` links the caller cancellation token and SMTP timeout, passes the linked token to connect/send, and adds a cancellation-during-handshake regression test. The developer reported this test passing.
 
 ## 6. Restore and Build
 
@@ -470,12 +470,12 @@ Stop manually running API instances and other build/test processes before rebuil
 ```powershell
 dotnet restore
 dotnet build
-dotnet test --no-build --list-tests | Select-String "EmailServiceTests"
-dotnet test --no-build --filter "FullyQualifiedName~EmailServiceTests"
-dotnet test --no-build
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --list-tests
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --filter "FullyQualifiedName~EmailServiceTests"
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
 ```
 
-The six tests at `bbdf14b` cover actual SMTP capture, disabled-service failure, cancellation before sending, rejection of enabled email in Production (including the expected validation message), invalid SMTP port, and a failed SMTP conversation. Cancellation after connection starts is not covered. The two options-validation tests evaluate `IOptions<EmailOptions>.Value`; they are not separate real-host startup tests.
+The seven email cases cover actual SMTP capture, disabled-service failure, cancellation before sending, rejection of enabled email in Production (including the expected validation message), invalid SMTP port, a failed SMTP conversation, and caller cancellation after TCP connection acceptance while waiting for the SMTP greeting. The Mailpit test now also waits for container health in addition to external TCP availability, as reported by the developer. The two options-validation tests evaluate `IOptions<EmailOptions>.Value`; they are not separate real-host startup tests.
 
 Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
 
@@ -495,7 +495,26 @@ Additional local checks:
 - `dotnet run --project SocialFlow.API --launch-profile http`: application started in Development on `http://localhost:5233` without a reported startup validation error.
 - The isolated Mailpit integration test verified the sender, recipient, subject and plain-text body through the Mailpit HTTP API. A separate manual browser check of the local Mailpit UI was not supplied.
 
-These results are developer-reported local evidence. Independent CI execution and production delivery are not verified. The tests do not establish cancellation after SMTP I/O begins; that behavior remains an open review item.
+These earlier results are developer-reported local evidence and are retained for historical traceability.
+
+#### Final local verification for #24.11 (2026-12-03)
+
+Static review of `1905296a25c70cfd8e56a03165cca75895266789` confirmed that the caller cancellation token is linked to the SMTP timeout token via `CancellationTokenSource.CreateLinkedTokenSource`, with `CancelAfter` preserving the configured timeout. The resulting token is supplied to both `ConnectAsync` and `SendAsync`. The seventh test, `Email_CancelledDuringSmtp_ThrowsCancellation`, cancels a call after a TCP connection is accepted while the test server withholds the SMTP greeting. It verifies cancellation during the connection/SMTP handshake, not every possible cancellation phase during message transmission.
+
+The developer initially reported 40/40 tests passing in 58.0s (58.3s command duration) and an empty filtered test-discovery output after the corrective commit. Git confirmed a clean working tree at `1905296`, and the local source contained seven email `[Fact]` methods. Sequential clean (1.3s), restore (0.8s; 0.9s command duration) and non-incremental build (7.6s) succeeded. Explicit discovery against `SocialFlow.Tests/SocialFlow.Tests.csproj` then listed all 41 test cases, including seven email cases. The cause of the earlier discovery discrepancy was not conclusively established.
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-flight caller cancellation test | 1/1 | 0 | 0 | 1.4s | 1.8s |
+| Email integration tests before readiness correction | 7/7 | 0 | 0 | 4.6s | 4.9s |
+| Full regression before readiness correction | 40/41 | 1 | 0 | 58.8s | 59.2s |
+| Email integration tests after readiness correction | 7/7 | 0 | 0 | 5.8s | 6.2s |
+| Full regression after readiness correction, run 1 | 41/41 | 0 | 0 | 52.3s | 52.6s |
+| Full regression after readiness correction, run 2 | 41/41 | 0 | 0 | 54.1s | 54.5s |
+
+The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
+
+Local verification is complete. The above results are developer-reported, not independently executed CI results. The final readiness change and documentation still require GitHub review. Real mailbox delivery, production SMTP/TLS configuration, recovery and confirmation endpoints, and the associated token and abuse controls remain outside this milestone.
 
 ## 15. Frontend Quality Checks
 
@@ -586,7 +605,7 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed final static review at `ba724a5`. #24.11 introduces local email transport, with final review pending the caller-cancellation correction. Password recovery, email confirmation, real mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
+Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed final static review at `ba724a5`. #24.11 introduces local email transport; the cancellation correction and local verification are complete, with final GitHub review of the readiness correction and documentation pending. Password recovery, email confirmation, real mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.

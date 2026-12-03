@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.11 (Email Service & Mailpit Integration) is implemented at `bbdf14be79f180b2f851c4728437d97b4178fcaa`. Developer-reported local verification is recorded through 2026-12-03: 6/6 email tests and 40/40 full backend tests passed. Static review identified an outstanding caller-cancellation propagation issue; final approval is pending its correction, verification and documentation review. Production email delivery and account-recovery endpoints are not implemented.
+**Status:** Task #24.11 (Email Service & Mailpit Integration) is implemented at `bbdf14be79f180b2f851c4728437d97b4178fcaa`. Static review confirmed linked caller cancellation and the seventh email test at `1905296a25c70cfd8e56a03165cca75895266789`. Following the developer-reported Mailpit readiness correction, all seven email tests and two consecutive full regression runs (41/41 each) passed locally on 2026-12-03. Local verification is complete; final GitHub review of the readiness correction and updated documentation remains pending. Production email delivery and account-recovery endpoints are not implemented.
 
 Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
 
@@ -69,7 +69,7 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 - The optional `mail` Compose profile runs `axllent/mailpit:v1.34.1`. SMTP 1025 and UI/API 8025 are bound to `127.0.0.1` on the development host. Mailpit is a local capture tool and may contain sensitive account links in future tasks. Restrict access to the development machine; never publish these ports, enable forwarding to real mailboxes or use real user data for tests.
 - The transport uses `SecureSocketOptions.None` and no SMTP authentication. This is acceptable only for the intended isolated local development topology. Production requires a separately reviewed authenticated TLS-enabled provider, safe secret storage and delivery configuration. Do not run production with the Development environment or weaken the existing guard.
 - A new SMTP client is created per message. Subject line breaks are rejected; recipients are parsed as mailboxes. Transport exceptions handled by the implementation are converted to a generic `EmailDeliveryException`. No message body, password, authentication token, reset link or SMTP credential should be logged. Do not retry an ambiguous send automatically: the SMTP server might already have accepted it.
-- The implementation checks pre-cancellation and applies an independent timeout. **Open review finding at `bbdf14b`:** caller cancellation is not linked to ongoing SMTP I/O. Replace the independent timeout source with a linked source, retain the timeout, and verify cancellation during an active SMTP conversation. A passing pre-cancellation test alone does not close this finding.
+- **Resolved review finding at `1905296`:** the implementation checks pre-cancellation, links caller cancellation to its timeout source and supplies the linked token to SMTP connect/send. The seventh test verifies cancellation during the SMTP handshake and passed locally. Cancellation cannot retract an already accepted SMTP message; the test does not establish all post-acceptance behaviors.
 - SMTP acceptance and capture by Mailpit do not prove delivery to a real mailbox or ownership of an address. Email confirmation, resend confirmation, password recovery, token expiration/replay handling, generic responses and recovery-specific rate limits are separate pending workflows. Do not permit public connection/publishing for unverified accounts; enforcement remains a gate for those future endpoints.
 
 ### Why not bearer JWT as the browser authentication primitive?
@@ -285,7 +285,26 @@ Additional local checks:
 - `dotnet run --project SocialFlow.API --launch-profile http`: application started in Development on `http://localhost:5233` without a reported startup validation error.
 - The isolated Mailpit integration test verified the sender, recipient, subject and plain-text body through the Mailpit HTTP API. A separate manual browser check of the local Mailpit UI was not supplied.
 
-These results are developer-reported local evidence. Independent CI execution and production delivery are not verified. The tests do not establish cancellation after SMTP I/O begins; that behavior remains an open review item.
+These earlier results are developer-reported local evidence and are retained for historical traceability.
+
+#### Final local verification for #24.11 (2026-12-03)
+
+Static review of `1905296a25c70cfd8e56a03165cca75895266789` confirmed that the caller cancellation token is linked to the SMTP timeout token via `CancellationTokenSource.CreateLinkedTokenSource`, with `CancelAfter` preserving the configured timeout. The resulting token is supplied to both `ConnectAsync` and `SendAsync`. The seventh test, `Email_CancelledDuringSmtp_ThrowsCancellation`, cancels a call after a TCP connection is accepted while the test server withholds the SMTP greeting. It verifies cancellation during the connection/SMTP handshake, not every possible cancellation phase during message transmission.
+
+The developer initially reported 40/40 tests passing in 58.0s (58.3s command duration) and an empty filtered test-discovery output after the corrective commit. Git confirmed a clean working tree at `1905296`, and the local source contained seven email `[Fact]` methods. Sequential clean (1.3s), restore (0.8s; 0.9s command duration) and non-incremental build (7.6s) succeeded. Explicit discovery against `SocialFlow.Tests/SocialFlow.Tests.csproj` then listed all 41 test cases, including seven email cases. The cause of the earlier discovery discrepancy was not conclusively established.
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| In-flight caller cancellation test | 1/1 | 0 | 0 | 1.4s | 1.8s |
+| Email integration tests before readiness correction | 7/7 | 0 | 0 | 4.6s | 4.9s |
+| Full regression before readiness correction | 40/41 | 1 | 0 | 58.8s | 59.2s |
+| Email integration tests after readiness correction | 7/7 | 0 | 0 | 5.8s | 6.2s |
+| Full regression after readiness correction, run 1 | 41/41 | 0 | 0 | 52.3s | 52.6s |
+| Full regression after readiness correction, run 2 | 41/41 | 0 | 0 | 54.1s | 54.5s |
+
+The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
+
+Local verification is complete. The above results are developer-reported, not independently executed CI results. The final readiness change and documentation still require GitHub review. Real mailbox delivery, production SMTP/TLS configuration, recovery and confirmation endpoints, and the associated token and abuse controls remain outside this milestone.
 
 ### Historical local verification through #24.08
 
@@ -309,7 +328,7 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 1. A same-origin proxy must be deployed correctly; separate-domain local development without same-origin routing changes cookie, CSRF and CORS assumptions.
 2. A database lease does **not** give exactly-once guarantees across YouTube; `needs_review` and safe reconciliation are mandatory controls.
 3. Workspace isolation must be checked in application queries and composite FKs; future RLS may add defense in depth but is not assumed.
-4. #24.11 provides a development-only SMTP capture service; linked caller cancellation remains an open review item. Email confirmation and password recovery require their own validated token flows, abuse controls and a real production mail delivery configuration; do not treat mock UI or local message capture as completed security workflows.
+4. #24.11 provides a development-only SMTP capture service with reviewed linked caller cancellation and developer-reported passing tests. Email confirmation and password recovery require their own validated token flows, abuse controls and a real production mail delivery configuration; do not treat mock UI or local message capture as completed security workflows.
 5. YouTube requested scopes, quotas, privacy defaults and Google OAuth verification rules must be revalidated at implementation/deployment time. Current official docs (November 2026) differ from many older tutorials.
 6. No browser test, penetration test, database migration or secret-scanning CI was executed during this documentation-only task.
 
