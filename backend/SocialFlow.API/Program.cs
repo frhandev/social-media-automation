@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using SocialFlow.API.Configuration;
 using SocialFlow.Infrastructure.Email;
+using SocialFlow.API.Authentication;
+using SocialFlow.Application.Authentication;
+using SocialFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +17,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddScoped<IPasswordRecoveryService,PasswordRecoveryService>();
+builder.Services.AddSingleton<PasswordRecoveryQueue>(); 
+builder.Services.AddHostedService<PasswordRecoveryWorker>();
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>

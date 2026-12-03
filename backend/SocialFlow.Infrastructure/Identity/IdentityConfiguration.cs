@@ -7,33 +7,41 @@ namespace SocialFlow.Infrastructure.Identity;
 
 public static class IdentityConfiguration
 {
-    public static IServiceCollection AddSocialFlowIdentity(this IServiceCollection services, bool isDevelopment)
+    public static IServiceCollection AddSocialFlowIdentity(
+        this IServiceCollection services,
+        bool isDevelopment)
     {
-        services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
-        {
-            // Password policy
-            options.Password.RequiredLength = 12;
-            options.Password.RequireDigit = true;
-            options.Password.RequireLowercase = true;
-            options.Password.RequireUppercase = true;
-            options.Password.RequireNonAlphanumeric = true;
+        services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(
+            options =>
+            {
+                // Password policy
+                options.Password.RequiredLength = 12;
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = true;
 
-            // User policy
-            options.User.RequireUniqueEmail = true;
+                // User policy
+                options.User.RequireUniqueEmail = true;
 
-            // Account lockout
-            options.Lockout.AllowedForNewUsers = true;
-            options.Lockout.MaxFailedAccessAttempts = 5;
-            options.Lockout.DefaultLockoutTimeSpan =
-                TimeSpan.FromMinutes(15);
+                // Account lockout
+                options.Lockout.AllowedForNewUsers = true;
+                options.Lockout.MaxFailedAccessAttempts = 5;
+                options.Lockout.DefaultLockoutTimeSpan =
+                    TimeSpan.FromMinutes(15);
 
-            // Unconfirmed users may log in.
-            // Publishing requires confirmed email.
-            options.SignIn.RequireConfirmedEmail = false;
-            options.SignIn.RequireConfirmedAccount = false;
-        })
-        .AddEntityFrameworkStores<ApplicationDbContext>()
-        .AddDefaultTokenProviders();
+                // Unconfirmed users may log in.
+                options.SignIn.RequireConfirmedEmail = false;
+                options.SignIn.RequireConfirmedAccount = false;
+
+                // Dedicated password reset token provider.
+                options.Tokens.PasswordResetTokenProvider =
+                    PasswordResetTokenOptions.ProviderName;
+            })
+            .AddEntityFrameworkStores<ApplicationDbContext>()
+            .AddDefaultTokenProviders()
+            .AddTokenProvider<PasswordResetTokenProvider>(
+                PasswordResetTokenOptions.ProviderName);
 
         services.ConfigureApplicationCookie(options =>
         {
@@ -42,6 +50,7 @@ public static class IdentityConfiguration
                 : "__Host-socialflow";
 
             options.Cookie.HttpOnly = true;
+
             options.Cookie.SameSite = SameSiteMode.Lax;
 
             options.Cookie.SecurePolicy = isDevelopment
@@ -51,10 +60,10 @@ public static class IdentityConfiguration
             options.Cookie.Path = "/";
             options.Cookie.Domain = null;
 
+            options.ExpireTimeSpan =
+                TimeSpan.FromHours(8);
 
-            options.ExpireTimeSpan = TimeSpan.FromHours(8);
             options.SlidingExpiration = true;
-
 
             options.Events.OnRedirectToLogin = context =>
             {
@@ -75,7 +84,6 @@ public static class IdentityConfiguration
 
                 return Task.CompletedTask;
             };
-
         });
 
         return services;
