@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.10 (Logout API) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.11 (Email Service & Mailpit Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.10 (Logout API) is implemented and locally verified as of 2026-12-02. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0` and the integration tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`. Final closure is pending review of the latest corrective commit.
+**Status:** Task #24.11 (Email Service & Mailpit Integration) is implemented at `bbdf14be79f180b2f851c4728437d97b4178fcaa`. Developer-reported local verification is recorded through 2026-12-03: 6/6 email tests and 40/40 full backend tests passed. Static review identified an outstanding caller-cancellation propagation issue; final approval is pending its correction, verification and documentation review. Production email delivery and account-recovery endpoints are not implemented.
+
+Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
 
 Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
 
@@ -73,7 +75,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
 | GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
 
-**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. Confirmation delivery is not yet implemented as of #24.09.
+**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. As of #24.11, local email transport exists, but confirmation delivery workflows and production mail delivery are not implemented.
 
 ## 3. Core DTO shapes and validation
 
@@ -264,6 +266,18 @@ The endpoint requires a valid Identity authentication cookie and an antiforgery 
 The frontend `logout(): Promise<void>` helper in `frontend/src/lib/api/auth.ts` fetches a fresh authenticated CSRF token and posts through the shared API client. The client sends same-origin credentials, uses `cache: "no-store"`, and handles `204` without parsing a body. The sidebar's demo exit link remains separate from this helper. After successful login or logout, fetch a new CSRF request token before the next unsafe call. After logout, the next token is anonymous and can be used to log in again.
 
 This endpoint expires the cookie in the requesting browser. Previously issued tickets held elsewhere can remain valid. Server-side session revocation and logout across all devices are deferred.
+
+### 4.0.4 Internal development email transport (#24.11)
+
+No public API route or DTO is added by #24.11. The existing forgot-password, reset-password, confirm-email and resend-confirmation contracts remain planned and must not return simulated success. Registration still does not automatically send a confirmation message or sign in the user.
+
+The application-layer `IEmailService.SendAsync(to, subject, body, cancellationToken)` is implemented by the infrastructure-layer `SmtpEmailService`. MailKit and MimeKit 5.0.0 submit plain-text messages to the local Mailpit SMTP server. The scoped service is registered via `AddSocialFlowEmail`; `EmailOptions` is bound and validated at startup. `EmailDeliveryException` represents disabled transport, SMTP/network failures handled by the implementation, timeout and unsuccessful recipient acceptance. It is not yet mapped to a recovery endpoint's HTTP response.
+
+Development uses `127.0.0.1:1025`; Mailpit's own HTTP UI/API uses `127.0.0.1:8025`. Both Docker host ports are loopback-only. The base configuration disables sending, and the validator rejects enabled local SMTP outside Development. This is an internal dependency, not a browser API; Next.js changes and proxy testing are not required for this transport-only milestone.
+
+Future recovery and confirmation endpoints must implement their existing CSRF, generic response, throttling, token-validation and delivery-unavailability contracts. Do not expose an arbitrary mail-sending endpoint or report a successful send when the transport is disabled or unavailable. A local SMTP acceptance is not a real mailbox delivery receipt.
+
+Static review of `bbdf14be79f180b2f851c4728437d97b4178fcaa` found that the timeout token is independent of caller cancellation once sending starts. Linked cancellation and an in-flight cancellation test remain open. Do not describe cancellation propagation as fully verified until corrective code and actual results are reviewed.
 
 ### 4.1 Create workspace
 
@@ -632,6 +646,28 @@ The developer reported a successful build server shutdown followed by sequential
 An earlier test run encountered a transient infrastructure failure because `SocialFlow.API.deps.json` was missing. The failure did not recur after running clean, restore, rebuild, and tests sequentially. The underlying cause of the missing file remains unconfirmed.
 
 These are developer-reported local results. Independent CI verification remains unconfirmed.
+
+**Email service verification (#24.11)**
+
+Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial email integration tests | 5/6 | 1 | 0 | 4.8s | 5.1s |
+| Email integration tests after fix | 6/6 | 0 | 0 | 3.9s | 4.2s |
+| Full backend regression after fix | 40/40 | 0 | 0 | 62.1s | 62.5s |
+
+The initial restore completed in 0.7s (command completed in 0.8s). The initial backend build succeeded in 2.3s with no warnings or errors shown in the supplied build output. Six email tests were discovered. The initial failure was `Email_EnabledInProduction_RejectsConfiguration`, which did not throw the expected `OptionsValidationException`. The corrected source registers the development-only validation rule, passes the actual environment flag, and asserts the expected validation failure message. The subsequent six-test and full-suite runs passed. The precise cause of the initial failure was not established from the earlier local source.
+
+Additional local checks:
+
+- `dotnet list package --vulnerable --include-transitive`: no vulnerable packages reported for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure or SocialFlow.Tests by the configured NuGet sources (command completed in 0.8s). This is a point-in-time NuGet audit, not an image scan or a guarantee of absence of vulnerabilities.
+- `docker compose --profile mail ps`: Mailpit (`axllent/mailpit:v1.34.1`) and PostgreSQL (`postgres:18`) reported healthy. Mailpit host bindings were `127.0.0.1:1025` and `127.0.0.1:8025`.
+- `Test-NetConnection 127.0.0.1 -Port 1025`: `TcpTestSucceeded : True`.
+- `dotnet run --project SocialFlow.API --launch-profile http`: application started in Development on `http://localhost:5233` without a reported startup validation error.
+- The isolated Mailpit integration test verified the sender, recipient, subject and plain-text body through the Mailpit HTTP API. A separate manual browser check of the local Mailpit UI was not supplied.
+
+These results are developer-reported local evidence. Independent CI execution and production delivery are not verified. The tests do not establish cancellation after SMTP I/O begins; that behavior remains an open review item.
 
 **Historical local verification reported through #24.08:**
 

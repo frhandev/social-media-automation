@@ -45,9 +45,15 @@ public sealed class SmtpEmailService(IOptions<EmailOptions> options) : IEmailSer
 
         using var client = new SmtpClient();
 
-        using var timeoutsource = new CancellationTokenSource(TimeSpan.FromSeconds(settings.TimeoutSeconds));
+        using var timeoutSource =
+            CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
 
-        var token = timeoutsource.Token;
+        timeoutSource.CancelAfter(
+            TimeSpan.FromSeconds(settings.TimeoutSeconds));
+
+        var token = timeoutSource.Token;
+
 
         try
         {

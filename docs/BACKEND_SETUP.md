@@ -102,6 +102,28 @@ The default host port is 5433, bound to 127.0.0.1.
 
 Wait until the database container is healthy.
 
+### 4.1 Local email testing with Mailpit (#24.11)
+
+Mailpit is an optional local SMTP capture service, not a production mail relay. `backend/compose.yml` pins `axllent/mailpit:v1.34.1` and assigns the service to the `mail` profile. Both host ports are bound to IPv4 loopback. PostgreSQL configuration and its persistent volume are unchanged.
+
+From `backend`, with Docker Desktop running:
+
+```powershell
+docker compose --profile mail up -d
+docker compose --profile mail ps
+Test-NetConnection 127.0.0.1 -Port 1025
+```
+
+Open <http://localhost:8025> to inspect captured development messages. SMTP is on `127.0.0.1:1025`. The TCP check should report `TcpTestSucceeded : True`. The HTTP API under `/api/v1` on port 8025 belongs to Mailpit, not SocialFlow. Never expose either port publicly; do not configure relay or forwarding to real recipients.
+
+To stop only the optional mail service:
+
+```powershell
+docker compose --profile mail stop mailpit
+```
+
+Do not remove PostgreSQL volumes to troubleshoot mail delivery. No database migration is required for #24.11.
+
 ## 5. Backend Configuration
 
 The backend reads its database connection string
@@ -128,6 +150,25 @@ startup using the Options Pattern.
 For non-development environments, use secure
 configuration such as `ConnectionStrings__DefaultConnection`
 or an appropriate secret provider.
+
+### 5.1 Email configuration
+
+The application defines `IEmailService` and `EmailDeliveryException` in `SocialFlow.Application/Email`. `SocialFlow.Infrastructure/Email` contains `SmtpEmailService`, `EmailOptions` and `EmailConfiguration`. Infrastructure references MailKit 5.0.0 and MimeKit 5.0.0. `Program.cs` registers the scoped implementation through `AddSocialFlowEmail` and binds validated options from the `Email` section using `ValidateOnStart()`.
+
+| Configuration | Development value | Notes |
+| --- | --- | --- |
+| `Email:Enabled` | `true` | Base configuration defaults to `false` |
+| `Email:Host` | `127.0.0.1` | Enabled local SMTP allows `127.0.0.1` or `localhost` only |
+| `Email:Port` | `1025` | Validated range 1–65535 |
+| `Email:FromName` | `SocialFlow AI` | Nonblank when enabled |
+| `Email:FromAddress` | `no-reply@socialflow.test` | Parsed mailbox when enabled |
+| `Email:TimeoutSeconds` | `10` | Validated range 1–60 seconds |
+
+The local implementation uses unauthenticated SMTP with `SecureSocketOptions.None`. Enabling it outside Development is rejected by the options validator. Do not use it in Production, including by overriding the environment to Development. A disabled service throws `EmailDeliveryException` if called rather than reporting successful delivery. To disable mail locally, set `Email__Enabled=false` in the process environment or use a local configuration override.
+
+A new SMTP client and plain-text MIME message are created per send. No mail-sending HTTP endpoint, mail credentials, email templates, token-generation workflow or account-recovery API is introduced by this task. The service is not yet invoked by registration, recovery or confirmation flows. SMTP acceptance is not proof of delivery to a real mailbox.
+
+**Open review item:** at commit `bbdf14b`, the SMTP timeout source is not linked to the caller's cancellation token. Pre-cancelled calls are rejected, but cancellation during I/O is not reliably propagated. The implementation must use a linked cancellation source and be retested before the task is approved.
 
 ## 6. Restore and Build
 
@@ -243,6 +284,8 @@ Do not commit `.env.local`.
 | ASP.NET Core HTTP  | http://127.0.0.1:5233  |
 | ASP.NET Core HTTPS | https://localhost:7287 |
 | PostgreSQL         | 127.0.0.1:5433         |
+| Mailpit SMTP (optional) | 127.0.0.1:1025 |
+| Mailpit UI/API (optional) | http://localhost:8025 |
 
 ## 11. Same-Origin API Proxy
 
@@ -418,6 +461,42 @@ Optional code coverage:
 dotnet test SocialFlow.slnx --collect:"XPlat Code Coverage"
 ```
 
+### 14.1 Email service integration tests (#24.11)
+
+The email tests use an isolated Mailpit Testcontainer with randomly mapped SMTP and HTTP ports. They do not depend on the manually started Mailpit container or its inbox. Existing PostgreSQL integration tests continue to use isolated databases.
+
+Stop manually running API instances and other build/test processes before rebuilding. Keep Docker running. Execute the following sequentially from `backend`:
+
+```powershell
+dotnet restore
+dotnet build
+dotnet test --no-build --list-tests | Select-String "EmailServiceTests"
+dotnet test --no-build --filter "FullyQualifiedName~EmailServiceTests"
+dotnet test --no-build
+```
+
+The six tests at `bbdf14b` cover actual SMTP capture, disabled-service failure, cancellation before sending, rejection of enabled email in Production (including the expected validation message), invalid SMTP port, and a failed SMTP conversation. Cancellation after connection starts is not covered. The two options-validation tests evaluate `IOptions<EmailOptions>.Value`; they are not separate real-host startup tests.
+
+Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial email integration tests | 5/6 | 1 | 0 | 4.8s | 5.1s |
+| Email integration tests after fix | 6/6 | 0 | 0 | 3.9s | 4.2s |
+| Full backend regression after fix | 40/40 | 0 | 0 | 62.1s | 62.5s |
+
+The initial restore completed in 0.7s (command completed in 0.8s). The initial backend build succeeded in 2.3s with no warnings or errors shown in the supplied build output. Six email tests were discovered. The initial failure was `Email_EnabledInProduction_RejectsConfiguration`, which did not throw the expected `OptionsValidationException`. The corrected source registers the development-only validation rule, passes the actual environment flag, and asserts the expected validation failure message. The subsequent six-test and full-suite runs passed. The precise cause of the initial failure was not established from the earlier local source.
+
+Additional local checks:
+
+- `dotnet list package --vulnerable --include-transitive`: no vulnerable packages reported for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure or SocialFlow.Tests by the configured NuGet sources (command completed in 0.8s). This is a point-in-time NuGet audit, not an image scan or a guarantee of absence of vulnerabilities.
+- `docker compose --profile mail ps`: Mailpit (`axllent/mailpit:v1.34.1`) and PostgreSQL (`postgres:18`) reported healthy. Mailpit host bindings were `127.0.0.1:1025` and `127.0.0.1:8025`.
+- `Test-NetConnection 127.0.0.1 -Port 1025`: `TcpTestSucceeded : True`.
+- `dotnet run --project SocialFlow.API --launch-profile http`: application started in Development on `http://localhost:5233` without a reported startup validation error.
+- The isolated Mailpit integration test verified the sender, recipient, subject and plain-text body through the Mailpit HTTP API. A separate manual browser check of the local Mailpit UI was not supplied.
+
+These results are developer-reported local evidence. Independent CI execution and production delivery are not verified. The tests do not establish cancellation after SMTP I/O begins; that behavior remains an open review item.
+
 ## 15. Frontend Quality Checks
 
 From the frontend directory:
@@ -485,6 +564,9 @@ a clean build.
 | Readiness returns 503         | Verify PostgreSQL connectivity                |
 | Testcontainers cannot connect | Start Docker Desktop                          |
 | NuGet security warnings       | Identify and update affected dependencies     |
+| Mailpit SMTP unavailable      | Start the `mail` profile and verify port 1025 |
+| Email options validation fails | Check environment, enabled flag and local SMTP settings |
+| Missing `SocialFlow.API.deps.json` | Stop competing build/test processes; clean, restore and rebuild sequentially |
 
 Existing PostgreSQL volumes retain initialized
 credentials. Changing `.env` alone does not change
@@ -504,9 +586,7 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Authentication endpoints, workspace persistence,
-platform OAuth, publishing jobs, media storage,
-and real analytics are planned for future tasks.
+Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed final static review at `ba724a5`. #24.11 introduces local email transport, with final review pending the caller-cancellation correction. Password recovery, email confirmation, real mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.

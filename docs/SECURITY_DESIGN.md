@@ -2,7 +2,9 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.10 (Logout API) is implemented and locally verified as of 2026-12-02. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0` and the integration tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`. Final closure is pending review of the latest corrective commit.
+**Status:** Task #24.11 (Email Service & Mailpit Integration) is implemented at `bbdf14be79f180b2f851c4728437d97b4178fcaa`. Developer-reported local verification is recorded through 2026-12-03: 6/6 email tests and 40/40 full backend tests passed. Static review identified an outstanding caller-cancellation propagation issue; final approval is pending its correction, verification and documentation review. Production email delivery and account-recovery endpoints are not implemented.
+
+Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
 
 Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. The #24.08 milestone recorded 22/22 passing local tests and code review at `076427a`. Other controls remain design proposals unless explicitly marked implemented.
 
@@ -59,6 +61,16 @@ https://app.example.test/api/v1/*   -> trusted proxy -> ASP.NET Core
 - `AuthenticationService.LogoutAsync` calls Identity's `SignInManager.SignOutAsync()`. Its cookie handler sends an expiring application authentication cookie, and the action returns `204 No Content` with no body or redirect. The action and auth-path middleware apply `Cache-Control: no-store`, including auth-path errors that reach the middleware.
 - The frontend `logout()` API helper fetches the authenticated CSRF token before posting with same-origin credentials. Fetch a new request token after a successful authentication-state change and before the next unsafe request. After logout, the fresh token is anonymous. A token issued before login fails validation when reused for an authenticated logout.
 - Cookie expiration signs out the requesting browser when it processes the response. Tickets already copied or issued to other browsers or devices can remain valid. Server-side session revocation and logout across all devices remain deferred.
+
+### Development-only email transport (#24.11)
+
+- `IEmailService` is an internal application abstraction; `SmtpEmailService` uses MailKit/MimeKit 5.0.0 and constructs plain-text MIME messages. No general email-sending HTTP route is introduced, and authentication controllers do not yet send account-recovery or confirmation messages.
+- `EmailOptions` is bound and validated on startup. The base configuration disables transport. An enabled configuration is accepted only in Development, for `127.0.0.1` or `localhost`, a valid SMTP port, a nonblank sender name, a parseable sender mailbox and a timeout of 1–60 seconds. Disabled delivery fails explicitly with `EmailDeliveryException` if invoked.
+- The optional `mail` Compose profile runs `axllent/mailpit:v1.34.1`. SMTP 1025 and UI/API 8025 are bound to `127.0.0.1` on the development host. Mailpit is a local capture tool and may contain sensitive account links in future tasks. Restrict access to the development machine; never publish these ports, enable forwarding to real mailboxes or use real user data for tests.
+- The transport uses `SecureSocketOptions.None` and no SMTP authentication. This is acceptable only for the intended isolated local development topology. Production requires a separately reviewed authenticated TLS-enabled provider, safe secret storage and delivery configuration. Do not run production with the Development environment or weaken the existing guard.
+- A new SMTP client is created per message. Subject line breaks are rejected; recipients are parsed as mailboxes. Transport exceptions handled by the implementation are converted to a generic `EmailDeliveryException`. No message body, password, authentication token, reset link or SMTP credential should be logged. Do not retry an ambiguous send automatically: the SMTP server might already have accepted it.
+- The implementation checks pre-cancellation and applies an independent timeout. **Open review finding at `bbdf14b`:** caller cancellation is not linked to ongoing SMTP I/O. Replace the independent timeout source with a linked source, retain the timeout, and verify cancellation during an active SMTP conversation. A passing pre-cancellation test alone does not close this finding.
+- SMTP acceptance and capture by Mailpit do not prove delivery to a real mailbox or ownership of an address. Email confirmation, resend confirmation, password recovery, token expiration/replay handling, generic responses and recovery-specific rate limits are separate pending workflows. Do not permit public connection/publishing for unverified accounts; enforcement remains a gate for those future endpoints.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -253,6 +265,28 @@ An earlier test run encountered a transient infrastructure failure because `Soci
 
 These are developer-reported local results. Independent CI verification remains unconfirmed.
 
+### Email service verification (#24.11)
+
+Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
+
+| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial email integration tests | 5/6 | 1 | 0 | 4.8s | 5.1s |
+| Email integration tests after fix | 6/6 | 0 | 0 | 3.9s | 4.2s |
+| Full backend regression after fix | 40/40 | 0 | 0 | 62.1s | 62.5s |
+
+The initial restore completed in 0.7s (command completed in 0.8s). The initial backend build succeeded in 2.3s with no warnings or errors shown in the supplied build output. Six email tests were discovered. The initial failure was `Email_EnabledInProduction_RejectsConfiguration`, which did not throw the expected `OptionsValidationException`. The corrected source registers the development-only validation rule, passes the actual environment flag, and asserts the expected validation failure message. The subsequent six-test and full-suite runs passed. The precise cause of the initial failure was not established from the earlier local source.
+
+Additional local checks:
+
+- `dotnet list package --vulnerable --include-transitive`: no vulnerable packages reported for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure or SocialFlow.Tests by the configured NuGet sources (command completed in 0.8s). This is a point-in-time NuGet audit, not an image scan or a guarantee of absence of vulnerabilities.
+- `docker compose --profile mail ps`: Mailpit (`axllent/mailpit:v1.34.1`) and PostgreSQL (`postgres:18`) reported healthy. Mailpit host bindings were `127.0.0.1:1025` and `127.0.0.1:8025`.
+- `Test-NetConnection 127.0.0.1 -Port 1025`: `TcpTestSucceeded : True`.
+- `dotnet run --project SocialFlow.API --launch-profile http`: application started in Development on `http://localhost:5233` without a reported startup validation error.
+- The isolated Mailpit integration test verified the sender, recipient, subject and plain-text body through the Mailpit HTTP API. A separate manual browser check of the local Mailpit UI was not supplied.
+
+These results are developer-reported local evidence. Independent CI execution and production delivery are not verified. The tests do not establish cancellation after SMTP I/O begins; that behavior remains an open review item.
+
 ### Historical local verification through #24.08
 
 | Test group                        | Passed (expected group counts from lesson) |
@@ -275,7 +309,7 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 1. A same-origin proxy must be deployed correctly; separate-domain local development without same-origin routing changes cookie, CSRF and CORS assumptions.
 2. A database lease does **not** give exactly-once guarantees across YouTube; `needs_review` and safe reconciliation are mandatory controls.
 3. Workspace isolation must be checked in application queries and composite FKs; future RLS may add defense in depth but is not assumed.
-4. Email confirmation and password recovery require a real mail delivery configuration; do not treat mock UI as completed security workflows.
+4. #24.11 provides a development-only SMTP capture service; linked caller cancellation remains an open review item. Email confirmation and password recovery require their own validated token flows, abuse controls and a real production mail delivery configuration; do not treat mock UI or local message capture as completed security workflows.
 5. YouTube requested scopes, quotas, privacy defaults and Google OAuth verification rules must be revalidated at implementation/deployment time. Current official docs (November 2026) differ from many older tutorials.
 6. No browser test, penetration test, database migration or secret-scanning CI was executed during this documentation-only task.
 

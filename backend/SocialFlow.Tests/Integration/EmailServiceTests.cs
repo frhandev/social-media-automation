@@ -285,4 +285,48 @@ public sealed class EmailServiceTests
             listener.Stop();
         }
     }
+    
+    [Fact]
+    public async Task Email_CancelledDuringSmtp_ThrowsCancellation()
+    {
+        var listener = new TcpListener(
+            IPAddress.Loopback, 0);
+
+        listener.Start();
+
+        try
+        {
+            var port = ((IPEndPoint)
+                listener.LocalEndpoint).Port;
+
+            var sender = CreateSender(port: port);
+
+            using var cancellationSource =
+                new CancellationTokenSource();
+
+            using var guard =
+                new CancellationTokenSource(
+                    TimeSpan.FromSeconds(10));
+
+            var sendTask = sender.SendAsync(
+                Recipient,
+                Subject,
+                Body,
+                cancellationSource.Token);
+
+            using var connection =
+                await listener.AcceptTcpClientAsync(
+                    guard.Token);
+
+            cancellationSource.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                async () => await sendTask.WaitAsync(
+                    TimeSpan.FromSeconds(3)));
+        }
+        finally
+        {
+            listener.Stop();
+        }
+    }
 }
