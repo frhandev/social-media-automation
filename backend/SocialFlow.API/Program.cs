@@ -6,12 +6,14 @@ using SocialFlow.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using SocialFlow.API.Configuration;
+using SocialFlow.Infrastructure.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
+builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
