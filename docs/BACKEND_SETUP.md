@@ -739,6 +739,24 @@ For live smoke verification, run the local API and Next.js frontend, obtain CSRF
 
 Project-local tests, lint/type-check/build and local proxy smoke testing are recorded below. Static review passed at `2e4db94ccb4455329e328a171898071147099c62` within task scope; CI and full form integration remain unconfirmed. Preserve the #24.13 results as historical evidence.
 
+### 15.2 Login and registration form tests (#24.15)
+
+The existing Next.js pages use the existing AuthLayout, LoginForm, RegisterForm and PasswordInput. No new dependency or backend migration is required. Add the `test:auth-forms` npm script and compile the pure helpers with `tsconfig.auth-form-tests.json` into the ignored `build/auth-form-tests` directory.
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+The supplied isolated helper suite compiled and passed 37/37 cases with Node 22.16.0 and TypeScript 5.8.3. Developer-reported repository-local totals: 36/36 existing API tests + 37/37 form-helper tests = 73 frontend cases, and 82/82 backend integration cases (155/155 total automated cases). From `backend`, run `dotnet build` then `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build`.
+
+Manual browser verification: start PostgreSQL/Mailpit, backend and Next.js; use a fresh incognito session. Verify empty/invalid fields send no auth POST; password mismatch is rejected locally; real registration returns 201 and the account-created notice; `/auth/me` before sign-in returns 401; Mailpit may capture a confirmation email but 201 is not proof of delivery. Verify duplicate registration 409, generic wrong-credential 401, successful login 200 followed by `/dashboard` and `/auth/me` 200. Use Network throttling to observe pending state and confirm one mutation for repeated clicks/Enter; exercise 429 in an isolated local session with disposable test identities, verify the countdown and no automatic retry; stop the local API to verify a safe failure and explicit retry. Confirm desktop/mobile layout and keyboard navigation. The sidebar logout, recovery forms and route protection are subsequent work; use a fresh incognito session or the existing verified logout API to reset test state. Never record passwords, tokens or cookie values.
+
+Project-local results and developer-reported manual verification are recorded below. Static review passed within scope. No fresh dependency advisory audit, detailed manual screenshots/statuses or independent CI result is claimed.
+
 ## 16. Frontend Integration Testing
 
 Use Chrome DevTools to verify:
@@ -811,6 +829,8 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.14 adds the reviewed browser-oriented frontend authentication API service (`2e4db94ccb4455329e328a171898071147099c62`), with 36/36 frontend tests, 82/82 backend regression cases and a successful local proxy smoke test reported. Real form wiring, AuthContext and route protection remain planned.
 
+#24.15 integrates real login/register forms, passed static review at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope, and has developer-reported 155/155 automated cases and successful manual verification. Recovery forms, AuthContext and route protection remain planned.
+
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
 
@@ -856,3 +876,30 @@ The two 401 console entries are expected. These observations support the local b
 The local execution logs were developer-supplied. The reviewed commit had no returned combined statuses or workflow runs; independent CI execution is not confirmed. Static approval is limited to #24.14, not production security readiness. Continue to avoid logging sensitive request bodies and raw server diagnostic data; render validated field errors as text, and use HTTP status and stable codes for decisions.
 
 <!-- task-24.14-final-verification -->
+
+<!-- task-24.15-login-register-forms -->
+
+### Final verification record (#24.15 — 2026-12-04)
+
+Static review of the implementation at `0f68d55d839bf3b01aca96b35089bf0496a11553` found no blocking code issues within the task scope. Existing AuthLayout, input components, password visibility controls, headings and primary button style are retained in source; exact visual equivalence was not independently inspected. The original implementation commit includes the temporary documentation updater rather than updated Markdown files; this documentation update records the actual results.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 128.6443ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 104.1258ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful | 1331ms |
+| Build TypeScript checking | Successful | 2.3s |
+| Page-data collection | Successful | 2.2s |
+| Static generation | 13/13 | 746ms |
+| Page optimization | Successful | 23ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.6s tests; 75.0s command |
+
+Total: 155/155 automated cases across three suites (73 frontend, 82 backend). The earlier isolated 37-case result remains historical evidence; it does not establish the developer's local tool versions. The frontend helper tests exercise pure validation, fixed error mapping, cooldown calculation, and the synchronous submission gate, not mounted React components. No new dependency or backend source changes were introduced by the reviewed commit. No fresh dependency advisory audit was supplied.
+
+**Manual verification:** The developer reported the entire manual checklist successful, including the intended registration and login flows, invalid input, errors, rate limiting, duplicate submission, and layout checks. No individual screenshots, network traces, status logs or per-case timings were supplied for this milestone. Treat the checklist as developer-reported, not independently observed. Do not infer individual HTTP responses or email delivery evidence. The earlier #24.14 direct-fetch smoke test is separate historical evidence.
+
+**Remaining constraints:** The local cooldown is per mounted form, not server enforcement; navigation, reloads and other tabs may bypass it. A successful register response does not guarantee delivery or create a login session. Existing demo links and unprotected dashboard navigation remain until #24.18. Cancellation cannot undo committed server mutations. Mounted React component tests, overlapping first-time CSRF requests and cross-tab identity transitions remain unverified. The explicit duplicate-email response remains an enumeration risk. The reviewed implementation commit returned no combined status entries or workflow runs; independent CI is unconfirmed. Approval is limited to #24.15, not production readiness.
+
+<!-- task-24.15-final-verification -->

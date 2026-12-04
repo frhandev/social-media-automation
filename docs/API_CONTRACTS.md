@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.14 (Frontend Auth API Service) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.15 (Login & Register Forms Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
+**Status:** Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
+
+Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
 
 Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
 
@@ -416,6 +418,19 @@ The authentication service requires the documented successful HTTP status and va
 
 Verification: the initial isolated 36/36 frontend result was followed by developer-reported 36/36 project-local frontend tests, 82/82 backend tests, successful frontend quality checks and the local browser/proxy smoke test recorded below. Real forms, AuthContext and server-route protection remain #24.15–#24.18.
 
+### 4.0.8 Login and registration forms (#24.15)
+
+The existing client components call `login()` and `register()` from the reviewed `auth.ts` service. The visual layout, input components, password visibility controls and primary button style are retained. Forms validate locally before any mutation. Trim the email and full name only; do not trim passwords. Login validates a nonblank password with maximum 128 characters without enforcing registration complexity. Registration enforces full name 1–120 characters, email up to 254 characters, password 12–128 UTF-16 code units and ASCII uppercase/lowercase/digit plus a non-alphanumeric character under Identity’s ASCII classification (outside A–Z, a–z and 0–9), and exact password confirmation. The UI uses the existing dotted-domain email pattern as an additional UX constraint; backend Identity remains authoritative. Only contractual request fields are sent, never `confirmPassword`.
+
+| Form | Successful response | UI result |
+| --- | --- | --- |
+| Login | 200 UserResponse | Clear form state, replace route with fixed `/dashboard`, show fallback Continue link until navigation |
+| Register | 201 UserResponse | Clear form state, show account-created notice and link to `/login`; no automatic login and no claim of guaranteed email delivery |
+
+For failures, map HTTP status and stable codes to safe messages and map recognized field keys case-insensitively; do not render arbitrary server diagnostic messages. For 429, use the supplied Retry-After seconds (including zero), or a local 30-second fallback if absent/invalid. The countdown is computed from an absolute deadline. This is a UX guard, not server-side enforcement. No automatic mutation retry occurs. 503/network failures allow explicit retry. Duplicate submission is blocked synchronously for the mounted form; completion is terminal, and unmount aborts pending work. Cancellation after dispatch does not prove the server did not commit. The existing demo links remain available until route protection is implemented; visiting the dashboard is not evidence of authentication.
+
+Verification: 37 isolated helper tests passed using Node 22.16.0 and TypeScript 5.8.3. These test validation, error mapping, deadline calculation and submission-gate behavior, not mounted React components. Subsequent project-local verification passed 37/37 form-helper, 36/36 auth API and 82/82 backend cases; manual UI testing was reported successful. Static review passed at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope. See the final verification record.
+
 ### 4.1 Create workspace
 
 ```http
@@ -694,7 +709,7 @@ Retry-After: 43
 }
 ```
 
-`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling is introduced in #24.14; real form integration is planned for #24.15–#24.16.
+`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling was introduced in #24.14; #24.15 adds login/register cooldowns and #24.16 covers recovery forms.
 
 **Proxy limitation:** the implementation uses `HttpContext.Connection.RemoteIpAddress`, maps IPv4-mapped IPv6 to IPv4, and does not directly trust `X-Forwarded-For`. With Next.js rewrites, several clients may share the proxy address and therefore a quota. Trusted forwarding configuration, backend isolation, deployment-topology verification, distributed limits for multiple instances, and abuse monitoring remain production prerequisites. The chosen limits are initial development/MVP values, not a demonstrated production policy. Generic credential errors reduce response-based enumeration but do not eliminate timing differences or the registration `409` disclosure.
 
@@ -737,7 +752,7 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; real forms and reset/confirmation routes remain deferred |
+| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring, reset/confirmation routes and remaining recovery forms are deferred |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -1043,3 +1058,30 @@ The two 401 console entries are expected. These observations support the local b
 The local execution logs were developer-supplied. The reviewed commit had no returned combined statuses or workflow runs; independent CI execution is not confirmed. Static approval is limited to #24.14, not production security readiness. Continue to avoid logging sensitive request bodies and raw server diagnostic data; render validated field errors as text, and use HTTP status and stable codes for decisions.
 
 <!-- task-24.14-final-verification -->
+
+<!-- task-24.15-login-register-forms -->
+
+### Final verification record (#24.15 — 2026-12-04)
+
+Static review of the implementation at `0f68d55d839bf3b01aca96b35089bf0496a11553` found no blocking code issues within the task scope. Existing AuthLayout, input components, password visibility controls, headings and primary button style are retained in source; exact visual equivalence was not independently inspected. The original implementation commit includes the temporary documentation updater rather than updated Markdown files; this documentation update records the actual results.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 128.6443ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 104.1258ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful | 1331ms |
+| Build TypeScript checking | Successful | 2.3s |
+| Page-data collection | Successful | 2.2s |
+| Static generation | 13/13 | 746ms |
+| Page optimization | Successful | 23ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.6s tests; 75.0s command |
+
+Total: 155/155 automated cases across three suites (73 frontend, 82 backend). The earlier isolated 37-case result remains historical evidence; it does not establish the developer's local tool versions. The frontend helper tests exercise pure validation, fixed error mapping, cooldown calculation, and the synchronous submission gate, not mounted React components. No new dependency or backend source changes were introduced by the reviewed commit. No fresh dependency advisory audit was supplied.
+
+**Manual verification:** The developer reported the entire manual checklist successful, including the intended registration and login flows, invalid input, errors, rate limiting, duplicate submission, and layout checks. No individual screenshots, network traces, status logs or per-case timings were supplied for this milestone. Treat the checklist as developer-reported, not independently observed. Do not infer individual HTTP responses or email delivery evidence. The earlier #24.14 direct-fetch smoke test is separate historical evidence.
+
+**Remaining constraints:** The local cooldown is per mounted form, not server enforcement; navigation, reloads and other tabs may bypass it. A successful register response does not guarantee delivery or create a login session. Existing demo links and unprotected dashboard navigation remain until #24.18. Cancellation cannot undo committed server mutations. Mounted React component tests, overlapping first-time CSRF requests and cross-tab identity transitions remain unverified. The explicit duplicate-email response remains an enumeration risk. The reviewed implementation commit returned no combined status entries or workflow runs; independent CI is unconfirmed. Approval is limited to #24.15, not production readiness.
+
+<!-- task-24.15-final-verification -->

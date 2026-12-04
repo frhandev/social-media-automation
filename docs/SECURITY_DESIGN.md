@@ -2,7 +2,9 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
+**Status:** Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
+
+Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
 
 Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
 
@@ -115,6 +117,16 @@ The recovery implementation uses ASP.NET Core Identity and local mail transport.
 - Runtime validation projects user DTOs onto allowed fields; it is not an authorization check. The service is intended for the browser, not a server-component cookie-forwarding implementation. Full cookie/session behavior, cross-tab coordination, form cooldowns, protected routes and real proxy testing remain later work.
 
 Verification: 36 isolated frontend cases and subsequent developer-reported 36 project-local frontend cases and 82 backend cases passed. The supplied browser console capture supports the local proxy session lifecycle. Independent CI and broader browser/security verification remain unconfirmed; see final verification below.
+
+### Login and registration form security (#24.15)
+
+- The forms use the existing same-origin API service, fresh CSRF per mutation, no persistent credential/token storage and no automatic POST retry. No new authentication mechanism is introduced. Server validation and authorization remain authoritative.
+- Validate against current DTO limits and registration Identity policy; confirmation is local only. Keep login validation separate from registration password complexity. Do not log passwords or full request bodies.
+- Use fixed login navigation to `/dashboard` after a validated 200 response. Registration 201 does not authenticate; show a notice without promising email delivery. The existing unconfirmed-account policy is unchanged. The dashboard is still a demo route and no protection is claimed.
+- Error mapping uses fixed UI messages, recognized field names, actual HTTP status and stable codes. The existing explicit duplicate-email response is an account-enumeration residual risk. No raw ProblemDetails diagnostic messages are displayed by these forms.
+- The per-mounted-form synchronous gate prevents duplicate dispatch before React renders a disabled button. Disable inputs during pending work, clear password state after success, abort pending work on unmount and ignore stale completions. Aborting is not transactional rollback. Overlapping forms, tabs and initial concurrent CSRF calls remain outside this guard.
+- A 429 cooldown honors the API service's parsed Retry-After or uses a 30-second fallback; it is not persistent across navigation/reload and is not a security boundary. Backend quotas remain authoritative. 503 may be retried explicitly; do not silently repeat credential submissions.
+- The 37 isolated helper tests and subsequent 37 project-local helper cases passed. The developer reported successful manual browser testing. These results do not independently establish browser accessibility, React lifecycle coverage, complete session protection or CI. See the final verification record.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -564,3 +576,30 @@ The two 401 console entries are expected. These observations support the local b
 The local execution logs were developer-supplied. The reviewed commit had no returned combined statuses or workflow runs; independent CI execution is not confirmed. Static approval is limited to #24.14, not production security readiness. Continue to avoid logging sensitive request bodies and raw server diagnostic data; render validated field errors as text, and use HTTP status and stable codes for decisions.
 
 <!-- task-24.14-final-verification -->
+
+<!-- task-24.15-login-register-forms -->
+
+### Final verification record (#24.15 — 2026-12-04)
+
+Static review of the implementation at `0f68d55d839bf3b01aca96b35089bf0496a11553` found no blocking code issues within the task scope. Existing AuthLayout, input components, password visibility controls, headings and primary button style are retained in source; exact visual equivalence was not independently inspected. The original implementation commit includes the temporary documentation updater rather than updated Markdown files; this documentation update records the actual results.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 128.6443ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 104.1258ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful | 1331ms |
+| Build TypeScript checking | Successful | 2.3s |
+| Page-data collection | Successful | 2.2s |
+| Static generation | 13/13 | 746ms |
+| Page optimization | Successful | 23ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.6s tests; 75.0s command |
+
+Total: 155/155 automated cases across three suites (73 frontend, 82 backend). The earlier isolated 37-case result remains historical evidence; it does not establish the developer's local tool versions. The frontend helper tests exercise pure validation, fixed error mapping, cooldown calculation, and the synchronous submission gate, not mounted React components. No new dependency or backend source changes were introduced by the reviewed commit. No fresh dependency advisory audit was supplied.
+
+**Manual verification:** The developer reported the entire manual checklist successful, including the intended registration and login flows, invalid input, errors, rate limiting, duplicate submission, and layout checks. No individual screenshots, network traces, status logs or per-case timings were supplied for this milestone. Treat the checklist as developer-reported, not independently observed. Do not infer individual HTTP responses or email delivery evidence. The earlier #24.14 direct-fetch smoke test is separate historical evidence.
+
+**Remaining constraints:** The local cooldown is per mounted form, not server enforcement; navigation, reloads and other tabs may bypass it. A successful register response does not guarantee delivery or create a login session. Existing demo links and unprotected dashboard navigation remain until #24.18. Cancellation cannot undo committed server mutations. Mounted React component tests, overlapping first-time CSRF requests and cross-tab identity transitions remain unverified. The explicit duplicate-email response remains an enumeration risk. The reviewed implementation commit returned no combined status entries or workflow runs; independent CI is unconfirmed. Approval is limited to #24.15, not production readiness.
+
+<!-- task-24.15-final-verification -->
