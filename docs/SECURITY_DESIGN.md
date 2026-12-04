@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.14 (Frontend Auth API Service) is prepared for implementation against the approved #24.13 baseline. The supplied isolated TypeScript/Node test suite passed 36/36 cases (Node 22.16.0, TypeScript 5.8.3); repository-local execution, Next.js build, backend regression, real proxy verification and final GitHub review remain pending.
+**Status:** Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
 
 Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
 
@@ -114,7 +114,7 @@ The recovery implementation uses ASP.NET Core Identity and local mail transport.
 - No automatic retry of authentication mutations. Parse Retry-After into optional seconds; missing/invalid values must be handled safely. AbortSignal preserves cancellation and prevents POST if canceled during CSRF retrieval; cancellation after dispatch does not establish that server state is unchanged.
 - Runtime validation projects user DTOs onto allowed fields; it is not an authorization check. The service is intended for the browser, not a server-component cookie-forwarding implementation. Full cookie/session behavior, cross-tab coordination, form cooldowns, protected routes and real proxy testing remain later work.
 
-Verification: the supplied isolated fetch-mocked suite passed 36 cases. No independent CI, browser cookie test, live proxy test or repository-wide execution is claimed at this stage.
+Verification: 36 isolated frontend cases and subsequent developer-reported 36 project-local frontend cases and 82 backend cases passed. The supplied browser console capture supports the local proxy session lifecycle. Independent CI and broader browser/security verification remain unconfirmed; see final verification below.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -529,3 +529,38 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 <!-- task-24.13-verification -->
 
 <!-- task-24.14-auth-api-service -->
+
+### Final verification record (#24.14 — 2026-12-04)
+
+The implementation and test source at `2e4db94ccb4455329e328a171898071147099c62` passed static review within the task scope. No backend source files or dependency manifests for backend packages were changed. The earlier isolated 36/36 result (Node 22.16.0, TypeScript 5.8.3) is historical evidence, not a statement of the developer's local tool versions.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 132.8412ms (test runner) |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful | 1452ms |
+| Build TypeScript checking | Successful | 2.6s |
+| Page-data collection | Successful | 2.4s |
+| Static generation | 13/13 | 692ms |
+| Page optimization | Successful | 22ms |
+| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped | 78.7s tests; 79.6s command |
+
+Total automated cases: 118/118 across two separate suites (36 frontend + 82 backend). The manual smoke-test observations below are not included in this count. No fresh dependency advisory audit was supplied for #24.14; the earlier #24.13 backend audit remains historical evidence only.
+
+Browser/Next.js rewrite smoke test (supplied console screenshot, local origin `http://localhost:3000`):
+
+| Operation | Expected | Observed |
+| --- | ---: | ---: |
+| Register | 201 | 201 |
+| Current user before login | 401 | 401 |
+| Login | 200 | 200 |
+| Current user after login | 200 | 200 |
+| Logout | 204 | 204 |
+| Current user after logout | 401 | 401 |
+
+The two 401 console entries are expected. These observations support the local browser/proxy cookie-session lifecycle and the CSRF-protected POST sequence. The manual console script uses fetch directly, not the exported auth service or UI forms. The mock-based frontend suite verifies the service contract but does not establish real-browser integration of the forms. Full cookie-attribute inspection, concurrent first-time CSRF acquisition and overlapping identity changes, user-facing cooldowns, production topology and server-side route protection are not established by this evidence. Abort cancels the client operation, not necessarily a committed server-side mutation. No automatic mutation retry is introduced.
+
+The local execution logs were developer-supplied. The reviewed commit had no returned combined statuses or workflow runs; independent CI execution is not confirmed. Static approval is limited to #24.14, not production security readiness. Continue to avoid logging sensitive request bodies and raw server diagnostic data; render validated field errors as text, and use HTTP status and stable codes for decisions.
+
+<!-- task-24.14-final-verification -->

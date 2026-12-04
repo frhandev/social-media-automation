@@ -733,11 +733,11 @@ npm run build
 
 The supplied unit tests use Node's test runner, per-test fetch mocks and real Fetch Response objects. They check request methods, same-origin credentials, no-store, redirect policy, exact JSON fields and success statuses, fresh CSRF tokens, 204 handling, field errors and stable codes, 400/401/403/409/429/503, malformed responses, Retry-After, network failure and cancellation. They also preserve plain-text health response compatibility. There is no live network or cookie jar in the mock suite.
 
-The supplied implementation compiled and passed 36/36 isolated tests with Node 22.16.0 and TypeScript 5.8.3. Expected project-local result: 36/36. Run the existing 82 backend integration cases again from `backend` to confirm regression status; there are no backend code changes or migrations in #24.14.
+The supplied implementation compiled and passed 36/36 isolated tests with Node 22.16.0 and TypeScript 5.8.3. The developer subsequently reported 36/36 project-local frontend auth tests and 82/82 backend regression tests. No backend code changes or migrations are introduced in #24.14.
 
 For live smoke verification, run the local API and Next.js frontend, obtain CSRF via `http://localhost:3000/api/v1/auth/csrf`, retain the cookie in the same session, and verify register/login/me/logout through the rewrite. Fetch a fresh CSRF request token after login or logout. Check HTTP status and cookie behavior without recording sensitive values. The browser forms are still deferred, so UI login is not a valid test of this milestone until #24.15.
 
-Project-local test counts, lint/type-check/build, proxy smoke testing and final GitHub review remain pending; preserve the previous #24.13 results as historical evidence.
+Project-local tests, lint/type-check/build and local proxy smoke testing are recorded below. Static review passed at `2e4db94ccb4455329e328a171898071147099c62` within task scope; CI and full form integration remain unconfirmed. Preserve the #24.13 results as historical evidence.
 
 ## 16. Frontend Integration Testing
 
@@ -809,6 +809,8 @@ The backend foundation is implemented.
 
 Registration, login, current-user, logout, password recovery, email confirmation and resend APIs are implemented locally. #24.10 passed static review at `ba724a5`; #24.11 at `823dd7a`; #24.12 passed at `ad29287146aaba88aac4a81ad72a8fb757468026`. #24.13 local evidence records 21/21 confirmation, 20/20 recovery and 82/82 backend tests, plus frontend checks and a NuGet audit with no reported vulnerable packages. Final corrective static review passed at `05e5b98f248cb8f0bcfef1bd115995af234c95e7` within the task scope. Production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
+#24.14 adds the reviewed browser-oriented frontend authentication API service (`2e4db94ccb4455329e328a171898071147099c62`), with 36/36 frontend tests, 82/82 backend regression cases and a successful local proxy smoke test reported. Real form wiring, AuthContext and route protection remain planned.
+
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
 
@@ -819,3 +821,38 @@ mock data until their backend integrations are implemented.
 <!-- task-24.13-verification -->
 
 <!-- task-24.14-auth-api-service -->
+
+### Final verification record (#24.14 — 2026-12-04)
+
+The implementation and test source at `2e4db94ccb4455329e328a171898071147099c62` passed static review within the task scope. No backend source files or dependency manifests for backend packages were changed. The earlier isolated 36/36 result (Node 22.16.0, TypeScript 5.8.3) is historical evidence, not a statement of the developer's local tool versions.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 132.8412ms (test runner) |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful | 1452ms |
+| Build TypeScript checking | Successful | 2.6s |
+| Page-data collection | Successful | 2.4s |
+| Static generation | 13/13 | 692ms |
+| Page optimization | Successful | 22ms |
+| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped | 78.7s tests; 79.6s command |
+
+Total automated cases: 118/118 across two separate suites (36 frontend + 82 backend). The manual smoke-test observations below are not included in this count. No fresh dependency advisory audit was supplied for #24.14; the earlier #24.13 backend audit remains historical evidence only.
+
+Browser/Next.js rewrite smoke test (supplied console screenshot, local origin `http://localhost:3000`):
+
+| Operation | Expected | Observed |
+| --- | ---: | ---: |
+| Register | 201 | 201 |
+| Current user before login | 401 | 401 |
+| Login | 200 | 200 |
+| Current user after login | 200 | 200 |
+| Logout | 204 | 204 |
+| Current user after logout | 401 | 401 |
+
+The two 401 console entries are expected. These observations support the local browser/proxy cookie-session lifecycle and the CSRF-protected POST sequence. The manual console script uses fetch directly, not the exported auth service or UI forms. The mock-based frontend suite verifies the service contract but does not establish real-browser integration of the forms. Full cookie-attribute inspection, concurrent first-time CSRF acquisition and overlapping identity changes, user-facing cooldowns, production topology and server-side route protection are not established by this evidence. Abort cancels the client operation, not necessarily a committed server-side mutation. No automatic mutation retry is introduced.
+
+The local execution logs were developer-supplied. The reviewed commit had no returned combined statuses or workflow runs; independent CI execution is not confirmed. Static approval is limited to #24.14, not production security readiness. Continue to avoid logging sensitive request bodies and raw server diagnostic data; render validated field errors as text, and use HTTP status and stable codes for decisions.
+
+<!-- task-24.14-final-verification -->
