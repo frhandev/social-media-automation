@@ -4,7 +4,7 @@ import RegisterForm from "@/components/Auth/RegisterForm";
 
 export const metadata: Metadata = {
   title: "Sign Up | SocialFlow AI",
-  description: "Preview the SocialFlow AI account registration interface.",
+  description: "Create your SocialFlow AI account.",
   robots: {
     index: false,
     follow: false,

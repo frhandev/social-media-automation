@@ -4,7 +4,7 @@ import LoginForm from "@/components/Auth/LoginForm";
 
 export const metadata: Metadata = {
   title: "Sign In | SocialFlow AI",
-  description: "Preview the SocialFlow AI sign-in interface.",
+  description: "Sign in to your SocialFlow AI account.",
   robots: {
     index: false,
     follow: false,
