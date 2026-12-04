@@ -8,13 +8,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { hasValidationErrors, validateLogin } from "@/lib/auth-validation";
-import { login } from "@/lib/api/auth";
+import { useAuth } from "@/context/AuthContext";
 import { useAuthSubmission } from "@/hooks/useAuthSubmission";
 import PasswordInput from "./PasswordInput";
 import type { LoginValues } from "@/types/auth/LoginValues";
 
 export default function LoginForm() {
   const router = useRouter();
+
+  const { signIn } = useAuth();
+
   const submission = useAuthSubmission("login");
   const [values, setValues] = useState<LoginValues>({
     email: "",
@@ -41,21 +44,38 @@ export default function LoginForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     if (submission.disabled) return;
+
     setChecked(true);
+
     submission.clearFailure();
+
     if (hasValidationErrors(errors)) return;
 
     await submission.run(
       (signal) =>
-        login(
-          { email: values.email.trim(), password: values.password },
+        signIn(
+          {
+            email: values.email.trim(),
+            password: values.password,
+          },
           signal,
         ),
+
       () => {
-        setValues({ email: "", password: "" });
+        setValues({
+          email: "",
+          password: "",
+        });
+
         setChecked(false);
-        setTouched({ email: false, password: false });
+
+        setTouched({
+          email: false,
+          password: false,
+        });
+
         router.replace("/dashboard");
       },
     );

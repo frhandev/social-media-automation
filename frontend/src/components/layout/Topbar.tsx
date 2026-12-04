@@ -14,8 +14,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-import { user } from "@/lib/mock-data";
+import { useAuth } from "@/context/AuthContext";
+import { sessionIdentity } from "@/lib/auth-session";
 
 const TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -41,6 +41,9 @@ function getPageTitle(pathname: string): string {
 }
 
 export function Topbar() {
+  const { session } = useAuth();
+
+  const identity = sessionIdentity(session);
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
 
@@ -85,7 +88,7 @@ export function Topbar() {
           aria-label="Your profile settings"
           className="flex size-8 items-center justify-center rounded-md border-2 border-ink bg-brand font-display text-xs font-bold text-ink focus-visible:ring-2 focus-visible:ring-ring"
         >
-          {user.initials}
+          {identity.initials}
         </Link>
       </div>
     </header>

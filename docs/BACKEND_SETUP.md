@@ -776,6 +776,24 @@ Manual flow: run PostgreSQL/Mailpit, the local ASP.NET Core API and Next.js at l
 
 Project-local test, lint, type-check and build results passed. The developer reported successful manual browser/Mailpit testing. Detailed manual evidence, a fresh dependency advisory audit and independent CI remain unconfirmed; see final verification below.
 
+### 15.4 Authentication session tests (#24.17)
+
+Apply the supplied source and integration changes against the approved #24.16 baseline. Add `test:auth-session` to package.json; TypeScript compiles the pure session controller to the ignored `build/auth-session-tests` folder.
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Isolated verification with Node 22.16.0 and TypeScript 5.8.3: 39/39 new controller tests and 128/128 existing frontend cases passed. These tests use injected fake session APIs, controlled deferred promises and simulated notification callbacks; they do not mount React or use real BroadcastChannel/browser cookies. Expected project-local totals are 167 frontend + 82 backend = 249 automated cases. Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from backend. Local full build, lint, regression, manual verification and static review of the integrated repository remain pending.
+
+Manual checks: sign in with a local disposable account, verify actual account name, email and initials in dashboard/sidebar/topbar and read-only settings. Reload and navigate between pages, confirm `/auth/me` restores session. Open two tabs in the same browser profile and origin; sign out in one, verify the other rechecks and hides identity. Sign in again and verify cross-tab restoration; if BroadcastChannel is unavailable, focus or navigate to recheck. Try simultaneous sign-out clicks and failed logout; do not claim success on a failure. Stop the local backend and trigger revalidation; verify an error state rather than an invented user or false logout. Restart and retry. Test expired or invalidated session via controlled cookie deletion in DevTools (this simulates absence, not expiration). Verify confirm/reset success causes a recheck, without automatic sign-in. Check mobile drawer, keyboard actions and absence of persisted app credentials. Dashboard remains a demo and is not protected by this task. Do not save cookies or tokens in logs or screenshots.
+
 ## 16. Frontend Integration Testing
 
 Use Chrome DevTools to verify:
@@ -850,7 +868,9 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.15 integrates real login/register forms, passed static review at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope, and has developer-reported 155/155 automated cases and successful manual verification. Recovery forms, AuthContext and route protection remain planned.
 
-#24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing. AuthContext and route protection remain planned.
+#24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing.
+
+#24.17 supplies client session management; isolated helper tests passed, project-local verification remains pending. Route protection remains planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -952,3 +972,5 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 **Security boundaries:** Fragment cleanup removes the current address-bar values but cannot guarantee erasure from browser history/restoration, extensions, memory, copied links or developer tools. Query-string credentials are rejected and cleaned, but may already have been transmitted to the server/proxy. Token shape validation is not cryptographic validation; Identity is authoritative for validity, purpose, expiry and replay. Explicit confirmation is not a complete defense against account pre-hijacking. A 202 response is a generic queue acknowledgment, not proof of existence or email delivery. No automatic sign-in is introduced on password reset or email confirmation. The local cooldown and submission gate are per mounted form, not cross-tab or server-side enforcement; cancellation cannot undo committed mutations. Mounted React lifecycle tests, overlapping identity changes, immediate global session revocation, production mail, protected routes and production hardening remain outside this milestone. The reviewed commit returned no combined status entries or workflow runs; independent CI remains unconfirmed. No fresh dependency advisory audit was supplied.
 
 <!-- task-24.16-final-verification -->
+
+<!-- task-24.17-session-management -->

@@ -19,7 +19,9 @@ import {
 import logo from "../../../public/branding/socialflow-full-logo.png";
 
 import { cn } from "@/lib/utils";
-import { user, workspace } from "@/lib/mock-data";
+import { workspace } from "@/lib/mock-data";
+
+import SessionAccount from "./SessionAccount";
 
 const nav = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -118,30 +120,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
           Settings
         </Link>
 
-        <div className="mt-3 flex items-center gap-3 rounded-md border border-border bg-card px-3 py-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-ink font-display text-xs font-bold text-ink-foreground">
-            {user.initials}
-          </span>
-
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">
-              {user.fullName}
-            </span>
-            <span className="block truncate text-xs text-subtle">
-              {user.email}
-            </span>
-          </span>
-
-          <Link
-            href="/"
-            onClick={onNavigate}
-            aria-label="Exit demo"
-            title="Exit demo"
-            className="rounded-md p-1.5 text-subtle hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <LogOut className="size-4" aria-hidden="true" />
-          </Link>
-        </div>
+        <SessionAccount onNavigate={onNavigate} />
       </div>
     </div>
   );

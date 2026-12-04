@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.16 (Recovery & Confirmation UI Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.17 (AuthContext & Session Management) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
+**Status:** Task #24.17 (AuthContext & Session Management) is prepared against the approved #24.16 documentation baseline `4ee45f67d94a21f68837a7d996c54fff0eecca68`. The isolated TypeScript session-controller suite passed 39/39 cases, and the existing 128 frontend cases passed in the isolated fixture. Project-local type/lint/build, backend regression, actual React/browser session verification and static review of the integrated code remain pending. Route protection remains #24.18.
+
+Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
 
 Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
 
@@ -449,6 +451,24 @@ Reset links contain `#email=...&resetToken=...`; confirmation links contain `#us
 Confirmation requires a deliberate user action; loading the page performs no mutation. All POSTs use fresh CSRF through the reviewed API service. HTTP 400 `PASSWORD_RESET_FAILED` is generic and may indicate a rejected password or unusable link. HTTP 400 `EMAIL_CONFIRMATION_FAILED` is generic and does not distinguish invalid, expired, already-confirmed or replayed links. A 429 uses Retry-After or the existing 30-second local fallback; 503 and network errors allow explicit retry. No automatic retry or sign-in is added. Login and registration expose a link to `/resend-confirmation`.
 
 Verification: the supplied isolated recovery suite passed 55/55 cases, with 37/37 helper and 36/36 API cases. Subsequent developer-reported project-local results were 55/55, 37/37, 36/36 and 82/82 backend cases; lint, TypeScript, production build and manual browser/Mailpit checks succeeded. Mounted React lifecycle tests remain unverified. See final verification below.
+
+### 4.0.10 AuthContext and session management (#24.17)
+
+The root layout mounts one client AuthProvider. A per-provider AuthSessionStore subscribes via `useSyncExternalStore` and exposes `session`, `action`, `signIn`, `signOut`, `refresh` and `notifySessionChanged` through `useAuth()`. No authentication contract or backend code changes are introduced.
+
+| Operation | API contract | Session behavior |
+| --- | --- | --- |
+| Initial restore / refresh | GET `/auth/me` 200 or 401 | 200 -> authenticated; 401 -> anonymous; other errors -> error |
+| Sign in | POST `/auth/login` 200 | Use validated UserResponse; notify other tabs; recheck if invalidated during mutation |
+| Sign out | POST `/auth/logout` 204 | Clear identity; notify other tabs; navigate to fixed `/login` after success |
+| Failed login / logout | Original API error | Preserve the failure for UI; revalidate `/auth/me`; never automatically retry POST |
+| Confirm / reset success | Existing 204 contract | Notify other tabs and recheck current session; no automatic login |
+
+The four session states are loading, authenticated, anonymous and error. Only authenticated exposes a UserResponse. During a check/mutation, do not show an old identity as current. Ordinary concurrent refreshes share one in-flight promise. An explicit invalidation supersedes a pending check; stale completions cannot publish. Login/logout are mutually exclusive per provider. A check has a 10-second timeout; login/logout use a 20-second abort deadline for responsive browser Fetch. Aborted operations may already have reached the backend.
+
+Session refresh is triggered on provider mount, pathname changes, visible focus/visibility, reconnect, persisted pageshow and explicit retry. Same-origin BroadcastChannel `socialflow-auth-v1` carries only the literal `session-changed`; receiving it triggers authoritative `/auth/me` verification, never direct authentication from a message. No continuous polling or browser persistence is used. Without BroadcastChannel, navigation/focus/reconnect provide eventual revalidation. A continuously visible idle screen may remain stale until a recheck; frequent polling could renew sliding cookies and is deliberately avoided.
+
+The dashboard greeting, sidebar identity and topbar initials use the verified account. Settings profile is read-only with real name/email/verification status. Demo business data, demo workspace and illustrative members remain unchanged and are not authorization evidence. The existing app routes remain unprotected until #24.18. The session context is a client-side UX mechanism, not a security boundary.
 
 ### 4.1 Create workspace
 
@@ -1132,3 +1152,5 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 **Security boundaries:** Fragment cleanup removes the current address-bar values but cannot guarantee erasure from browser history/restoration, extensions, memory, copied links or developer tools. Query-string credentials are rejected and cleaned, but may already have been transmitted to the server/proxy. Token shape validation is not cryptographic validation; Identity is authoritative for validity, purpose, expiry and replay. Explicit confirmation is not a complete defense against account pre-hijacking. A 202 response is a generic queue acknowledgment, not proof of existence or email delivery. No automatic sign-in is introduced on password reset or email confirmation. The local cooldown and submission gate are per mounted form, not cross-tab or server-side enforcement; cancellation cannot undo committed mutations. Mounted React lifecycle tests, overlapping identity changes, immediate global session revocation, production mail, protected routes and production hardening remain outside this milestone. The reviewed commit returned no combined status entries or workflow runs; independent CI remains unconfirmed. No fresh dependency advisory audit was supplied.
 
 <!-- task-24.16-final-verification -->
+
+<!-- task-24.17-session-management -->
