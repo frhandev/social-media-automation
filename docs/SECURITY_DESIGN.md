@@ -2,7 +2,9 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.13 (Email Confirmation & Resend Confirmation APIs) is implemented and developer-reported locally verified on 2026-12-04: corrective cases 4/4, confirmation tests 21/21, recovery regression 20/20 and full backend regression 82/82 passed. Frontend lint, TypeScript, Next.js production build and manual testing were reported successful. NuGet reported no vulnerable packages against the configured sources. Initial static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` identified a malformed confirmation URL, permissive UTF-8 decoding and inconsistent UserId naming; final static review of the local corrections and independent CI verification remain pending. Production delivery and full browser authentication remain outside this milestone.
+**Status:** Task #24.14 (Frontend Auth API Service) is prepared for implementation against the approved #24.13 baseline. The supplied isolated TypeScript/Node test suite passed 36/36 cases (Node 22.16.0, TypeScript 5.8.3); repository-local execution, Next.js build, backend regression, real proxy verification and final GitHub review remain pending.
+
+Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
 
 Task #24.12 (Forgot Password & Reset Password APIs) passed final static code/security review within its scope at `ad29287146aaba88aac4a81ad72a8fb757468026`. The initial review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified the per-email Retry-After header and worker exception-handling issues. Corrective local verification recorded 3/3 new cases, 20/20 recovery cases, 61/61 full backend cases and no vulnerable packages reported by the configured NuGet sources. Independent CI was not confirmed.
 
@@ -93,7 +95,7 @@ The recovery implementation uses ASP.NET Core Identity and local mail transport.
 
 ### Email confirmation security (#24.13)
 
-- Use Identity token generation and validation with dedicated `SocialFlowEmailConfirmation` (24h) and `SocialFlowPasswordReset` (30min) providers and distinct purposes. Base64URL is transport encoding, not encryption. Malformed input must be rejected; strict UTF-8 decoding is part of the requested corrective implementation.
+- Use Identity token generation and validation with dedicated `SocialFlowEmailConfirmation` (24h) and `SocialFlowPasswordReset` (30min) providers and distinct purposes. Base64URL is transport encoding, not encryption. Malformed input must be rejected; strict UTF-8 decoding was confirmed by final static review in #24.13.
 - Confirm against the target user UUID and current unconfirmed state. Repeated confirmation fails; resend does not implement latest-link-only invalidation. The two-request concurrency test provides limited evidence of optimistic concurrency, not a guarantee against every race.
 - The fixed local frontend URL uses a fragment containing userId and confirmationToken. Never derive it from request Host; never persist, log or expose secrets in browser analytics, screenshots or docs. A configurable trusted HTTPS origin and safe fragment cleanup remain deployment requirements.
 - Both endpoints retain global MVC CSRF protection and no-store. Generic resend responses and asynchronous lookup/SMTP reduce account-existence disclosure but do not prove constant-time behavior. Initial registration still returns duplicate-email 409 under the prior policy.
@@ -101,6 +103,18 @@ The recovery implementation uses ASP.NET Core Identity and local mail transport.
 - Workers create a DI scope for each operation, distinguish normal cancellation, delivery warning and unexpected processing errors, and do not intentionally log raw email, password, token or message contents. Framework/proxy logs still require audit. There is no automatic delivery retry or durable outbox guarantee.
 - Account creation and enqueue are not atomic; a 201 or 202 does not guarantee delivery. Existing confirmed users are not sent another confirmation email. Current login policy permits unconfirmed users and confirmation does not automatically authenticate.
 - Production must address account pre-hijacking, unconfirmed-account access and existing sessions, future email-change invalidation, real mailbox verification, durable Data Protection keys and durable jobs, trusted proxy/distributed quotas, timing measurements, sensitive-operation authorization and browser integration. Local Mailpit capture is not real mailbox ownership evidence.
+
+### Frontend authentication service security (#24.14)
+
+- Use the existing same-origin proxy and browser-managed HttpOnly cookies. No bearer JWT, localStorage token, cookie-reading JavaScript or direct browser backend origin is introduced.
+- Every authentication POST fetches a fresh CSRF request token; failed or malformed token responses stop submission. CSRF tokens are not cached or shared across identity transitions. Concurrent UI mutations should be serialized, especially first-cookie issuance and login/logout transitions; the service itself is not a mutation lock.
+- The shared client forces same-origin credentials, no-store and rejection of redirects. A failed fetch, including a rejected redirect, is classified with client-side status 0. The backend remains authoritative for validation, authentication, authorization and rate limits.
+- Only current-user HTTP 401 becomes null. Server outages, forbidden responses and malformed payloads are not treated as sign-out. Actual HTTP status determines handling, not the status claimed inside ProblemDetails.
+- Stable codes, trace IDs and structurally valid field errors are exposed for later forms; safe status-based messages avoid displaying arbitrary server/proxy response text. Raw details remain diagnostic data, not display-ready content. Never log request bodies or error objects containing secrets.
+- No automatic retry of authentication mutations. Parse Retry-After into optional seconds; missing/invalid values must be handled safely. AbortSignal preserves cancellation and prevents POST if canceled during CSRF retrieval; cancellation after dispatch does not establish that server state is unchanged.
+- Runtime validation projects user DTOs onto allowed fields; it is not an authorization check. The service is intended for the browser, not a server-component cookie-forwarding implementation. Full cookie/session behavior, cross-tab coordination, form cooldowns, protected routes and real proxy testing remain later work.
+
+Verification: the supplied isolated fetch-mocked suite passed 36 cases. No independent CI, browser cookie test, live proxy test or repository-wide execution is claimed at this stage.
 
 ### Why not bearer JWT as the browser authentication primitive?
 
@@ -171,7 +185,7 @@ Official Google references: [OAuth server app](https://developers.google.com/ide
 
 Account lockout is distinct from request throttling. Identity persists `AccessFailedCount`, `LockoutEnabled`, and `LockoutEnd` in PostgreSQL. Successful sign-in resets the failed-attempt counter under the current policy; a locked account remains denied until expiry. Five failed attempts is a count threshold, not a rolling 15-minute observation window. No new migration is needed. Lockout protects an individual account but can be abused to deny access to a victim; it does not prevent password spraying across accounts.
 
-The #24.08 `RateLimitingConfiguration` design uses ASP.NET Core `AddRateLimiter`, independent named fixed-window policies, automatic replenishment, and `QueueLimit = 0`. `UseRateLimiter` is placed after `UseRouting` and `UseAuthentication`, before `UseAuthorization` and MVC antiforgery/action execution. `[EnableRateLimiting]` selects the policy for login and registration. All admitted requests count, including invalid JSON/DTO, CSRF failures, invalid credentials and successful operations. Over-limit requests are rejected before the action. A generic `application/problem+json` response contains status `429`, code `RATE_LIMITED`, trace ID, request path, and `Cache-Control: no-store`; `Retry-After` is a positive integer number of seconds if retry metadata is available. This response must not reveal account existence. Frontend header handling and user-facing cooldown remain planned.
+The #24.08 `RateLimitingConfiguration` design uses ASP.NET Core `AddRateLimiter`, independent named fixed-window policies, automatic replenishment, and `QueueLimit = 0`. `UseRateLimiter` is placed after `UseRouting` and `UseAuthentication`, before `UseAuthorization` and MVC antiforgery/action execution. `[EnableRateLimiting]` selects the policy for login and registration. All admitted requests count, including invalid JSON/DTO, CSRF failures, invalid credentials and successful operations. Over-limit requests are rejected before the action. A generic `application/problem+json` response contains status `429`, code `RATE_LIMITED`, trace ID, request path, and `Cache-Control: no-store`; `Retry-After` is a positive integer number of seconds if retry metadata is available. This response must not reveal account existence. Frontend header handling is introduced in #24.14; user-facing cooldown remains planned.
 
 ### Proxy trust, storage and production limitations
 
@@ -447,7 +461,7 @@ The previous approved backend baseline was 61 cases. The developer reported a su
 | Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
 | Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
 
-**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source still requires final GitHub review. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes require source verification.
+**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source passed final static review at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes were confirmed by that review.
 
 | # | Test / case | Verified behavior by reported passing suite |
 | ---: | --- | --- |
@@ -473,7 +487,7 @@ The tests use actual Identity and isolated PostgreSQL with captured email, not r
 
 **Dependency audit:** `dotnet list package --vulnerable --include-transitive` reported no vulnerable packages for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests against `https://api.nuget.org/v3/index.json` and the local Microsoft SDK NuGetPackages source (restore 0.7s, command 0.8s). This is a point-in-time advisory check, not proof of absence of vulnerabilities.
 
-**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review remains pending.
+**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review passed at `05e5b98f248cb8f0bcfef1bd115995af234c95e7` within the task scope.
 
 ### Historical local verification through #24.08
 
@@ -497,7 +511,7 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 1. A same-origin proxy must be deployed correctly; separate-domain local development without same-origin routing changes cookie, CSRF and CORS assumptions.
 2. A database lease does **not** give exactly-once guarantees across YouTube; `needs_review` and safe reconciliation are mandatory controls.
 3. Workspace isolation must be checked in application queries and composite FKs; future RLS may add defense in depth but is not assumed.
-4. #24.11 provides reviewed local SMTP capture; #24.12 recovery passed static review; #24.13 adds locally verified confirmation/resend with final corrective review pending. Durable processing, real mail delivery, protected keys, production account-access policy, abuse controls and session revocation remain deployment gates.
+4. #24.11 provides reviewed local SMTP capture; #24.12 recovery passed static review; #24.13 confirmation/resend passed final static review. Durable processing, real mail delivery, protected keys, production account-access policy, abuse controls and session revocation remain deployment gates.
 5. YouTube requested scopes, quotas, privacy defaults and Google OAuth verification rules must be revalidated at implementation/deployment time. Current official docs (November 2026) differ from many older tutorials.
 6. No browser test, penetration test, database migration or secret-scanning CI was executed during this documentation-only task.
 
@@ -513,3 +527,5 @@ The four #24.08 cases specified in the lesson cover account lockout and simulate
 <!-- task-24.12-corrective-verification -->
 
 <!-- task-24.13-verification -->
+
+<!-- task-24.14-auth-api-service -->

@@ -668,7 +668,7 @@ The previous approved backend baseline was 61 cases. The developer reported a su
 | Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
 | Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
 
-**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source still requires final GitHub review. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes require source verification.
+**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source passed final static review at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes were confirmed by that review.
 
 | # | Test / case | Verified behavior by reported passing suite |
 | ---: | --- | --- |
@@ -694,7 +694,7 @@ The tests use actual Identity and isolated PostgreSQL with captured email, not r
 
 **Dependency audit:** `dotnet list package --vulnerable --include-transitive` reported no vulnerable packages for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests against `https://api.nuget.org/v3/index.json` and the local Microsoft SDK NuGetPackages source (restore 0.7s, command 0.8s). This is a point-in-time advisory check, not proof of absence of vulnerabilities.
 
-**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review remains pending.
+**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review passed at `05e5b98f248cb8f0bcfef1bd115995af234c95e7` within the task scope.
 
 ## 15. Frontend Quality Checks
 
@@ -718,6 +718,26 @@ requests must be absent in the production build.
 
 Stop the production server before starting the
 development server on the same port.
+
+### 15.1 Frontend authentication API service tests (#24.14)
+
+From `frontend`, use Node.js 22 or later and existing TypeScript dependencies. No additional testing framework is required. Add the package script `"test:auth": "tsc -p tsconfig.auth-tests.json && node --test tests/auth-api.test.mjs"`. The dedicated TypeScript configuration emits the authentication modules into the already ignored `build/auth-tests` directory. Do not commit emitted JavaScript.
+
+```powershell
+npm ci
+npm run test:auth
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+The supplied unit tests use Node's test runner, per-test fetch mocks and real Fetch Response objects. They check request methods, same-origin credentials, no-store, redirect policy, exact JSON fields and success statuses, fresh CSRF tokens, 204 handling, field errors and stable codes, 400/401/403/409/429/503, malformed responses, Retry-After, network failure and cancellation. They also preserve plain-text health response compatibility. There is no live network or cookie jar in the mock suite.
+
+The supplied implementation compiled and passed 36/36 isolated tests with Node 22.16.0 and TypeScript 5.8.3. Expected project-local result: 36/36. Run the existing 82 backend integration cases again from `backend` to confirm regression status; there are no backend code changes or migrations in #24.14.
+
+For live smoke verification, run the local API and Next.js frontend, obtain CSRF via `http://localhost:3000/api/v1/auth/csrf`, retain the cookie in the same session, and verify register/login/me/logout through the rewrite. Fetch a fresh CSRF request token after login or logout. Check HTTP status and cookie behavior without recording sensitive values. The browser forms are still deferred, so UI login is not a valid test of this milestone until #24.15.
+
+Project-local test counts, lint/type-check/build, proxy smoke testing and final GitHub review remain pending; preserve the previous #24.13 results as historical evidence.
 
 ## 16. Frontend Integration Testing
 
@@ -787,7 +807,7 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Registration, login, current-user, logout, password recovery, email confirmation and resend APIs are implemented locally. #24.10 passed static review at `ba724a5`; #24.11 at `823dd7a`; #24.12 passed at `ad29287146aaba88aac4a81ad72a8fb757468026`. #24.13 local evidence records 21/21 confirmation, 20/20 recovery and 82/82 backend tests, plus frontend checks and a NuGet audit with no reported vulnerable packages. Final corrective static review remains pending. Production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
+Registration, login, current-user, logout, password recovery, email confirmation and resend APIs are implemented locally. #24.10 passed static review at `ba724a5`; #24.11 at `823dd7a`; #24.12 passed at `ad29287146aaba88aac4a81ad72a8fb757468026`. #24.13 local evidence records 21/21 confirmation, 20/20 recovery and 82/82 backend tests, plus frontend checks and a NuGet audit with no reported vulnerable packages. Final corrective static review passed at `05e5b98f248cb8f0bcfef1bd115995af234c95e7` within the task scope. Production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -797,3 +817,5 @@ mock data until their backend integrations are implemented.
 <!-- task-24.12-corrective-verification -->
 
 <!-- task-24.13-verification -->
+
+<!-- task-24.14-auth-api-service -->

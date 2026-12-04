@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:auth": "tsc -p tsconfig.auth-tests.json && node --test tests/auth-api.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

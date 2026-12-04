@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.13 (Email Confirmation & Resend Confirmation APIs) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.14 (Frontend Auth API Service) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.13 (Email Confirmation & Resend Confirmation APIs) is implemented and developer-reported locally verified on 2026-12-04: corrective cases 4/4, confirmation tests 21/21, recovery regression 20/20 and full backend regression 82/82 passed. Frontend lint, TypeScript, Next.js production build and manual testing were reported successful. NuGet reported no vulnerable packages against the configured sources. Initial static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` identified a malformed confirmation URL, permissive UTF-8 decoding and inconsistent UserId naming; final static review of the local corrections and independent CI verification remain pending. Production delivery and full browser authentication remain outside this milestone.
+**Status:** Task #24.14 (Frontend Auth API Service) is prepared for implementation against the approved #24.13 baseline. The supplied isolated TypeScript/Node test suite passed 36/36 cases (Node 22.16.0, TypeScript 5.8.3); repository-local execution, Next.js build, backend regression, real proxy verification and final GitHub review remain pending.
+
+Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
 
 Task #24.12 (Forgot Password & Reset Password APIs) passed final static code/security review within its scope at `ad29287146aaba88aac4a81ad72a8fb757468026`. The initial review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified the per-email Retry-After header and worker exception-handling issues. Corrective local verification recorded 3/3 new cases, 20/20 recovery cases, 61/61 full backend cases and no vulnerable packages reported by the configured NuGet sources. Independent CI was not confirmed.
 
@@ -43,8 +45,8 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                |
 | POST | `/auth/forgot-password` | Public + CSRF | `ForgotPasswordRequest` | 202 generic acknowledgment | MVP (developer-reported implemented; local tests passed) |
 | POST | `/auth/reset-password` | Public + CSRF | `ResetPasswordRequest` | 204 No Content | MVP (developer-reported implemented; local tests passed) |
-| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 No Content | MVP (implemented locally #24.13; final review pending) |
-| POST | `/auth/resend-confirmation` | Public + CSRF | `ResendConfirmationRequest` | 202 generic acknowledgment | MVP (implemented locally #24.13; final review pending) |
+| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 No Content | MVP (implemented #24.13; static review approved) |
+| POST | `/auth/resend-confirmation` | Public + CSRF | `ResendConfirmationRequest` | 202 generic acknowledgment | MVP (implemented #24.13; static review approved) |
 | GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | MVP                              |
 | POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse`                          | MVP                              |
 | GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | MVP                              |
@@ -390,6 +392,30 @@ Lookup and SMTP occur asynchronously in a scoped worker. Only existing users wit
 
 The shared frontend `auth.ts` adds typed `confirmEmail()` and `resendConfirmation()` functions using the existing API client and CSRF helper. Actual form wiring, fragment cleanup and browser tests remain planned for #24.16 and later integration tasks.
 
+### 4.0.7 Frontend authentication API service (#24.14)
+
+`frontend/src/lib/api/auth.ts` exposes the typed browser-side authentication service. `auth-types.ts` contains request and response types and runtime response guards; existing types remain re-exported from `auth.ts` for compatibility.
+
+| Function | HTTP route | Expected success | Return type |
+| --- | --- | --- | --- |
+| `getCsrfToken(signal?)` | GET /auth/csrf | 200 | string |
+| `register(request, signal?)` | POST /auth/register | 201 | UserResponse |
+| `login(request, signal?)` | POST /auth/login | 200 | UserResponse |
+| `getCurrentUser(signal?)` | GET /auth/me | 200; 401 maps to null | UserResponse or null |
+| `logout(signal?)` | POST /auth/logout | 204 | void |
+| `forgotPassword(request, signal?)` | POST /auth/forgot-password | 202 | message acknowledgment |
+| `resetPassword(request, signal?)` | POST /auth/reset-password | 204 | void |
+| `confirmEmail(request, signal?)` | POST /auth/confirm-email | 204 | void |
+| `resendConfirmation(request, signal?)` | POST /auth/resend-confirmation | 202 | message acknowledgment |
+
+All paths resolve under the existing same-origin `/api/v1` rewrite. The client uses same-origin credentials, no-store and redirect rejection. Every unsafe authentication call obtains a fresh CSRF request token before its POST, sending `X-CSRF-TOKEN`; JSON bodies contain only the contractual fields. Logout has no request body. The client does not read or store the HttpOnly authentication cookie. It does not persist credentials, recovery tokens or CSRF request tokens. There is no automatic retry, refresh-token mechanism or navigation side effect.
+
+The authentication service requires the documented successful HTTP status and validates critical JSON response shapes at runtime. A successful user response is projected to id, fullName, email and emailConfirmed. Missing, malformed or unexpected success responses throw ApiError rather than create a fake success or anonymous session. Only an actual HTTP 401 from GET /auth/me maps to null; 403, 5xx, network failure and cancellation are not anonymous sessions. Login 401 remains an error. A 202 acknowledgment is not evidence of delivery.
+
+`ApiError` preserves the actual HTTP status, validated ProblemDetails metadata (`code`, `traceId`, `fieldErrors`), and optional `retryAfterSeconds`. Status 0 is a client-side fetch failure classification (including blocked redirects), not an HTTP status. Unparseable error JSON and non-JSON errors preserve the HTTP status and use safe generic messages. Do not display arbitrary raw problem detail or HTML or log secret-bearing responses. Retry-After supports nonnegative safe integer seconds and standard IMF-fixdate HTTP dates, with missing or invalid values represented by undefined. UI cooldown and messages are wired in later tasks; no automatic POST retry is performed. The optional AbortSignal propagates to CSRF and subsequent fetch; aborting after submission cannot guarantee the server did not complete the operation.
+
+Verification: 36/36 isolated frontend tests passed for the supplied files in Node 22.16.0 / TypeScript 5.8.3, using real Response objects and mocked fetch. This does not prove the Next.js rewrite, browser cookie handling or repository build. The previous approved backend baseline remains 82 cases; rerun it and record actual results before final review. Real forms, AuthContext and server-route protection remain #24.15–#24.18.
+
 ### 4.1 Create workspace
 
 ```http
@@ -668,7 +694,7 @@ Retry-After: 43
 }
 ```
 
-`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling is planned for #24.14; real form integration is planned for #24.15–#24.16.
+`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling is introduced in #24.14; real form integration is planned for #24.15–#24.16.
 
 **Proxy limitation:** the implementation uses `HttpContext.Connection.RemoteIpAddress`, maps IPv4-mapped IPv6 to IPv4, and does not directly trust `X-Forwarded-For`. With Next.js rewrites, several clients may share the proxy address and therefore a quota. Trusted forwarding configuration, backend isolation, deployment-topology verification, distributed limits for multiple instances, and abuse monitoring remain production prerequisites. The chosen limits are initial development/MVP values, not a demonstrated production policy. Generic credential errors reduce response-based enumeration but do not eliminate timing differences or the registration `409` disclosure.
 
@@ -911,7 +937,7 @@ The previous approved backend baseline was 61 cases. The developer reported a su
 | Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
 | Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
 
-**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source still requires final GitHub review. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes require source verification.
+**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source passed final static review at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes were confirmed by that review.
 
 | # | Test / case | Verified behavior by reported passing suite |
 | ---: | --- | --- |
@@ -937,7 +963,7 @@ The tests use actual Identity and isolated PostgreSQL with captured email, not r
 
 **Dependency audit:** `dotnet list package --vulnerable --include-transitive` reported no vulnerable packages for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests against `https://api.nuget.org/v3/index.json` and the local Microsoft SDK NuGetPackages source (restore 0.7s, command 0.8s). This is a point-in-time advisory check, not proof of absence of vulnerabilities.
 
-**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review remains pending.
+**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review passed at `05e5b98f248cb8f0bcfef1bd115995af234c95e7` within the task scope.
 
 **Historical local verification reported through #24.08:**
 
@@ -980,3 +1006,5 @@ These historical results are from the developer's local test output supplied for
 <!-- task-24.12-corrective-verification -->
 
 <!-- task-24.13-verification -->
+
+<!-- task-24.14-auth-api-service -->
