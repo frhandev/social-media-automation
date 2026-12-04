@@ -757,6 +757,25 @@ Manual browser verification: start PostgreSQL/Mailpit, backend and Next.js; use 
 
 Project-local results and developer-reported manual verification are recorded below. Static review passed within scope. No fresh dependency advisory audit, detailed manual screenshots/statuses or independent CI result is claimed.
 
+### 15.3 Recovery and confirmation UI tests (#24.16)
+
+Add `test:auth-recovery` to the frontend npm scripts. The test configuration compiles the pure helpers and authentication API service into the ignored `build/auth-recovery-tests` directory. No new dependency or database migration is required.
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Isolated fixture verification using Node 22.16.0 and TypeScript 5.8.3: 55/55 new cases (158.725763ms final runner duration), 37/37 form-helper cases (80.614646ms) and 36/36 API cases (122.726393ms). The 14 supplied TS/TSX files passed a transpilation-only syntax check. This is not a project-wide Next.js type/lint/build result. Expected repository-local totals are 128 frontend cases and 82 backend cases, or 210 total. Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from `backend` to confirm the existing backend suite.
+
+Manual flow: run PostgreSQL/Mailpit, the local ASP.NET Core API and Next.js at localhost:3000. Register a disposable account, inspect the confirmation email in Mailpit, open the original link in a fresh incognito session, verify the URL is cleaned and no confirmation POST occurs before clicking Confirm email. Submit once and verify 204 and an account with EmailConfirmed=true via sign-in/current user. Use the same confirmed account on `/forgot-password`, verify 202 and read the reset email; open the original link, verify cleanup, reject invalid/mismatched passwords locally, then submit a valid new password and verify 204. Verify old password fails and new password succeeds in fresh sessions. Reopen the already-used links and verify safe 400 errors. Verify the resend form gives generic 202 for known, unknown and already-confirmed emails; exercise missing, malformed, duplicate and query-string links without real credentials, refresh after cleanup, hash changes, pending state, duplicate clicks, 429 countdown and 503/network errors. Verify a genuine expired link only after the appropriate lifetime or via a separately controlled test fixture; don't claim expiry from a malformed token. Check mobile layout and keyboard navigation. Do not record tokens, passwords, cookies, message bodies containing links or real query-string credentials.
+
+Final project-local results, actual browser behavior, SMTP capture, dependency advisory audit and CI remain unverified for this milestone.
+
 ## 16. Frontend Integration Testing
 
 Use Chrome DevTools to verify:
@@ -831,6 +850,8 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.15 integrates real login/register forms, passed static review at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope, and has developer-reported 155/155 automated cases and successful manual verification. Recovery forms, AuthContext and route protection remain planned.
 
+#24.16 supplies recovery and confirmation browser forms; isolated frontend tests passed, while project-local and browser/Mailpit verification remain pending. AuthContext and route protection remain planned.
+
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
 
@@ -903,3 +924,5 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 **Remaining constraints:** The local cooldown is per mounted form, not server enforcement; navigation, reloads and other tabs may bypass it. A successful register response does not guarantee delivery or create a login session. Existing demo links and unprotected dashboard navigation remain until #24.18. Cancellation cannot undo committed server mutations. Mounted React component tests, overlapping first-time CSRF requests and cross-tab identity transitions remain unverified. The explicit duplicate-email response remains an enumeration risk. The reviewed implementation commit returned no combined status entries or workflow runs; independent CI is unconfirmed. Approval is limited to #24.15, not production readiness.
 
 <!-- task-24.15-final-verification -->
+
+<!-- task-24.16-recovery-ui -->

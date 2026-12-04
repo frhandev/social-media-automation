@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.15 (Login & Register Forms Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.16 (Recovery & Confirmation UI Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
+**Status:** Task #24.16 (Forgot Password, Reset Password & Email Confirmation UI Integration) is prepared against the approved #24.15 documentation baseline `37074ecb25185003ca834c27dfd01acb89effa37`. Isolated verification of the supplied TypeScript helpers and mocked HTTP flows passed 55/55 recovery cases, 37/37 existing form-helper cases and 36/36 API cases. Project-local build, lint, full backend regression, Mailpit/browser verification and final review remain pending. AuthContext and route protection remain #24.17–#24.18.
+
+Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
 
 Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
 
@@ -431,6 +433,23 @@ For failures, map HTTP status and stable codes to safe messages and map recogniz
 
 Verification: 37 isolated helper tests passed using Node 22.16.0 and TypeScript 5.8.3. These test validation, error mapping, deadline calculation and submission-gate behavior, not mounted React components. Subsequent project-local verification passed 37/37 form-helper, 36/36 auth API and 82/82 backend cases; manual UI testing was reported successful. Static review passed at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope. See the final verification record.
 
+### 4.0.9 Recovery and email confirmation forms (#24.16)
+
+The four browser routes reuse the approved `auth.ts` API service, the existing AuthLayout and visual styles, and the shared `useAuthSubmission` hook. No backend endpoint, response contract, token lifetime or Identity policy is changed.
+
+| Route | Request body | Success | UI behavior |
+| --- | --- | --- | --- |
+| `/forgot-password` | `email` | 202 | Generic acknowledgment; no account existence or delivery guarantee |
+| `/reset-password` | `email`, `resetToken`, `newPassword` | 204 | Clear password and token state; offer sign-in link |
+| `/confirm-email` | `userId`, `confirmationToken` | 204 | Clear token state; offer sign-in link |
+| `/resend-confirmation` | `email` | 202 | Generic acknowledgment; no account existence or delivery guarantee |
+
+Reset links contain `#email=...&resetToken=...`; confirmation links contain `#userId=...&confirmationToken=...`. Read after client hydration, accept only the two required parameter names with exactly one value each, reject query strings, malformed escapes, invalid shapes and excessive lengths. Reset email shape and length are checked; token format is bounded Base64URL and the confirmation user ID is a non-empty UUID. These checks do not verify the token cryptographically. The client replaces the current history entry with the pathname, and refuses submission if cleanup fails. Credentials live only in component memory, not web storage. A reload of the cleaned URL requires reopening the original email link. The new password uses the existing 12–128-character registration policy and exact confirmation; `confirmPassword` is never sent.
+
+Confirmation requires a deliberate user action; loading the page performs no mutation. All POSTs use fresh CSRF through the reviewed API service. HTTP 400 `PASSWORD_RESET_FAILED` is generic and may indicate a rejected password or unusable link. HTTP 400 `EMAIL_CONFIRMATION_FAILED` is generic and does not distinguish invalid, expired, already-confirmed or replayed links. A 429 uses Retry-After or the existing 30-second local fallback; 503 and network errors allow explicit retry. No automatic retry or sign-in is added. Login and registration expose a link to `/resend-confirmation`.
+
+Verification: the supplied isolated recovery suite passed 55/55 cases. Existing helper/API suites passed 37/37 and 36/36 respectively in the same isolated fixture. Real React lifecycle, Next.js build and browser/Mailpit verification remain pending in the project environment.
+
 ### 4.1 Create workspace
 
 ```http
@@ -709,7 +728,7 @@ Retry-After: 43
 }
 ```
 
-`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling was introduced in #24.14; #24.15 adds login/register cooldowns and #24.16 covers recovery forms.
+`Retry-After` is a positive integer number of seconds when the lease supplies retry metadata; the client must handle an absent header safely. Do not automatically resubmit credentials or registration requests. The frontend should show a generic retry message, disable repeat submission while waiting, and retain the existing CSRF flow. Centralized header handling was introduced in #24.14; #24.15 adds login/register cooldowns; #24.16 reuses them for recovery and confirmation forms.
 
 **Proxy limitation:** the implementation uses `HttpContext.Connection.RemoteIpAddress`, maps IPv4-mapped IPv6 to IPv4, and does not directly trust `X-Forwarded-For`. With Next.js rewrites, several clients may share the proxy address and therefore a quota. Trusted forwarding configuration, backend isolation, deployment-topology verification, distributed limits for multiple instances, and abuse monitoring remain production prerequisites. The chosen limits are initial development/MVP values, not a demonstrated production policy. Generic credential errors reduce response-based enumeration but do not eliminate timing differences or the registration `409` disclosure.
 
@@ -752,7 +771,7 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring, reset/confirmation routes and remaining recovery forms are deferred |
+| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 supplies recovery and confirmation forms, pending project-local verification |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -1085,3 +1104,5 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 **Remaining constraints:** The local cooldown is per mounted form, not server enforcement; navigation, reloads and other tabs may bypass it. A successful register response does not guarantee delivery or create a login session. Existing demo links and unprotected dashboard navigation remain until #24.18. Cancellation cannot undo committed server mutations. Mounted React component tests, overlapping first-time CSRF requests and cross-tab identity transitions remain unverified. The explicit duplicate-email response remains an enumeration risk. The reviewed implementation commit returned no combined status entries or workflow runs; independent CI is unconfirmed. Approval is limited to #24.15, not production readiness.
 
 <!-- task-24.15-final-verification -->
+
+<!-- task-24.16-recovery-ui -->

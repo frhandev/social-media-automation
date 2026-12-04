@@ -192,6 +192,15 @@ export default function LoginForm() {
           Sign up
         </Link>
       </p>
+      <p className="mt-7 text-center text-sm text-muted-foreground">
+        Need a new verification link?{" "}
+        <Link
+          href="/resend-confirmation"
+          className="font-semibold text-foreground hover:text-brand-2 hover:underline"
+        >
+          Resend confirmation
+        </Link>
+      </p>
       <div className="mt-7 border-t border-border pt-6">
         <Link
           href="/dashboard"

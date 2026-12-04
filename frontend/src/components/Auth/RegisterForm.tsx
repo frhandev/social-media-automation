@@ -232,6 +232,15 @@ export default function RegisterForm() {
         </form>
       )}
       <p className="mt-7 text-center text-sm text-muted-foreground">
+        Need a new verification link?{" "}
+        <Link
+          href="/resend-confirmation"
+          className="font-semibold text-foreground hover:text-brand-2 hover:underline"
+        >
+          Resend confirmation
+        </Link>
+      </p>
+      <p className="mt-7 text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link
           href="/login"

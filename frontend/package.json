@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test:auth": "tsc -p tsconfig.auth-tests.json && node --test tests/auth-api.test.mjs",
-    "test:auth-forms": "tsc -p tsconfig.auth-form-tests.json && node --test tests/auth-form.test.mjs"
+    "test:auth-forms": "tsc -p tsconfig.auth-form-tests.json && node --test tests/auth-form.test.mjs",
+    "test:auth-recovery": "tsc -p tsconfig.auth-recovery-tests.json && node --test tests/auth-recovery.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

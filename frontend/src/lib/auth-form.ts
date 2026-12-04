@@ -1,6 +1,12 @@
 import { ApiError } from "./api/ApiError";
 
-export type AuthMode = "login" | "register";
+export type AuthMode =
+  | "login"
+  | "register"
+  | "forgot"
+  | "reset"
+  | "confirm"
+  | "resend";
 export type AuthField = "fullName" | "email" | "password" | "confirmPassword";
 export type AuthFieldErrors = Partial<Record<AuthField, string>>;
 
@@ -22,6 +28,20 @@ export function describeAuthFailure(
   if (!(error instanceof ApiError)) return fallback;
 
   if (error.status === 400) {
+    if (mode === "reset" && error.code === "PASSWORD_RESET_FAILED") {
+      return {
+        message:
+          "Unable to reset your password. The link may be invalid, expired or used, or the password may be rejected. Check your password or request a new link.",
+        fields,
+      };
+    }
+    if (mode === "confirm" && error.code === "EMAIL_CONFIRMATION_FAILED") {
+      return {
+        message:
+          "The confirmation link is invalid, expired or already used. Request a new link if needed.",
+        fields,
+      };
+    }
     for (const [field, messages] of Object.entries(error.fieldErrors)) {
       if (!messages.some((message) => message.trim())) continue;
       switch (field.toLowerCase()) {
@@ -30,6 +50,11 @@ export function describeAuthFailure(
           break;
         case "email":
           fields.email = "Check your email address.";
+          break;
+        case "newpassword":
+          if (mode === "reset")
+            fields.password =
+              "The password does not meet the server requirements.";
           break;
         case "password":
           fields.password =
@@ -86,6 +111,7 @@ export function describeAuthFailure(
   }
   return fallback;
 }
+
 export function cooldownDeadline(seconds: number, now = Date.now()): number {
   return Math.min(Number.MAX_SAFE_INTEGER, now + Math.max(0, seconds) * 1000);
 }
