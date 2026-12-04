@@ -12,5 +12,16 @@ public class ApplicationDbContext(
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<ApplicationUser>(entity =>
+        {
+            entity.Property(e => e.FullName)
+                .IsRequired()
+                .HasMaxLength(120);
+
+            entity.HasIndex(user => user.NormalizedEmail)
+                .IsUnique()
+                .HasDatabaseName("EmailIndex");
+        });
     }
 }

@@ -3,12 +3,31 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using SocialFlow.API.ErrorHandling;
 using SocialFlow.Application;
 using SocialFlow.Infrastructure.DependencyInjection;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
+using SocialFlow.API.Configuration;
+using SocialFlow.Infrastructure.Email;
+using SocialFlow.API.Authentication;
+using SocialFlow.Application.Authentication;
+using SocialFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
+
+builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
+
+builder.Services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
+builder.Services.AddSingleton<PasswordRecoveryQueue>();
+builder.Services.AddHostedService<PasswordRecoveryWorker>();
+
+builder.Services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+builder.Services.AddSingleton<EmailConfirmationQueue>();
+builder.Services.AddHostedService<EmailConfirmationWorker>();
+
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
@@ -28,8 +47,11 @@ builder.Services.AddProblemDetails(options =>
                 problem.Status
                 ?? context.HttpContext.Response.StatusCode;
 
+
             problem.Extensions["code"] = status switch
             {
+                StatusCodes.Status400BadRequest
+                    when problem is ValidationProblemDetails => "VALIDATION_FAILED",
                 StatusCodes.Status400BadRequest => "BAD_REQUEST",
                 StatusCodes.Status401Unauthorized => "UNAUTHORIZED",
                 StatusCodes.Status403Forbidden => "FORBIDDEN",
@@ -40,10 +62,41 @@ builder.Services.AddProblemDetails(options =>
         }
     };
 });
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
-builder.Services.AddAuthorization();
-builder.Services.AddControllers();
 
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
+builder.Services.AddAuthorization();
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(
+     new AutoValidateAntiforgeryTokenAttribute()
+    );
+
+    options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+});
+
+
+builder.Services.AddAntiforgery(options =>
+{
+    options.HeaderName = "X-CSRF-TOKEN";
+
+    options.Cookie.Name = builder.Environment.IsDevelopment()
+        ? "socialflow-csrf-dev"
+        : "__Host-socialflow-csrf";
+
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+
+    options.Cookie.SecurePolicy =
+        builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+
+    options.Cookie.Path = "/";
+    options.Cookie.Domain = null;
+});
+
+builder.Services.AddSocialFlowRateLimiting();
 
 var app = builder.Build();
 
@@ -55,7 +108,27 @@ if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
+app.UseRouting();
+
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api/v1/auth"))
+    {
+        context.Response.OnStarting(() =>
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+
+            return Task.CompletedTask;
+        });
+    }
+
+    await next(context);
+});
+
 app.UseAuthentication();
+
+app.UseRateLimiter();
+
 app.UseAuthorization();
 
 app.MapHealthChecks("/api/v1/health/live",

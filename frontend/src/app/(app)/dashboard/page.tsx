@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/server/require-session";
 import Link from "next/link";
 
 import {
@@ -9,7 +10,7 @@ import {
 } from "lucide-react";
 
 import { Metric } from "@/components/layout/metric";
-import { PageHeader } from "@/components/layout/PageHeader";
+import SessionPageHeader from "@/components/layout/SessionPageHeader";
 import { PLATFORMS, PlatformBadge } from "@/components/layout/PlatformBadge";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 import SocialAccountStatus from "@/components/SocialAccounts/SocialAccountStatus";
@@ -22,7 +23,6 @@ import {
   posts,
   publishingRecords,
   platformAccounts,
-  user,
 } from "@/lib/mock-data";
 
 import {
@@ -36,17 +36,15 @@ import { isAccountConnected } from "@/lib/social-accounts";
 
 export const dynamic = "force-dynamic";
 
-export default function Dashboard() {
+export default async function Dashboard() {
+  await requireSession();
   const metrics = getDashboardMetrics(posts);
   const upcoming = getUpcomingPosts(posts);
   const activity = getRecentPublishingActivity(publishingRecords, posts);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10">
-      <PageHeader
-        eyebrow="Overview"
-        title={`Welcome, ${user.name}.`}
-        description="Explore your content and sample publishing activity."
+      <SessionPageHeader
         action={
           <Button variant="brutal" size="lg" asChild>
             <Link href="/posts/new">

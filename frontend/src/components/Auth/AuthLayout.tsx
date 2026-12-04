@@ -79,7 +79,7 @@ export default function AuthLayout({ children }: Props) {
           </span>
 
           <span className="text-[11px] text-muted-foreground">
-            Graduation project · Frontend demo
+            Graduation project · Development
           </span>
         </div>
       </aside>
@@ -115,14 +115,14 @@ export default function AuthLayout({ children }: Props) {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <p className="text-[11px] text-muted-foreground">
-            Authentication UI preview
+            Account access · Development
           </p>
 
           <Link
-            href="/dashboard"
+            href="/#preview"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-2 hover:underline"
           >
-            Explore demo
+            View public preview
             <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </footer>

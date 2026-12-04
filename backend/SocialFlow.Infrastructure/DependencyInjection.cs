@@ -1,10 +1,10 @@
 
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
+using SocialFlow.Application.Authentication;
 using SocialFlow.Infrastructure.Configuration;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
@@ -15,7 +15,8 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        bool isDevelopment)
     {
         services.AddOptions<DatabaseOptions>()
             .Bind(configuration.GetSection(
@@ -34,10 +35,9 @@ public static class DependencyInjection
         });
 
 
-        services
-            .AddIdentity<ApplicationUser, IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<ApplicationDbContext>()
-            .AddDefaultTokenProviders();
+        services.AddSocialFlowIdentity(isDevelopment);
+
+        services.AddScoped<IAuthenticationService, AuthenticationService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

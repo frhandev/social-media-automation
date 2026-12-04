@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ES2022", "DOM"],
+    "module": "Node16", "moduleResolution": "Node16", "strict": true,
+    "skipLibCheck": true, "types": [], "rootDir": "src",
+    "outDir": "build/auth-route-tests", "noEmitOnError": true
+  },
+  "include": ["src/lib/server/session-check.ts", "src/lib/route-guard.ts"]
+}

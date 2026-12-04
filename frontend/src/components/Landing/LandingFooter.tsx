@@ -66,10 +66,10 @@ export default function LandingFooter() {
 
               <div className="flex flex-col items-start gap-3">
                 <Link
-                  href="/dashboard"
+                  href="/dashboard" prefetch={false}
                   className="inline-flex items-center gap-1 text-sm font-semibold transition-colors hover:text-brand-2"
                 >
-                  Interactive demo
+                  Open workspace
                   <ArrowUpRight size={15} />
                 </Link>
 
@@ -88,7 +88,7 @@ export default function LandingFooter() {
                 </Link>
 
                 <span className="text-xs leading-5 text-subtle">
-                  Authentication UI preview — backend pending
+                  Authentication integrated
                 </span>
 
                 <span className="text-sm text-subtle">
@@ -100,7 +100,7 @@ export default function LandingFooter() {
         </div>
 
         <div className="mt-12 flex flex-col gap-3 border-t border-border pt-6 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>© SocialFlow AI. Frontend demonstration.</p>
+          <p>© SocialFlow AI. Graduation project in development.</p>
 
           <p>Built with Next.js · Designed for creators</p>
         </div>

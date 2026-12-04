@@ -50,8 +50,8 @@ export default function HeroSection() {
               size="lg"
               className="w-full sm:w-auto"
             >
-              <Link href="/dashboard">
-                Explore interactive demo
+              <Link href="/dashboard" prefetch={false}>
+                Open workspace
                 <ArrowUpRight size={18} />
               </Link>
             </Button>
@@ -73,7 +73,7 @@ export default function HeroSection() {
             <Check size={16} className="mt-1 shrink-0 text-success" />
 
             <p>
-              Explore the frontend without signing in. Publishing, AI
+              Sign in to access the workspace. Publishing, AI
               assistance, and live platform integrations require future backend
               development.
             </p>

@@ -200,6 +200,11 @@ Docker must be running for PostgreSQL integration tests.
 From the frontend directory:
 
 ```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -227,16 +232,23 @@ Each backend module is integrated with its corresponding
 frontend functionality and tested before progressing
 to the next module.
 
-## Next Development Milestone
+## Authentication Milestone — Implemented; Final Local Verification Pending
 
-Authentication Backend and Frontend Integration:
+Authentication backend and frontend integration (#24.01–#24.18) is implemented and passed static source review within the local development scope on 2026-12-04 at `7df909bf495d4e59be64d793a5e5cd15ab93afb1`.
 
-- User registration
-- User login and logout
-- Session management
-- Secure authentication cookies
-- CSRF protection
-- Authentication API integration
+- ASP.NET Core Identity, unique normalized email and password policy
+- User registration, login, current-user lookup and logout
+- HttpOnly cookie authentication, CSRF protection, lockout and rate limiting
+- Local SMTP/Mailpit, password recovery and email confirmation
+- Typed authentication API service and integrated forms
+- AuthContext, cross-tab session revalidation and real account display
+- Server-side protected routes and fail-closed client session gate
+
+The expected automated suite contains 302 cases (220 frontend and 82 backend). The earlier isolated frontend fixture passed 220/220, and the last detailed backend regression baseline was 82/82. A fresh integrated 302/302 run is not claimed. Final project-local test, lint, type-check, build, HTTP smoke, browser and dependency audit evidence must be recorded before merging. Independent CI execution is not confirmed.
+
+Business modules still use demo data. Task #25 — Workspace Management & Multi-Tenant Authorization — is the next planned implementation phase. Production session revocation, key persistence, real email delivery, trusted proxy settings and deployment hardening remain outstanding.
+
+See [API Contracts](docs/API_CONTRACTS.md), [Security Design](docs/SECURITY_DESIGN.md) and [Backend Setup](docs/BACKEND_SETUP.md) for implementation details, evidence and remaining gates.
 
 ## Security
 
@@ -246,3 +258,7 @@ never be committed to version control.
 
 Production deployment and operational hardening
 remain future milestones.
+
+<!-- task-24.18-protected-routes -->
+
+<!-- task-24.18-final-verification -->

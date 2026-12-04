@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "SocialFlow AI | One Idea. Every Channel.",
     description:
-      "Plan, organize, and explore multi-platform social media content in one workspace. Try the interactive frontend demo.",
+      "Plan, organize, and explore multi-platform social media content in one workspace. View the public preview or sign in to the workspace.",
     type: "website",
   },
 };

@@ -7,8 +7,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Page } from "@/components/shared";
 import { Badge } from "@/components/ui/badge";
 
-import { user, workspace } from "@/lib/mock-data";
-
+import { workspace } from "@/lib/mock-data";
 import SettingsNavigation, { type SettingsSection } from "./SettingsNavigation";
 
 import ProfileSettings from "./ProfileSettings";
@@ -27,17 +26,8 @@ export default function SettingsPage() {
   const [activeSection, setActiveSection] =
     useState<SettingsSection>("profile");
 
-  // Profile form draft — local React State only
-  const [fullName, setFullName] = useState(user.fullName);
-  const [email, setEmail] = useState(user.email);
-
   // Workspace form draft — local React State only
   const [workspaceName, setWorkspaceName] = useState(workspace.name);
-
-  function resetProfile() {
-    setFullName(user.fullName);
-    setEmail(user.email);
-  }
 
   function resetWorkspace() {
     setWorkspaceName(workspace.name);
@@ -64,9 +54,9 @@ export default function SettingsPage() {
           <p className="text-sm font-semibold">Settings preview</p>
 
           <p className="mt-1 text-xs leading-6 text-muted-foreground">
-            These settings use mock data. Form edits are kept temporarily in
-            this page only. No changes are saved or applied to your account,
-            workspace, or permissions.
+            Your profile shows verified session data and is read-only. Workspace,
+            members and preferences are demo data. No settings changes are saved
+            or applied to your account, workspace, or permissions.
           </p>
         </div>
       </div>
@@ -81,15 +71,7 @@ export default function SettingsPage() {
           aria-label={`${SECTION_LABELS[activeSection]} settings`}
           className="min-w-0"
         >
-          {activeSection === "profile" && (
-            <ProfileSettings
-              fullName={fullName}
-              email={email}
-              onFullNameChange={setFullName}
-              onEmailChange={setEmail}
-              onReset={resetProfile}
-            />
-          )}
+          {activeSection === "profile" && <ProfileSettings />}
 
           {activeSection === "workspace" && (
             <WorkspaceSettings

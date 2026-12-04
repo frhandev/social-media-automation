@@ -1,5 +1,7 @@
+import { requireSession } from "@/lib/server/require-session";
 import PublishingPage from "@/components/Publishing/PublishingPage";
 
-export default function Publishing() {
+export default async function Publishing() {
+  await requireSession();
   return <PublishingPage />;
 }
