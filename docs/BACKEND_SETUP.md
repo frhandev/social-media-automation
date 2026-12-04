@@ -790,7 +790,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-Isolated verification with Node 22.16.0 and TypeScript 5.8.3: 39/39 new controller tests and 128/128 existing frontend cases passed. These tests use injected fake session APIs, controlled deferred promises and simulated notification callbacks; they do not mount React or use real BroadcastChannel/browser cookies. Expected project-local totals are 167 frontend + 82 backend = 249 automated cases. Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from backend. Local full build, lint, regression, manual verification and static review of the integrated repository remain pending.
+Isolated verification with Node 22.16.0 and TypeScript 5.8.3: 39/39 new controller tests and 128/128 existing frontend cases passed. These tests use injected fake session APIs, controlled deferred promises and simulated notification callbacks; they do not mount React or use real BroadcastChannel/browser cookies. The supplied local frontend log records 167/167 cases; the previous backend baseline is 82/82, for a combined suite size of 249 cases. Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from backend. Local frontend build and type-check passed; both initial lint warnings were corrected in source. Backend and manual verification were reported successful. Corrective static review passed within scope; see final verification below.
 
 Manual checks: sign in with a local disposable account, verify actual account name, email and initials in dashboard/sidebar/topbar and read-only settings. Reload and navigate between pages, confirm `/auth/me` restores session. Open two tabs in the same browser profile and origin; sign out in one, verify the other rechecks and hides identity. Sign in again and verify cross-tab restoration; if BroadcastChannel is unavailable, focus or navigate to recheck. Try simultaneous sign-out clicks and failed logout; do not claim success on a failure. Stop the local backend and trigger revalidation; verify an error state rather than an invented user or false logout. Restart and retry. Test expired or invalidated session via controlled cookie deletion in DevTools (this simulates absence, not expiration). Verify confirm/reset success causes a recheck, without automatic sign-in. Check mobile drawer, keyboard actions and absence of persisted app credentials. Dashboard remains a demo and is not protected by this task. Do not save cookies or tokens in logs or screenshots.
 
@@ -870,7 +870,7 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing.
 
-#24.17 supplies client session management; isolated helper tests passed, project-local verification remains pending. Route protection remains planned.
+#24.17 integrates client session management; local frontend tests and build passed, backend and manual checks were reported successful, and corrective static review passed within scope. Route protection remains #24.18.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -974,3 +974,31 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 <!-- task-24.16-final-verification -->
 
 <!-- task-24.17-session-management -->
+
+## Task #24.17 — Final verification (2026-12-04)
+
+Implementation commit `7d64700b6bac74ea5a0519f89d4873f8c9f6499d` initially omitted seven integration files. Corrective commit `956bda33332f19c5b819d21c1bc189f3175d7d46` supplies the root AuthProvider mount, dashboard header, SettingsPage integration, reset/confirmation session-change callbacks, npm test script and AuthLayout label. It removes the unused dashboard `user` and sidebar `LogOut` imports. Corrective static review confirms these integrations are present. No backend implementation change or new dependency is required.
+
+| Developer-local verification | Result | Recorded duration |
+| --- | --- | --- |
+| Auth API | 36/36 | 157.963 ms |
+| Auth form helpers | 37/37 | 102.6518 ms |
+| Auth recovery | 55/55 | 144.4944 ms |
+| Auth session controller | 39/39 | 175.4994 ms |
+| Frontend total | 167/167; no failures, cancellations or skips | Not separately measured |
+| ESLint, initial run | 0 errors, 2 warnings | Not supplied |
+| ESLint, corrective follow-up | Both unused imports removed; developer reports checks OK | Fresh transcript not supplied |
+| TypeScript | Successful | Not supplied |
+| Next.js 16.3.7 compilation | Successful | 3.5 s |
+| Build TypeScript phase | Successful | 4.3 s |
+| Page data collection | Successful | 2.1 s |
+| Static generation | 16/16 | 732 ms |
+| Page optimization | Successful | 24 ms |
+| Backend regression | Developer reports OK; previous baseline 82/82 | Fresh log not supplied |
+| Manual browser checks | Developer reports OK | No per-case evidence supplied |
+
+The combined suite contains 249 cases (167 frontend and 82 backend baseline); this is not a newly supplied detailed 249/249 run. The 39 session tests exercise injected APIs and simulated notification callbacks, not mounted React or real browser tabs. Independent CI is unconfirmed (no combined status entries or workflow runs were returned). No fresh dependency audit or independent visual verification was supplied.
+
+**Security boundaries:** AuthContext is a client-side UX mechanism, not authorization. Current-user API and backend cookie validation remain authoritative. BroadcastChannel carries only an invalidation string; tabs revalidate. Event-driven refresh avoids periodic sliding-cookie renewal but idle tabs may remain stale until revalidation. Login/logout are serialized within a provider, not across tabs. Cancellation and timeouts cannot undo server mutations or guarantee that old HTTP responses cannot affect cookies. Reset/confirmation triggers revalidation rather than automatic sign-in or immediate global revocation. Absolute session lifetime, production deployment, real workspace authorization and route protection remain outside this milestone. Demo business data is retained; profile identity is real and read-only. Route protection and final authentication testing remain #24.18.
+
+<!-- task-24.17-final-verification -->

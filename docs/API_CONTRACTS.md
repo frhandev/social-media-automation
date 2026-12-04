@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline · Updated through #24.17 (AuthContext & Session Management) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.17 (AuthContext & Session Management) is prepared against the approved #24.16 documentation baseline `4ee45f67d94a21f68837a7d996c54fff0eecca68`. The isolated TypeScript session-controller suite passed 39/39 cases, and the existing 128 frontend cases passed in the isolated fixture. Project-local type/lint/build, backend regression, actual React/browser session verification and static review of the integrated code remain pending. Route protection remains #24.18.
+**Status:** Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
 
 Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
 
@@ -255,7 +255,7 @@ Content-Type: application/json
 - Missing/invalid authentication, missing/malformed user ID claim or a deleted user returns `401 UNAUTHORIZED` (generic ProblemDetails under the configured error pipeline). Unexpected errors remain server failures; do not convert backend outages into an anonymous session.
 - The auth-path middleware in `Program.cs` registers `Response.OnStarting` before authentication and authorization to set `Cache-Control: no-store` for `/api/v1/auth` responses reaching that middleware, including early authentication/authorization rejection. The action also uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`.
 - The reviewed #24.09 correction configures application-cookie `OnRedirectToLogin` and `OnRedirectToAccessDenied` to return `401` and `403`, respectively, and remove `Location`. It preserves existing Identity events, including security-stamp validation. These handlers apply to cookie challenges and forbids across the API.
-- The client uses same-origin credentials and `cache: "no-store"`; it should fetch `/auth/me` again after reload to resolve authentication state. A `401` indicates unauthenticated access to this endpoint; network and server errors must be handled separately. `AuthContext` and server-side protected routes are deferred to #24.17–#24.18.
+- The client uses same-origin credentials and `cache: "no-store"`; it should fetch `/auth/me` again after reload to resolve authentication state. A `401` indicates unauthenticated access to this endpoint; network and server errors must be handled separately. `AuthContext` is integrated in #24.17; server-side protected routes remain #24.18.
 - A deleted user is rejected by this endpoint even if a previously issued ticket is still presented. This does not prove immediate revocation of that ticket at every other authorized endpoint. Task #24.10 implements browser cookie sign-out. Server-side session management, absolute lifetime and revocation remain pending. No new migration or DTO is needed.
 
 ### 4.0.3 Sign out (#24.10)
@@ -791,7 +791,7 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 integrates recovery and confirmation forms; project-local verification passed by developer report |
+| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 integrates recovery and confirmation forms; #24.17 adds shared session state and real account display; route protection remains #24.18 |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -1154,3 +1154,31 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 <!-- task-24.16-final-verification -->
 
 <!-- task-24.17-session-management -->
+
+## Task #24.17 — Final verification (2026-12-04)
+
+Implementation commit `7d64700b6bac74ea5a0519f89d4873f8c9f6499d` initially omitted seven integration files. Corrective commit `956bda33332f19c5b819d21c1bc189f3175d7d46` supplies the root AuthProvider mount, dashboard header, SettingsPage integration, reset/confirmation session-change callbacks, npm test script and AuthLayout label. It removes the unused dashboard `user` and sidebar `LogOut` imports. Corrective static review confirms these integrations are present. No backend implementation change or new dependency is required.
+
+| Developer-local verification | Result | Recorded duration |
+| --- | --- | --- |
+| Auth API | 36/36 | 157.963 ms |
+| Auth form helpers | 37/37 | 102.6518 ms |
+| Auth recovery | 55/55 | 144.4944 ms |
+| Auth session controller | 39/39 | 175.4994 ms |
+| Frontend total | 167/167; no failures, cancellations or skips | Not separately measured |
+| ESLint, initial run | 0 errors, 2 warnings | Not supplied |
+| ESLint, corrective follow-up | Both unused imports removed; developer reports checks OK | Fresh transcript not supplied |
+| TypeScript | Successful | Not supplied |
+| Next.js 16.3.7 compilation | Successful | 3.5 s |
+| Build TypeScript phase | Successful | 4.3 s |
+| Page data collection | Successful | 2.1 s |
+| Static generation | 16/16 | 732 ms |
+| Page optimization | Successful | 24 ms |
+| Backend regression | Developer reports OK; previous baseline 82/82 | Fresh log not supplied |
+| Manual browser checks | Developer reports OK | No per-case evidence supplied |
+
+The combined suite contains 249 cases (167 frontend and 82 backend baseline); this is not a newly supplied detailed 249/249 run. The 39 session tests exercise injected APIs and simulated notification callbacks, not mounted React or real browser tabs. Independent CI is unconfirmed (no combined status entries or workflow runs were returned). No fresh dependency audit or independent visual verification was supplied.
+
+**Security boundaries:** AuthContext is a client-side UX mechanism, not authorization. Current-user API and backend cookie validation remain authoritative. BroadcastChannel carries only an invalidation string; tabs revalidate. Event-driven refresh avoids periodic sliding-cookie renewal but idle tabs may remain stale until revalidation. Login/logout are serialized within a provider, not across tabs. Cancellation and timeouts cannot undo server mutations or guarantee that old HTTP responses cannot affect cookies. Reset/confirmation triggers revalidation rather than automatic sign-in or immediate global revocation. Absolute session lifetime, production deployment, real workspace authorization and route protection remain outside this milestone. Demo business data is retained; profile identity is real and read-only. Route protection and final authentication testing remain #24.18.
+
+<!-- task-24.17-final-verification -->
