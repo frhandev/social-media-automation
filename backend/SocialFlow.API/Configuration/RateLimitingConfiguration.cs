@@ -18,6 +18,12 @@ public static class RateLimitingConfiguration
     public const string ResetPasswordPolicy =
         "auth-reset-password";
 
+    public const string ConfirmEmailPolicy =
+        "auth-confirm-email";
+
+    public const string ResendConfirmationPolicy =
+        "auth-resend-confirmation";
+
     public static IServiceCollection AddSocialFlowRateLimiting(
         this IServiceCollection services)
     {
@@ -57,6 +63,24 @@ public static class RateLimitingConfiguration
                         _ => CreateOptions(
                             10,
                             TimeSpan.FromMinutes(5))));
+
+            options.AddPolicy(
+                ConfirmEmailPolicy,
+                context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        GetPartitionKey(context),
+                        _ => CreateOptions(
+                            10,
+                            TimeSpan.FromMinutes(5))));
+
+            options.AddPolicy(
+                ResendConfirmationPolicy,
+                context =>
+                    RateLimitPartition.GetFixedWindowLimiter(
+                        GetPartitionKey(context),
+                        _ => CreateOptions(
+                            3,
+                            TimeSpan.FromHours(1))));
 
             options.OnRejected =
                 async (context, cancellationToken) =>

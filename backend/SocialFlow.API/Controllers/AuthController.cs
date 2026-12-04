@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using SocialFlow.API.Configuration;
 using SocialFlow.Application.Authentication;
 using SocialFlow.Application.Authentication.DTOs;
+using Microsoft.AspNetCore.Identity;
+using SocialFlow.API.Authentication;
 
 namespace SocialFlow.API.Controllers;
 
@@ -13,7 +15,10 @@ namespace SocialFlow.API.Controllers;
 [Route("api/v1/auth")]
 public class AuthController(
     IAntiforgery antiforgery,
-    IAuthenticationService authenticationService)
+    IAuthenticationService authenticationService,
+    EmailConfirmationQueue confirmationQueue,
+    ILookupNormalizer normalizer,
+    ILogger<AuthController> logger)
     : ControllerBase
 {
     [AllowAnonymous]
@@ -46,9 +51,25 @@ public class AuthController(
 
         if (result.Succeeded)
         {
-            return StatusCode(
-                StatusCodes.Status201Created,
-                result.User);
+            var user = result.User!;
+
+            var normalizedEmail =
+                normalizer.NormalizeEmail(user.Email.Trim())
+                ?? user.Email.Trim();
+
+            var admission = confirmationQueue.TryEnqueue(
+                normalizedEmail,
+                out _);
+
+            if (admission != RecoveryAdmission.Accepted)
+            {
+                logger.LogWarning(
+                    "Initial email confirmation was not queued. " +
+                    "Admission: {Admission}",
+                    admission);
+            }
+
+            return StatusCode(StatusCodes.Status201Created, user);
         }
 
         if (result.ErrorCode == "EMAIL_ALREADY_EXISTS")

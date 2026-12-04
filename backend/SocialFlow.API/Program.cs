@@ -15,11 +15,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 builder.Services.AddApplication();
+
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
+
 builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
-builder.Services.AddScoped<IPasswordRecoveryService,PasswordRecoveryService>();
-builder.Services.AddSingleton<PasswordRecoveryQueue>(); 
+
+builder.Services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
+builder.Services.AddSingleton<PasswordRecoveryQueue>();
 builder.Services.AddHostedService<PasswordRecoveryWorker>();
+
+builder.Services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+builder.Services.AddSingleton<EmailConfirmationQueue>();
+builder.Services.AddHostedService<EmailConfirmationWorker>();
+
 builder.Services.AddProblemDetails(options =>
 {
     options.CustomizeProblemDetails = context =>
@@ -54,7 +62,9 @@ builder.Services.AddProblemDetails(options =>
         }
     };
 });
+
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+
 builder.Services.AddAuthorization();
 builder.Services.AddControllersWithViews(options =>
 {

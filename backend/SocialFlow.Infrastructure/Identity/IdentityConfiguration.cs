@@ -37,11 +37,17 @@ public static class IdentityConfiguration
                 // Dedicated password reset token provider.
                 options.Tokens.PasswordResetTokenProvider =
                     PasswordResetTokenOptions.ProviderName;
+
+                // Email confirmation token provider.
+                options.Tokens.EmailConfirmationTokenProvider =
+                    EmailConfirmationTokenOptions.ProviderName;
             })
             .AddEntityFrameworkStores<ApplicationDbContext>()
             .AddDefaultTokenProviders()
             .AddTokenProvider<PasswordResetTokenProvider>(
-                PasswordResetTokenOptions.ProviderName);
+                PasswordResetTokenOptions.ProviderName)
+            .AddTokenProvider<EmailConfirmationTokenProvider>(
+                EmailConfirmationTokenOptions.ProviderName);
 
         services.ConfigureApplicationCookie(options =>
         {
