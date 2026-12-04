@@ -185,15 +185,15 @@ public sealed class EmailConfirmationTests : IAsyncLifetime
     }
 
     private static Task<HttpResponseMessage> ConfirmAsync(
-        HttpClient client,
-        Guid id,
-        string token)
+    HttpClient client,
+    Guid id,
+    string token)
     {
         return client.PostAsJsonAsync(
             ConfirmEndpoint,
             new ConfirmEmailRequest
             {
-                UserID = id,
+                UserId = id,
                 ConfirmationToken = token
             });
     }

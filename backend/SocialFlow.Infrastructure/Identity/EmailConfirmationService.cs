@@ -7,31 +7,45 @@ using SocialFlow.Application.Email;
 
 namespace SocialFlow.Infrastructure.Identity;
 
-public sealed class EmailConfirmationService(UserManager<ApplicationUser> userManager, IEmailService emailService)
+public sealed class EmailConfirmationService(
+    UserManager<ApplicationUser> userManager,
+    IEmailService emailService)
     : IEmailConfirmationService
 {
-    private const string ConfirmationPageUrl = "http://localhost:3000/confirm-email";
+    private const string ConfirmationPageUrl =
+        "http://localhost:3000/confirm-email";
 
-    public async Task SendConfirmationLinkAsync(string email, CancellationToken cancellationToken = default)
+    public async Task SendConfirmationLinkAsync(
+        string email,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var user = await userManager.FindByEmailAsync(email.Trim());
+        var user = await userManager.FindByEmailAsync(
+            email.Trim());
 
-        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        if (user is null ||
+            user.EmailConfirmed ||
+            string.IsNullOrWhiteSpace(user.Email))
         {
             return;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        var token = await userManager
+            .GenerateEmailConfirmationTokenAsync(user);
 
-        var encodedToken = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+        var encodedToken = WebEncoders.Base64UrlEncode(
+            Encoding.UTF8.GetBytes(token));
 
-        var confirmationLink = $"{ConfirmationPageUrl}#userIf{user.Id:D}&confirmationToken={Uri.EscapeDataString(encodedToken)}";
+        var confirmationLink =
+            $"{ConfirmationPageUrl}" +
+            $"#userId={user.Id:D}" +
+            $"&confirmationToken={Uri.EscapeDataString(encodedToken)}";
 
-        const string subject = "Confirm your SocialFlow AI email";
+        const string subject =
+            "Confirm your SocialFlow AI email";
 
         var body =
             "Welcome to SocialFlow AI.\n\n" +
@@ -42,14 +56,21 @@ public sealed class EmailConfirmationService(UserManager<ApplicationUser> userMa
             "ignore this message. Do not confirm an " +
             "account you did not create.";
 
-        await emailService.SendAsync(user.Email, subject, body, cancellationToken);
+        await emailService.SendAsync(
+            user.Email,
+            subject,
+            body,
+            cancellationToken);
     }
 
-    public async Task<bool> ConfirmEmailAsync(ConfirmEmailRequest request, CancellationToken cancellationToken = default)
+    public async Task<bool> ConfirmEmailAsync(
+        ConfirmEmailRequest request,
+        CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (request.UserID is not Guid userId || userId == Guid.Empty)
+        if (request.UserId is not Guid userId ||
+            userId == Guid.Empty)
         {
             return false;
         }
@@ -58,9 +79,13 @@ public sealed class EmailConfirmationService(UserManager<ApplicationUser> userMa
 
         try
         {
-            var bytes = WebEncoders.Base64UrlDecode(request.ConfirmationToken);
+            var bytes = WebEncoders.Base64UrlDecode(
+                request.ConfirmationToken);
 
-            token = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: false).GetString(bytes);
+            token = new UTF8Encoding(
+                encoderShouldEmitUTF8Identifier: false,
+                throwOnInvalidBytes: true
+            ).GetString(bytes);
         }
         catch (FormatException)
         {
@@ -71,16 +96,21 @@ public sealed class EmailConfirmationService(UserManager<ApplicationUser> userMa
             return false;
         }
 
-        var user = await userManager.FindByIdAsync(userId.ToString());
+        var user = await userManager.FindByIdAsync(
+            userId.ToString());
 
-        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+        if (user is null ||
+            user.EmailConfirmed ||
+            string.IsNullOrWhiteSpace(user.Email))
         {
             return false;
         }
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var result = await userManager.ConfirmEmailAsync(user, token);
+        var result = await userManager.ConfirmEmailAsync(
+            user,
+            token);
 
         return result.Succeeded;
     }

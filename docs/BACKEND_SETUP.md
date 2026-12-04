@@ -166,7 +166,7 @@ The application defines `IEmailService` and `EmailDeliveryException` in `SocialF
 
 The local implementation uses unauthenticated SMTP with `SecureSocketOptions.None`. Enabling it outside Development is rejected by the options validator. Do not use it in Production, including by overriding the environment to Development. A disabled service throws `EmailDeliveryException` if called rather than reporting successful delivery. To disable mail locally, set `Email__Enabled=false` in the process environment or use a local configuration override.
 
-A new SMTP client and plain-text MIME message are created per send. #24.11 added no arbitrary mail-sending endpoint or mail credentials. In #24.12 the local background password-recovery service invokes this transport; registration and confirmation still do not send mail. SMTP acceptance is not proof of delivery to a real mailbox.
+A new SMTP client and plain-text MIME message are created per send. #24.11 added no arbitrary mail-sending endpoint or mail credentials. In #24.12 recovery invokes this transport; #24.13 adds background confirmation triggered by registration and resend. SMTP acceptance is not proof of delivery to a real mailbox.
 
 **Resolved review item:** commit `1905296` links the caller cancellation token and SMTP timeout, passes the linked token to connect/send, and adds a cancellation-during-handshake regression test. The developer reported this test passing.
 
@@ -541,7 +541,7 @@ dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
 
 The reported test suite uses isolated PostgreSQL Testcontainers and a test `IEmailService` that captures messages and simulates delivery failure. Existing #24.11 tests exercise actual SMTP in an isolated Mailpit container with TCP and Docker health readiness checks. Neither suite depends on messages in the manually started Mailpit inbox.
 
-For manual testing, use a deliberately prepared, confirmed development-only fixture account. Newly registered users are not yet confirmed; do not weaken confirmation checks for real users. Start the API with `dotnet run --project SocialFlow.API --launch-profile http` (local HTTP port 5233). Obtain `/api/v1/auth/csrf`, retain the antiforgery cookie, then post a JSON email to `/api/v1/auth/forgot-password` with `X-CSRF-TOKEN`. Inspect Mailpit for an eligible account's message; the link contains sensitive email/token values in its fragment. Use the token only in the reset JSON request; do not paste actual tokens or credentials into logs, screenshots, shell history or documentation. A successful reset returns 204 and the old password should no longer authenticate. The actual reset page remains deferred to #24.16.
+For manual testing, use a deliberately prepared, confirmed development-only fixture account. Newly registered users start unconfirmed; use the #24.13 confirmation workflow to confirm them. Do not weaken confirmation checks for real users. Start the API with `dotnet run --project SocialFlow.API --launch-profile http` (local HTTP port 5233). Obtain `/api/v1/auth/csrf`, retain the antiforgery cookie, then post a JSON email to `/api/v1/auth/forgot-password` with `X-CSRF-TOKEN`. Inspect Mailpit for an eligible account's message; the link contains sensitive email/token values in its fragment. Use the token only in the reset JSON request; do not paste actual tokens or credentials into logs, screenshots, shell history or documentation. A successful reset returns 204 and the old password should no longer authenticate. The actual reset page remains deferred to #24.16.
 
 From `frontend`, verify the shared typed API helper:
 
@@ -604,7 +604,7 @@ The initial manual check was reported successful, without detailed HTTP response
 Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed the core recovery implementation, dedicated Identity reset-token provider, bounded in-process queue, rate-limit policies, global CSRF protection and frontend recovery API helpers. It identified two corrective items:
 
 - The controller used `Retry After` rather than `Retry-After` on the normalized-email quota rejection path. The prescribed correction uses the standard hyphenated header with positive integer seconds. The original IP-quota HTTP test and direct queue-quota test did not exercise this controller branch together.
-- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source is pending final static review; the new targeted tests do not independently verify shutdown logging.
+- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source passed final static review at `ad29287146aaba88aac4a81ad72a8fb757468026`; the new targeted tests do not independently verify shutdown logging.
 
 The developer reports implementing these corrections and passing the following additional cases:
 
@@ -628,7 +628,73 @@ Audit command: `dotnet list package --vulnerable --include-transitive`. Sources 
 
 The previous 17/17 recovery and 58/58 full regression results above remain historical evidence. The latest reported totals are 20 recovery cases and 61 full regression cases (41 baseline + 20 recovery). Frontend lint, TypeScript and production build results remain the earlier successful checks; no frontend change or repeat frontend build was reported for this backend-only correction. Manual verification remains developer-reported without detailed HTTP or browser evidence.
 
-The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final GitHub review of the corrected files and added tests remains pending. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
+The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final static review of the corrected files and added tests passed at `ad29287146aaba88aac4a81ad72a8fb757468026` within task scope. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
+
+### 14.3 Email confirmation integration tests (#24.13)
+
+The confirmation workflow reuses the existing Identity schema and development SMTP transport. No additional database migration, paid service or NuGet package is required by the implementation plan. Start PostgreSQL and Mailpit from `backend`:
+
+```powershell
+docker compose --profile mail up -d
+docker compose --profile mail ps
+```
+
+Mailpit UI: http://localhost:8025; SMTP: 127.0.0.1:1025. Run the local API with `dotnet run --project SocialFlow.API --launch-profile http`. `SocialFlowApiFactory` uses a test-only discard email implementation by default; confirmation and recovery suites replace it with their capturing implementation. The existing dedicated EmailServiceTests still use actual SMTP with isolated Mailpit. Do not substitute the discard service into production DI.
+
+```powershell
+dotnet build --no-incremental
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --list-tests
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --filter "FullyQualifiedName~EmailConfirmationTests"
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build --filter "FullyQualifiedName~PasswordRecoveryTests"
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
+dotnet list package --vulnerable --include-transitive
+```
+
+Latest locally reported totals: 21 confirmation cases, 20 recovery cases, 82 full backend cases. Run the suites sequentially after building. From `frontend`, run `npm run lint`, `npx tsc --noEmit`, and `npm run build`.
+
+Manual procedure: obtain `/api/v1/auth/csrf` with cookie retention, register a fresh local test account with the header, inspect Mailpit for the confirmation message, submit `userId` and `confirmationToken` from its fragment to `/api/v1/auth/confirm-email` in JSON with the same CSRF session, and expect 204. Verify updated `emailConfirmed` using login/current-user retrieval; fetch fresh CSRF after login. Resend should return a generic response without sending a new confirmation to an already-confirmed account. Never include live tokens, credentials or complete links in logs or documentation. The page itself is deferred to #24.16.
+
+
+#### Verification record (#24.13 — 2026-12-04)
+
+The previous approved backend baseline was 61 cases. The developer reported a successful initial non-incremental build (8.1s), explicit discovery of 82 cases including 21 confirmation cases (test discovery 0.9s; command 1.2s), and the following execution history:
+
+| Verification | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial confirmation suite | 17/21 | 4 | 0 | 52.4s | 52.8s |
+| After subject correction | 17/21 | 4 | 0 | 52.8s | 53.2s |
+| Four previously failing cases after corrective changes | 4/4 | 0 | 0 | 15.0s | 15.4s |
+| Final confirmation suite | 21/21 | 0 | 0 | 49.8s | 50.2s |
+| Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
+| Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
+
+**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source still requires final GitHub review. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes require source verification.
+
+| # | Test / case | Verified behavior by reported passing suite |
+| ---: | --- | --- |
+| 1 | `Register_QueuesConfirmationAndCanConfirm` | 201, captured confirmation link, 204, no automatic login, recovery eligibility |
+| 2 | `Register_DisabledEmail_StillCreatesUser` | Account created without mail, remains unconfirmed |
+| 3 | `Resend_AccountsReceiveSameResponse` | Identical admitted responses; only eligible account receives message |
+| 4 | `Resend_DisabledEmail_ReturnsUnavailable` | Generic 503 |
+| 5 | `Resend_IpQuota_ReturnsTooManyRequests` | IP quota rejection and Retry-After |
+| 6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address) | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
+| 8 | `Resend_DeliveryFailure_WorkerContinues` | Later message captured after simulated failure |
+| 9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change |
+| 13 | `Confirm_ExpiredToken_ReturnsBadRequest` | Configured 24-hour lifetime checked; expiry simulated in isolated host |
+| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend) | 400 |
+| 16 | `Confirm_IpQuota_ReturnsTooManyRequests` | 429 after ten attempts |
+| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email) | 400 |
+| 19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds` | One 204 and one 400 in two submitted requests |
+| 20 | `Reset_ConfirmationToken_IsRejected` | Confirmation token cannot reset password |
+| 21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected` | Used and older links rejected after confirmation |
+
+The tests use actual Identity and isolated PostgreSQL with captured email, not real mailbox delivery. Account-quota tests prefill the queue to isolate the controller branch; they do not simulate distinct real network clients. The concurrency test does not force simultaneous database writes or prove all races impossible. No dedicated malformed UTF-8 or worker shutdown logging assertion is claimed. Existing SMTP tests continue to cover isolated Mailpit.
+
+**Frontend evidence:** Next.js 16.3.7 development server ready in 1372ms; ESLint and `npx tsc --noEmit` reported without errors; `npm run build` completed successfully (compilation 1892ms, TypeScript 2.8s, page-data collection 1910ms, static generation 13/13 in 768ms, optimization 32ms). The build lists `/forgot-password`, `/login` and `/register`, but not `/confirm-email` or `/reset-password`. This does not demonstrate production deployment or completed browser integration.
+
+**Dependency audit:** `dotnet list package --vulnerable --include-transitive` reported no vulnerable packages for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests against `https://api.nuget.org/v3/index.json` and the local Microsoft SDK NuGetPackages source (restore 0.7s, command 0.8s). This is a point-in-time advisory check, not proof of absence of vulnerabilities.
+
+**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review remains pending.
 
 ## 15. Frontend Quality Checks
 
@@ -685,6 +751,8 @@ Update affected dependencies and rerun the tests.
 Do not suppress security warnings merely to obtain
 a clean build.
 
+Latest #24.13 local NuGet advisory check: no vulnerable direct or transitive packages reported for all five projects against the configured sources; see §14.3 for recorded evidence and limits.
+
 ## 18. Troubleshooting
 
 | Problem                       | Recommended action                            |
@@ -719,7 +787,7 @@ an existing database user's password.
 
 The backend foundation is implemented.
 
-Registration, login, current-user and logout APIs, cookie authentication, CSRF and login/register rate limiting are implemented. #24.10 passed static review at `ba724a5`; #24.11 local email transport passed final review at `823dd7a`. #24.12 recovery was initially reviewed at `3e5f27d`; corrective local results are 20/20 recovery and 61/61 backend cases, with final corrective review pending. Email confirmation, production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
+Registration, login, current-user, logout, password recovery, email confirmation and resend APIs are implemented locally. #24.10 passed static review at `ba724a5`; #24.11 at `823dd7a`; #24.12 passed at `ad29287146aaba88aac4a81ad72a8fb757468026`. #24.13 local evidence records 21/21 confirmation, 20/20 recovery and 82/82 backend tests, plus frontend checks and a NuGet audit with no reported vulnerable packages. Final corrective static review remains pending. Production mail delivery, complete frontend authentication, workspace persistence, platform OAuth, publishing jobs, media storage and real analytics remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -727,3 +795,5 @@ mock data until their backend integrations are implemented.
 <!-- task-24.12-documentation-update -->
 
 <!-- task-24.12-corrective-verification -->
+
+<!-- task-24.13-verification -->

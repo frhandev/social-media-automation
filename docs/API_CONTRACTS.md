@@ -1,8 +1,10 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.12 (Forgot Password & Reset Password APIs) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+**Task:** #22 design baseline · Updated through #24.13 (Email Confirmation & Resend Confirmation APIs) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.12 (Forgot Password & Reset Password APIs) passed developer-reported corrective local verification: 3/3 new regression cases, 20/20 recovery cases and 61/61 full backend cases; no vulnerable packages were reported by the NuGet audit against the configured sources. Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified an incorrect per-email `Retry-After` header and worker exception-handling discrepancies. The developer reports the corrections and added tests passing. Final static review of the corrective commit and independent CI verification remain pending. Production mail delivery, email confirmation and full frontend authentication remain outside this milestone.
+**Status:** Task #24.13 (Email Confirmation & Resend Confirmation APIs) is implemented and developer-reported locally verified on 2026-12-04: corrective cases 4/4, confirmation tests 21/21, recovery regression 20/20 and full backend regression 82/82 passed. Frontend lint, TypeScript, Next.js production build and manual testing were reported successful. NuGet reported no vulnerable packages against the configured sources. Initial static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` identified a malformed confirmation URL, permissive UTF-8 decoding and inconsistent UserId naming; final static review of the local corrections and independent CI verification remain pending. Production delivery and full browser authentication remain outside this milestone.
+
+Task #24.12 (Forgot Password & Reset Password APIs) passed final static code/security review within its scope at `ad29287146aaba88aac4a81ad72a8fb757468026`. The initial review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified the per-email Retry-After header and worker exception-handling issues. Corrective local verification recorded 3/3 new cases, 20/20 recovery cases, 61/61 full backend cases and no vulnerable packages reported by the configured NuGet sources. Independent CI was not confirmed.
 
 Task #24.11 (Email Service & Mailpit Integration) passed final static review at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c`. The original implementation is at `bbdf14be79f180b2f851c4728437d97b4178fcaa`; linked caller cancellation and its regression test were reviewed at `1905296a25c70cfd8e56a03165cca75895266789`. Local evidence includes 7/7 email tests and two consecutive 41/41 regression runs. The readiness correction and its documentation were approved within the milestone scope.
 
@@ -41,8 +43,8 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                |
 | POST | `/auth/forgot-password` | Public + CSRF | `ForgotPasswordRequest` | 202 generic acknowledgment | MVP (developer-reported implemented; local tests passed) |
 | POST | `/auth/reset-password` | Public + CSRF | `ResetPasswordRequest` | 204 No Content | MVP (developer-reported implemented; local tests passed) |
-| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 | MVP (planned #24.13) |
-| POST | `/auth/resend-confirmation` | Public + CSRF | `{email}` | 202 generic acknowledgment | MVP (planned #24.13) |
+| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 No Content | MVP (implemented locally #24.13; final review pending) |
+| POST | `/auth/resend-confirmation` | Public + CSRF | `ResendConfirmationRequest` | 202 generic acknowledgment | MVP (implemented locally #24.13; final review pending) |
 | GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | MVP                              |
 | POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse`                          | MVP                              |
 | GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | MVP                              |
@@ -77,7 +79,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
 | GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
 
-**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. As of #24.11, local email transport exists, but confirmation delivery workflows and production mail delivery are not implemented.
+**No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. #24.13 adds local registration confirmation and resend; production mail delivery remains deferred.
 
 ## 3. Core DTO shapes and validation
 
@@ -91,7 +93,8 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | `UserResponse`           | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
 | `ForgotPasswordRequest` | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified |
 | `ResetPasswordRequest` | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets |
-| `ConfirmEmailRequest`    | `userId`, `confirmationToken`; validate short-lived token and user, prevent leaking it in logs; no automatic OAuth linkage                                                                                                                                                                                                                     |
+| `ConfirmEmailRequest` | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token |
+| `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission |
 | `CreateWorkspaceRequest` | `name` 1–120; optional `timeZone` valid IANA ID, defaults Europe/Istanbul                                                                                                                                                                                                                                                                      |
 | `WorkspaceResponse`      | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`                                                                                                                                                                                                                                                                         |
 | `UpdateWorkspaceRequest` | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
@@ -210,7 +213,7 @@ In development the authentication cookie is named `socialflow-dev`, the antiforg
 - `isPersistent: false` produces a non-persistent browser session cookie (no Remember Me option). The authentication ticket has an eight-hour expiration with sliding renewal configured; a seven-day absolute session lifetime and server-side revocation are still planned.
 - Identity locks lockout-enabled accounts for 15 minutes after five failed password attempts; a successful sign-in resets the failed-attempt counter under the current policy. #24.08 verifies these behaviors and adds a separate login request quota. This is not a rolling five-failures-per-15-minute counter.
 - Unknown email, incorrect password and locked or otherwise unsuccessful Identity sign-in return the same `401 INVALID_CREDENTIALS` response for validly formed requests. This reduces response-based account enumeration but does not equalize timing differences. The registration-specific `409` disclosure remains a known residual risk.
-- Unconfirmed accounts may sign in under the current policy; confirmed email is still required before connecting/publishing in a public deployment. Those business endpoints and email confirmation are not implemented yet.
+- Unconfirmed accounts may sign in under the current policy; confirmed email is still required before connecting/publishing in a public deployment. Those business endpoints remain planned; local email confirmation is implemented in #24.13.
 - Login success returns `UserResponse` and an authentication cookie, not a JWT or a redirect. Successful login responses use `NoStore` and `ResponseCacheLocation.None`.
 - The browser retains the HttpOnly cookie automatically. Frontend code must obtain a fresh antiforgery request token after successful login. Keep authentication tickets out of localStorage and JavaScript state. `GET /auth/me` is available in #24.09; real form integration and protected Next.js routes remain planned.
 
@@ -271,19 +274,19 @@ This endpoint expires the cookie in the requesting browser. Previously issued ti
 
 ### 4.0.4 Internal development email transport (#24.11)
 
-No public API route or DTO was added by #24.11. Password recovery was subsequently implemented locally in #24.12; confirmation and resend remain planned in #24.13. Registration still does not automatically send a confirmation message or sign in the user.
+No public API route or DTO was added by #24.11. Password recovery was subsequently implemented in #24.12; #24.13 adds local confirmation and resend. Successful registration now attempts to queue a confirmation message but still does not automatically sign in the user.
 
 The application-layer `IEmailService.SendAsync(to, subject, body, cancellationToken)` is implemented by the infrastructure-layer `SmtpEmailService`. MailKit and MimeKit 5.0.0 submit plain-text messages to the local Mailpit SMTP server. The scoped service is registered via `AddSocialFlowEmail`; `EmailOptions` is bound and validated at startup. `EmailDeliveryException` represents disabled transport, SMTP/network failures handled by the implementation, timeout and unsuccessful recipient acceptance. It is not yet mapped to a recovery endpoint's HTTP response.
 
 Development uses `127.0.0.1:1025`; Mailpit's own HTTP UI/API uses `127.0.0.1:8025`. Both Docker host ports are loopback-only. The base configuration disables sending, and the validator rejects enabled local SMTP outside Development. This is an internal dependency, not a browser API; Next.js changes and proxy testing are not required for this transport-only milestone.
 
-The subsequent recovery and confirmation workflows must preserve CSRF, generic response, throttling, token-validation and delivery-unavailability contracts. Do not expose an arbitrary mail-sending endpoint. Local SMTP acceptance does not prove real mailbox delivery.
+The implemented recovery and confirmation workflows must preserve CSRF, generic response, throttling, token-validation and delivery-unavailability contracts. Do not expose an arbitrary mail-sending endpoint. Local SMTP acceptance does not prove real mailbox delivery.
 
 Static review of `bbdf14be79f180b2f851c4728437d97b4178fcaa` found that the timeout token was independent of caller cancellation once sending started. The correction at `1905296a25c70cfd8e56a03165cca75895266789` links both tokens and applies the linked token to SMTP connect/send. The developer-reported test verifies caller cancellation during the SMTP handshake. The transport still does not expose any new public API or guarantee that cancellation can retract a message already accepted by SMTP.
 
 ### 4.0.5 Password recovery (#24.12)
 
-The initial implementation of `IPasswordRecoveryService` / `PasswordRecoveryService`, `PasswordRecoveryController`, `PasswordRecoveryQueue`, `PasswordRecoveryWorker` and the dedicated `PasswordResetTokenProvider` was statically reviewed at `3e5f27de83f922aeeb4f7c3feea23ad96903229f`. Review identified the per-email response-header and worker exception-handling corrections recorded below; corrective local verification passed by developer report, pending final review of the corrective commit.
+The initial implementation of `IPasswordRecoveryService` / `PasswordRecoveryService`, `PasswordRecoveryController`, `PasswordRecoveryQueue`, `PasswordRecoveryWorker` and the dedicated `PasswordResetTokenProvider` was statically reviewed at `3e5f27de83f922aeeb4f7c3feea23ad96903229f`. Review identified the per-email response-header and worker exception-handling corrections recorded below; corrective local verification passed by developer report; final static review passed at `ad29287146aaba88aac4a81ad72a8fb757468026`.
 
 Both endpoints are anonymous POST routes under `/api/v1/auth`, require the existing antiforgery cookie and `X-CSRF-TOKEN` request header, and return `Cache-Control: no-store`. Fetch a new request token after a change of authenticated identity. Do not bypass CSRF for anonymous recovery.
 
@@ -334,9 +337,58 @@ The reset token is an Identity Data Protection token encoded as Base64URL for tr
 | 400 | `PASSWORD_RESET_FAILED` for invalid, expired, replayed, cross-account tokens, ineligible accounts or Identity password-policy failures; existing `VALIDATION_FAILED` / `BAD_REQUEST` conventions for DTO/CSRF errors |
 | 429 | `RATE_LIMITED`; reset IP quota exceeded |
 
-`UserManager.ResetPasswordAsync` validates the token, enforces Identity password policy, updates the password hash and security stamp. A previously issued token becomes invalid after a successful change; the current test covers sequential replay. Successful reset does not confirm the address or automatically authenticate the caller. Security-stamp revalidation is not immediate global session revocation.
+`UserManager.ResetPasswordAsync` validates the token, enforces Identity password policy, updates the password hash and security stamp. A previously issued token becomes invalid after a successful change; local tests cover sequential replay and a two-request concurrent reset case. Successful reset does not confirm the address or automatically authenticate the caller. Security-stamp revalidation is not immediate global session revocation.
 
 The frontend shared `auth.ts` exports typed `forgotPassword()` and `resetPassword()` helpers using `getCsrfToken()` and `apiClient`. The latter handles 204 with no JSON parsing. The real forms, browser/proxy verification, fragment parsing and `/reset-password` route are not completed by this task.
+
+### 4.0.6 Email confirmation (#24.13)
+
+Both endpoints are anonymous POST routes under `/api/v1/auth`, require the existing antiforgery cookie and `X-CSRF-TOKEN`, and return `Cache-Control: no-store`. Refresh the CSRF request token after a change of authenticated identity.
+
+#### Confirm email
+
+```http
+POST /api/v1/auth/confirm-email
+Content-Type: application/json
+X-CSRF-TOKEN: <antiforgery-token>
+
+{"userId":"550e8400-e29b-41d4-a716-446655440000","confirmationToken":"<encoded-token>"}
+```
+
+| Status | Meaning |
+| --- | --- |
+| 204 | Confirmed successfully, no response body, no automatic authentication |
+| 400 | `EMAIL_CONFIRMATION_FAILED` for invalid, expired, cross-account, wrong-purpose or replayed tokens, missing/ineligible users, or empty UUID; existing validation/CSRF failure conventions also apply |
+| 429 | `RATE_LIMITED` for IP quota exhaustion |
+
+The dedicated Identity Data Protection provider `SocialFlowEmailConfirmation` uses a 24-hour lifetime, independent of the 30-minute password-reset provider. Tokens are Base64URL-encoded for transport. The trusted development URL is `http://localhost:3000/confirm-email#userId=<uuid>&confirmationToken=<encoded-token>`; do not construct it from request Host headers. The client must read and remove the fragment, avoid persistent storage or logging and submit a JSON POST. The page is deferred to #24.16.
+
+Successful confirmation sets `EmailConfirmed` to true. The service rejects already-confirmed users; resending does not automatically invalidate all older tokens before confirmation. Confirmation neither signs in the user nor links external accounts. Password recovery requires confirmed email. Unconfirmed users may still sign in under the development policy; sensitive future operations must enforce the appropriate confirmed-account authorization policy.
+
+#### Resend confirmation
+
+```http
+POST /api/v1/auth/resend-confirmation
+Content-Type: application/json
+X-CSRF-TOKEN: <antiforgery-token>
+
+{"email":"alex@example.com"}
+```
+
+```json
+{"message":"If the account is eligible, email confirmation instructions will be sent."}
+```
+
+| Status | Meaning |
+| --- | --- |
+| 202 | Generic acknowledgment for admitted known, unknown and already-confirmed addresses; not a delivery receipt |
+| 400 | DTO or CSRF rejection |
+| 429 | `RATE_LIMITED` for IP or normalized-email quota, with Retry-After when available |
+| 503 | `EMAIL_DELIVERY_UNAVAILABLE` for disabled mail or unavailable bounded admission |
+
+Lookup and SMTP occur asynchronously in a scoped worker. Only existing users with unconfirmed nonblank email are eligible. Registration still returns 201 and does not automatically sign in; after persistence it attempts to enqueue confirmation. If admission is rejected, the account remains created and unconfirmed and the user may request resend later. Delivery failure after acceptance does not change the HTTP response. No durable delivery guarantee is provided.
+
+The shared frontend `auth.ts` adds typed `confirmEmail()` and `resendConfirmation()` functions using the existing API client and CSRF helper. Actual form wiring, fragment cleanup and browser tests remain planned for #24.16 and later integration tasks.
 
 ### 4.1 Create workspace
 
@@ -630,11 +682,21 @@ Retry-After: 43
 
 The middleware IP quotas count admitted requests even if later validation fails. Email-specific quota is checked only after DTO/CSRF validation and before admission; unknown and unconfirmed email addresses count as well. `PasswordRecoveryQueue` bounds waiting work to 100 entries and tracked email counters to 4096. Disabled mail or exhausted queue/counter capacity returns generic 503; exceeded quota returns 429. No account lookup is needed for admission. All quotas are process-local and reset with restart; observed IP may be a shared proxy address. These are initial MVP limits, not proven production-safe thresholds. No recovery request increments the Identity failed-login counter merely by requesting a reset.
 
+### Email confirmation request quotas (#24.13)
+
+| Control | Partition | Limit |
+| --- | --- | --- |
+| `auth-confirm-email` | Observed connection IP | 10 requests per fixed 5 minutes |
+| `auth-resend-confirmation` | Observed connection IP | 3 requests per fixed hour |
+| Confirmation queue admission (register + resend) | Normalized email, process-local HMAC | 3 admitted jobs per hour from first admission |
+
+Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses. The two workflows have independent channels, HMAC keys and counters. Middleware IP admission precedes MVC DTO/CSRF validation; the email quota counts admitted queue jobs, including registration's initial message and unknown or confirmed addresses. A pre-registration request can exhaust the confirmation quota temporarily. The standard `429 RATE_LIMITED` response uses `Retry-After` in positive seconds when available; unavailable admission returns `503 EMAIL_DELIVERY_UNAVAILABLE`. The original registration contract remains 201 even if its initial email cannot be queued. All quotas are process-local and observed IP can be a shared proxy address; production limits and abuse monitoring require validation.
+
 ### Standard endpoint-specific errors
 
 | Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth | 400 malformed or CSRF rejection (`BAD_REQUEST`), invalid DTO (`VALIDATION_FAILED`) or invalid/ineligible reset (`PASSWORD_RESET_FAILED`); 401 `INVALID_CREDENTIALS`/`UNAUTHORIZED`; 403 when authorization requires; 409 `EMAIL_ALREADY_EXISTS`; 429 `RATE_LIMITED`; 503 recovery admission unavailable (`EMAIL_DELIVERY_UNAVAILABLE`) |
+| Auth | 400 malformed/CSRF (`BAD_REQUEST`), invalid DTO (`VALIDATION_FAILED`), invalid/ineligible reset (`PASSWORD_RESET_FAILED`) or confirmation (`EMAIL_CONFIRMATION_FAILED`); 401 `INVALID_CREDENTIALS`/`UNAUTHORIZED`; 403 when authorization requires; 409 `EMAIL_ALREADY_EXISTS`; 429 `RATE_LIMITED`; 503 recovery/confirmation admission unavailable (`EMAIL_DELIVERY_UNAVAILABLE`) |
 | Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                                                                                                                                           |
 | Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                                                                                                                                        |
 | Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                                                                                                                                           |
@@ -649,7 +711,7 @@ The middleware IP quotas count admitted requests even if later validation fails.
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout and developer-reported recovery APIs implemented locally; shared recovery API helpers added; existing forms remain **UI only**, reset-password page and browser integration deferred |
+| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; real forms and reset/confirmation routes remain deferred |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -808,7 +870,7 @@ The initial manual check was reported successful, without detailed HTTP response
 Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed the core recovery implementation, dedicated Identity reset-token provider, bounded in-process queue, rate-limit policies, global CSRF protection and frontend recovery API helpers. It identified two corrective items:
 
 - The controller used `Retry After` rather than `Retry-After` on the normalized-email quota rejection path. The prescribed correction uses the standard hyphenated header with positive integer seconds. The original IP-quota HTTP test and direct queue-quota test did not exercise this controller branch together.
-- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source is pending final static review; the new targeted tests do not independently verify shutdown logging.
+- The worker handled `OperationCanceledException` as a delivery failure and did not distinguish `EmailDeliveryException` from other processing failures. The prescribed correction treats application shutdown cancellation as normal (including cancellation while reading the channel), logs generic delivery warnings separately from unexpected processing errors, and continues after recoverable delivery failures. No email, password, reset token or message body should be logged. The corrected worker source passed final static review at `ad29287146aaba88aac4a81ad72a8fb757468026`; the new targeted tests do not independently verify shutdown logging.
 
 The developer reports implementing these corrections and passing the following additional cases:
 
@@ -832,7 +894,50 @@ Audit command: `dotnet list package --vulnerable --include-transitive`. Sources 
 
 The previous 17/17 recovery and 58/58 full regression results above remain historical evidence. The latest reported totals are 20 recovery cases and 61 full regression cases (41 baseline + 20 recovery). Frontend lint, TypeScript and production build results remain the earlier successful checks; no frontend change or repeat frontend build was reported for this backend-only correction. Manual verification remains developer-reported without detailed HTTP or browser evidence.
 
-The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final GitHub review of the corrected files and added tests remains pending. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
+The corrective results are developer-reported local evidence, not independently executed tests or CI results. Final static review of the corrected files and added tests passed at `ad29287146aaba88aac4a81ad72a8fb757468026` within task scope. Session revocation after reset, durable queue and Data Protection keys, distributed rate limits, timing measurements, production mail delivery and full browser integration remain deployment gates.
+
+**Email confirmation verification (#24.13)**
+
+#### Verification record (#24.13 — 2026-12-04)
+
+The previous approved backend baseline was 61 cases. The developer reported a successful initial non-incremental build (8.1s), explicit discovery of 82 cases including 21 confirmation cases (test discovery 0.9s; command 1.2s), and the following execution history:
+
+| Verification | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Initial confirmation suite | 17/21 | 4 | 0 | 52.4s | 52.8s |
+| After subject correction | 17/21 | 4 | 0 | 52.8s | 53.2s |
+| Four previously failing cases after corrective changes | 4/4 | 0 | 0 | 15.0s | 15.4s |
+| Final confirmation suite | 21/21 | 0 | 0 | 49.8s | 50.2s |
+| Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
+| Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
+
+**Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source still requires final GitHub review. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes require source verification.
+
+| # | Test / case | Verified behavior by reported passing suite |
+| ---: | --- | --- |
+| 1 | `Register_QueuesConfirmationAndCanConfirm` | 201, captured confirmation link, 204, no automatic login, recovery eligibility |
+| 2 | `Register_DisabledEmail_StillCreatesUser` | Account created without mail, remains unconfirmed |
+| 3 | `Resend_AccountsReceiveSameResponse` | Identical admitted responses; only eligible account receives message |
+| 4 | `Resend_DisabledEmail_ReturnsUnavailable` | Generic 503 |
+| 5 | `Resend_IpQuota_ReturnsTooManyRequests` | IP quota rejection and Retry-After |
+| 6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address) | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
+| 8 | `Resend_DeliveryFailure_WorkerContinues` | Later message captured after simulated failure |
+| 9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change |
+| 13 | `Confirm_ExpiredToken_ReturnsBadRequest` | Configured 24-hour lifetime checked; expiry simulated in isolated host |
+| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend) | 400 |
+| 16 | `Confirm_IpQuota_ReturnsTooManyRequests` | 429 after ten attempts |
+| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email) | 400 |
+| 19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds` | One 204 and one 400 in two submitted requests |
+| 20 | `Reset_ConfirmationToken_IsRejected` | Confirmation token cannot reset password |
+| 21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected` | Used and older links rejected after confirmation |
+
+The tests use actual Identity and isolated PostgreSQL with captured email, not real mailbox delivery. Account-quota tests prefill the queue to isolate the controller branch; they do not simulate distinct real network clients. The concurrency test does not force simultaneous database writes or prove all races impossible. No dedicated malformed UTF-8 or worker shutdown logging assertion is claimed. Existing SMTP tests continue to cover isolated Mailpit.
+
+**Frontend evidence:** Next.js 16.3.7 development server ready in 1372ms; ESLint and `npx tsc --noEmit` reported without errors; `npm run build` completed successfully (compilation 1892ms, TypeScript 2.8s, page-data collection 1910ms, static generation 13/13 in 768ms, optimization 32ms). The build lists `/forgot-password`, `/login` and `/register`, but not `/confirm-email` or `/reset-password`. This does not demonstrate production deployment or completed browser integration.
+
+**Dependency audit:** `dotnet list package --vulnerable --include-transitive` reported no vulnerable packages for SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests against `https://api.nuget.org/v3/index.json` and the local Microsoft SDK NuGetPackages source (restore 0.7s, command 0.8s). This is a point-in-time advisory check, not proof of absence of vulnerabilities.
+
+**Manual check:** the developer reported success. No detailed HTTP trace, Mailpit capture or browser trace was supplied; do not infer specific manual steps or store secret-bearing URLs. All execution results above are developer-reported, not independently reproduced CI results. Final corrective static review remains pending.
 
 **Historical local verification reported through #24.08:**
 
@@ -873,3 +978,5 @@ These historical results are from the developer's local test output supplied for
 <!-- task-24.12-documentation-update -->
 
 <!-- task-24.12-corrective-verification -->
+
+<!-- task-24.13-verification -->
