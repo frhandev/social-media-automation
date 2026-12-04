@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import { Metric } from "@/components/layout/metric";
-import { PageHeader } from "@/components/layout/PageHeader";
+import SessionPageHeader from "@/components/layout/SessionPageHeader";
 import { PLATFORMS, PlatformBadge } from "@/components/layout/PlatformBadge";
 import { StatusBadge } from "@/components/layout/StatusBadge";
 import SocialAccountStatus from "@/components/SocialAccounts/SocialAccountStatus";
@@ -22,7 +22,6 @@ import {
   posts,
   publishingRecords,
   platformAccounts,
-  user,
 } from "@/lib/mock-data";
 
 import {
@@ -43,10 +42,7 @@ export default function Dashboard() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-10">
-      <PageHeader
-        eyebrow="Overview"
-        title={`Welcome, ${user.name}.`}
-        description="Explore your content and sample publishing activity."
+      <SessionPageHeader
         action={
           <Button variant="brutal" size="lg" asChild>
             <Link href="/posts/new">

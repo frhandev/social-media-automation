@@ -9,7 +9,6 @@ import {
   CalendarDays,
   Images,
   LayoutDashboard,
-  LogOut,
   Send,
   Settings,
   Share2,

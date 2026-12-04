@@ -17,6 +17,7 @@ import {
   RecoverySubmit,
   RecoverySuccess,
 } from "./RecoveryFeedback";
+import { useAuth } from "@/context/AuthContext";
 
 function ResetContent({
   result,
@@ -25,6 +26,7 @@ function ResetContent({
   result: RecoveryLinkResult;
   forget: () => void;
 }) {
+  const { notifySessionChanged } = useAuth();
   const submission = useAuthSubmission("reset");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -65,6 +67,7 @@ function ResetContent({
         setPassword("");
         setConfirmation("");
         forget();
+        notifySessionChanged();
       },
     );
   }

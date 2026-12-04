@@ -115,7 +115,7 @@ export default function AuthLayout({ children }: Props) {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
           <p className="text-[11px] text-muted-foreground">
-            Account access · Recovery preview
+            Account access · Development
           </p>
 
           <Link

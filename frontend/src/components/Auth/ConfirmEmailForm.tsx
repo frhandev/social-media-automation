@@ -13,6 +13,7 @@ import {
   RecoverySubmit,
   RecoverySuccess,
 } from "./RecoveryFeedback";
+import { useAuth } from "@/context/AuthContext";
 
 function ConfirmationContent({
   result,
@@ -21,6 +22,7 @@ function ConfirmationContent({
   result: RecoveryLinkResult;
   forget: () => void;
 }) {
+  const { notifySessionChanged } = useAuth();
   const submission = useAuthSubmission("confirm");
   const link =
     result.status === "ready" && result.link.kind === "confirm"
@@ -35,7 +37,10 @@ function ConfirmationContent({
           { userId: link.userId, confirmationToken: link.confirmationToken },
           signal,
         ),
-      forget,
+      () => {
+        forget();
+        notifySessionChanged();
+      },
     );
   }
   if (submission.succeeded)
