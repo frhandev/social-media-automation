@@ -813,7 +813,7 @@ Isolated fixture verification on Node 22.16.0 / TypeScript 5.8.3: API 36/36 (132
 
 Start PostgreSQL/Mailpit, ASP.NET Core API and Next.js locally. Run `npm run test:auth-smoke` from frontend. With neither `SOCIALFLOW_SMOKE_EMAIL` nor `SOCIALFLOW_SMOKE_PASSWORD`, the smoke script checks public routes, anonymous protected routes, a malicious query and a fake ticket (20 checks), not valid authentication. Provide both variables with a disposable local test account for the full 45-check HTTP sequence (login, me, all protected routes, logout, me, all denied after logout). Do not commit the values, use an account with real data or run against production. The script is restricted to localhost/127.0.0.1 HTTP. HTTP smoke does not execute React or browser scripts; actual browser verification is separate. No live smoke result is claimed yet.
 
-Manual: visit all ten protected routes in a fresh guest browser; verify sign-in redirects and no workspace UI. Sign in, reload each route, check identity and profile. Try fake/missing cookies, a malformed `next`/`returnUrl` (login destination remains fixed), Back after logout, direct access after logout, client-side navigation, cross-tab logout/login with the same and different accounts, backend interruption with a previously authenticated cookie and recovery, mobile/keyboard behavior, no stored credentials, and Mailpit recovery/confirmation regression. Deleting a cookie is a missing-cookie test, not a genuine expiry test; use an expired ticket or controlled time fixture to separately verify actual expiry. Test a production build (`npm run start`) as well as dev; do not assume successful static checks prove server protection. All ten protected routes should be dynamic in the build report. Preserve only redacted screenshots/status logs. Full live checks, final security review and merge approval remain pending.
+Manual: visit all ten protected routes in a fresh guest browser; verify sign-in redirects and no workspace UI. Sign in, reload each route, check identity and profile. Try fake/missing cookies, a malformed `next`/`returnUrl` (login destination remains fixed), Back after logout, direct access after logout, client-side navigation, cross-tab logout/login with the same and different accounts, backend interruption with a previously authenticated cookie and recovery, mobile/keyboard behavior, no stored credentials, and Mailpit recovery/confirmation regression. Deleting a cookie is a missing-cookie test, not a genuine expiry test; use an expired ticket or controlled time fixture to separately verify actual expiry. Test a production build (`npm run start`) as well as dev; do not assume successful static checks prove server protection. All ten protected routes should be dynamic in the build report. Preserve only redacted screenshots/status logs. Integrated static source review has since passed within scope; full live checks and final merge approval remain pending.
 
 ## 16. Frontend Integration Testing
 
@@ -891,7 +891,7 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing.
 
-#24.17 integrates client session management; local frontend tests and build passed, backend and manual checks were reported successful, and corrective static review passed within scope. #24.18 supplies route guards; isolated tests passed, integrated and live checks remain pending.
+#24.17 integrates client session management; local frontend tests and build passed, backend and manual checks were reported successful, and corrective static review passed within scope. #24.18 implements route guards and passed integrated static source review; isolated tests passed, project-local regression and live checks remain pending.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -1025,3 +1025,83 @@ The combined suite contains 249 cases (167 frontend and 82 backend baseline); th
 <!-- task-24.17-final-verification -->
 
 <!-- task-24.18-protected-routes -->
+
+### Final verification record (#24.18 — 2026-12-04)
+
+**Reviewed revision:** `7df909bf495d4e59be64d793a5e5cd15ab93afb1` (`feature/authentication`). The branch was 34 commits ahead and 0 behind `main` at review time. Integrated static review is accepted within the local development scope. The developer declared Task #24 complete; that declaration does not independently establish individual test outcomes.
+
+| Automated suite | Cases | Latest available evidence |
+| --- | ---: | --- |
+| Frontend auth API | 36 | 36/36 in isolated #24.18 fixture |
+| Frontend auth form helpers | 37 | 37/37 in isolated #24.18 fixture |
+| Frontend recovery helpers | 55 | 55/55 in isolated #24.18 fixture |
+| Frontend session controller | 39 | 39/39 in isolated #24.18 fixture |
+| Frontend protected-route helpers | 53 | 53/53 in isolated #24.18 fixture |
+| Backend regression | 82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
+| Combined expected suite | 302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result** |
+
+The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with supplied source and mocked Fetch. It does not establish the developer's installed tool versions, integrated build success or real browser behavior. Historical verification remains in the preceding records.
+
+| Final gate for the reviewed revision | Recorded result |
+| --- | --- |
+| Project-local five frontend test scripts | Pending — fresh output not supplied |
+| Backend build and full regression | Pending — fresh output not supplied |
+| ESLint / TypeScript / Next.js production build | Pending — fresh output not supplied |
+| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied |
+| Manual browser and Mailpit regression | Pending — no #24.18 per-check outcome supplied |
+| Dependency advisory audit | Pending — no fresh audit supplied |
+| Independent CI | No GitHub check runs returned for reviewed commit |
+
+**Decision:** Static code review approved for local development; final merge remains conditional on successful local verification and recording its evidence. No production security certification, full browser sign-off or successful deployment is claimed. Task #25 may use the authentication implementation as its development baseline, but do not merge Task #24 before satisfying the final local gate. Record actual counts, failures, skips, warnings, execution date and tested commit; do not replace pending results with assumed passes.
+
+### Final local verification procedure
+
+Run from the repository root using separate PowerShell terminals. Start Docker Desktop, configure the local database and email settings according to the earlier setup sections, and apply the existing migrations before starting the application. Do not use a real user account or production credentials.
+
+Backend verification:
+
+```powershell
+Set-Location backend
+dotnet restore SocialFlow.slnx
+dotnet build SocialFlow.slnx
+dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
+dotnet list package --vulnerable --include-transitive
+```
+
+Frontend verification (from the repository root):
+
+```powershell
+Set-Location frontend
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
+npm run lint
+npx tsc --noEmit
+npm run build
+npm audit
+```
+
+For live checks, start PostgreSQL and Mailpit (`docker compose --profile mail up -d` from `backend`), run the API with `dotnet run --project SocialFlow.API --launch-profile http`, and start Next.js in a separate terminal (`npm run dev` from `frontend`). The local frontend origin is `http://localhost:3000`; the configured backend development origin is `http://127.0.0.1:5233`.
+
+From `frontend`, run `npm run test:auth-smoke` with no smoke credential variables for the guest-only sequence (20 expected checks). For the full sequence, set both `SOCIALFLOW_SMOKE_EMAIL` and `SOCIALFLOW_SMOKE_PASSWORD` in the current terminal using a disposable local test account, then run the same script (45 expected checks). Clear both variables immediately afterward. Do not store the values in repository files or documentation. The script targets local HTTP only. It does not exercise React rendering or browser behavior.
+
+```powershell
+# Full smoke: supply a disposable account interactively.
+$env:SOCIALFLOW_SMOKE_EMAIL = Read-Host 'Disposable test email'
+$secret = Read-Host 'Disposable test password' -AsSecureString
+$env:SOCIALFLOW_SMOKE_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+try {
+    npm run test:auth-smoke
+    if ($LASTEXITCODE -ne 0) { throw 'HTTP smoke test failed' }
+} finally {
+    Remove-Item Env:SOCIALFLOW_SMOKE_EMAIL -ErrorAction SilentlyContinue
+    Remove-Item Env:SOCIALFLOW_SMOKE_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Variable secret -ErrorAction SilentlyContinue
+}
+```
+
+Manual checklist (record actual results for #24.18): guest access to all ten protected routes; valid login and direct access/reload; current user identity; logout and browser Back; missing/fake/expired tickets (distinguish actual expiry from cookie removal); fixed login redirects; cross-tab account changes; backend outage and recovery; mobile/keyboard behavior; no persisted credentials in browser storage; Mailpit recovery/confirmation regression. Repeat key checks with `npm run start` after building, using the local development API. Do not treat local production frontend build as a production deployment test.
+
+<!-- task-24.18-final-verification -->

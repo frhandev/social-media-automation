@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.18 (Protected Routes & Final Testing) is prepared against approved #24.17 baseline `df6d983314ac3abcd00215ed2918a1d06e7514b4`. Isolated TypeScript verification passed 53/53 new route-helper cases and 167/167 existing frontend cases. Integrated source review, project-local lint/type/build and backend regression, live HTTP smoke and manual browser verification remain pending. The authentication milestone is not yet approved for merging or production deployment.
+**Status:** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
 
 Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
 
@@ -696,3 +696,50 @@ The combined suite contains 249 cases (167 frontend and 82 backend baseline); th
 <!-- task-24.17-final-verification -->
 
 <!-- task-24.18-protected-routes -->
+
+### Final verification record (#24.18 — 2026-12-04)
+
+**Reviewed revision:** `7df909bf495d4e59be64d793a5e5cd15ab93afb1` (`feature/authentication`). The branch was 34 commits ahead and 0 behind `main` at review time. Integrated static review is accepted within the local development scope. The developer declared Task #24 complete; that declaration does not independently establish individual test outcomes.
+
+| Automated suite | Cases | Latest available evidence |
+| --- | ---: | --- |
+| Frontend auth API | 36 | 36/36 in isolated #24.18 fixture |
+| Frontend auth form helpers | 37 | 37/37 in isolated #24.18 fixture |
+| Frontend recovery helpers | 55 | 55/55 in isolated #24.18 fixture |
+| Frontend session controller | 39 | 39/39 in isolated #24.18 fixture |
+| Frontend protected-route helpers | 53 | 53/53 in isolated #24.18 fixture |
+| Backend regression | 82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
+| Combined expected suite | 302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result** |
+
+The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with supplied source and mocked Fetch. It does not establish the developer's installed tool versions, integrated build success or real browser behavior. Historical verification remains in the preceding records.
+
+| Final gate for the reviewed revision | Recorded result |
+| --- | --- |
+| Project-local five frontend test scripts | Pending — fresh output not supplied |
+| Backend build and full regression | Pending — fresh output not supplied |
+| ESLint / TypeScript / Next.js production build | Pending — fresh output not supplied |
+| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied |
+| Manual browser and Mailpit regression | Pending — no #24.18 per-check outcome supplied |
+| Dependency advisory audit | Pending — no fresh audit supplied |
+| Independent CI | No GitHub check runs returned for reviewed commit |
+
+**Decision:** Static code review approved for local development; final merge remains conditional on successful local verification and recording its evidence. No production security certification, full browser sign-off or successful deployment is claimed. Task #25 may use the authentication implementation as its development baseline, but do not merge Task #24 before satisfying the final local gate. Record actual counts, failures, skips, warnings, execution date and tested commit; do not replace pending results with assumed passes.
+
+### Security review and deployment gates
+
+The source review confirms a server-side session check and a client-side identity gate, fixed navigation targets, no browser-managed authentication tokens, and fail-closed behavior when session verification is unavailable. Identity uses an HttpOnly authentication cookie, SameSite=Lax, Secure in production and an eight-hour sliding ticket lifetime. CSRF is validated for unsafe controller requests, with fresh request tokens acquired by the authentication API service. Account lockout and endpoint-specific process-local rate limits are configured. Normalized email has a unique database index. These observations describe implementation, not independently repeated runtime tests.
+
+| Risk / outstanding control | Required follow-up |
+| --- | --- |
+| Copied authentication tickets survive browser cookie sign-out | Implement and test server-side session revocation and the proposed absolute session lifetime; verify expired/tampered tickets and password-reset invalidation |
+| Data Protection keys | Persist, protect and share the key ring as required by the deployed topology; test restart/recovery |
+| Local email transport | Replace Mailpit and localhost recovery/confirmation links with configured trusted HTTPS URLs and an approved free production SMTP service; test real delivery |
+| In-memory email queues | Design durable admission/recovery and prevent lost requests on restart |
+| Proxy and rate-limiting behavior | Restrict backend ingress, configure trusted forwarded headers and HTTPS, verify cookie/CSRF behavior and per-client limits behind the deployed proxy |
+| Account abuse and diagnostic exposure | Assess duplicate-registration enumeration, login timing, pre-hijacking and lockout abuse; review exception and secret redaction policies |
+| Workspace and resource authorization | Enforce active membership and role server-side, composite tenant foreign keys and foreign-resource denial in #25 and later modules |
+| CI and dependency assurance | Record final test evidence, dependency advisory findings and deployment security tests |
+
+Unconfirmed users may currently sign in; recovery requires confirmed email. Before enabling real connection or public publishing, enforce the documented email-verification policy. Client-side route guards, BroadcastChannel revalidation and successful `/auth/me` calls do not prove authorization to access another workspace or immediately revoke all sessions. Production readiness remains a separate gate; no paid dependency is authorized by this record.
+
+<!-- task-24.18-final-verification -->

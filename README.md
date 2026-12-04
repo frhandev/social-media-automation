@@ -232,21 +232,23 @@ Each backend module is integrated with its corresponding
 frontend functionality and tested before progressing
 to the next module.
 
-## Authentication Milestone — Final Verification Pending
+## Authentication Milestone — Implemented; Final Local Verification Pending
 
-Authentication backend and frontend integration (#24.01–#24.18):
+Authentication backend and frontend integration (#24.01–#24.18) is implemented and passed static source review within the local development scope on 2026-12-04 at `7df909bf495d4e59be64d793a5e5cd15ab93afb1`.
 
-- User registration
-- User login and logout
-- Session management
-- Secure authentication cookies
-- CSRF protection
-- Authentication API integration
-- Password recovery and email confirmation
-- Shared session state and cross-tab revalidation
-- Protected workspace routes (supplied; integrated verification pending)
+- ASP.NET Core Identity, unique normalized email and password policy
+- User registration, login, current-user lookup and logout
+- HttpOnly cookie authentication, CSRF protection, lockout and rate limiting
+- Local SMTP/Mailpit, password recovery and email confirmation
+- Typed authentication API service and integrated forms
+- AuthContext, cross-tab session revalidation and real account display
+- Server-side protected routes and fail-closed client session gate
 
-The combined test suite contains 302 cases (220 frontend, 82 backend baseline). See the security and backend setup documents for verification evidence and production limitations. Run the full local suites, live HTTP smoke and browser checklist before approval or merge. Business modules still use demo data.
+The expected automated suite contains 302 cases (220 frontend and 82 backend). The earlier isolated frontend fixture passed 220/220, and the last detailed backend regression baseline was 82/82. A fresh integrated 302/302 run is not claimed. Final project-local test, lint, type-check, build, HTTP smoke, browser and dependency audit evidence must be recorded before merging. Independent CI execution is not confirmed.
+
+Business modules still use demo data. Task #25 — Workspace Management & Multi-Tenant Authorization — is the next planned implementation phase. Production session revocation, key persistence, real email delivery, trusted proxy settings and deployment hardening remain outstanding.
+
+See [API Contracts](docs/API_CONTRACTS.md), [Security Design](docs/SECURITY_DESIGN.md) and [Backend Setup](docs/BACKEND_SETUP.md) for implementation details, evidence and remaining gates.
 
 ## Security
 
@@ -258,3 +260,5 @@ Production deployment and operational hardening
 remain future milestones.
 
 <!-- task-24.18-protected-routes -->
+
+<!-- task-24.18-final-verification -->
