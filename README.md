@@ -200,6 +200,11 @@ Docker must be running for PostgreSQL integration tests.
 From the frontend directory:
 
 ```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
 npm run lint
 npx tsc --noEmit
 npm run build
@@ -227,9 +232,9 @@ Each backend module is integrated with its corresponding
 frontend functionality and tested before progressing
 to the next module.
 
-## Next Development Milestone
+## Authentication Milestone — Final Verification Pending
 
-Authentication Backend and Frontend Integration:
+Authentication backend and frontend integration (#24.01–#24.18):
 
 - User registration
 - User login and logout
@@ -237,6 +242,11 @@ Authentication Backend and Frontend Integration:
 - Secure authentication cookies
 - CSRF protection
 - Authentication API integration
+- Password recovery and email confirmation
+- Shared session state and cross-tab revalidation
+- Protected workspace routes (supplied; integrated verification pending)
+
+The combined test suite contains 302 cases (220 frontend, 82 backend baseline). See the security and backend setup documents for verification evidence and production limitations. Run the full local suites, live HTTP smoke and browser checklist before approval or merge. Business modules still use demo data.
 
 ## Security
 
@@ -246,3 +256,5 @@ never be committed to version control.
 
 Production deployment and operational hardening
 remain future milestones.
+
+<!-- task-24.18-protected-routes -->

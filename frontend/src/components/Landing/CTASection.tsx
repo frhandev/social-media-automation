@@ -39,7 +39,7 @@ export default function CTASection() {
             </h2>
 
             <p className="mt-7 max-w-xl text-base leading-8 text-ink-foreground/75">
-              Explore SocialFlow AI&apos;s interactive frontend demo and
+              Sign in to SocialFlow AI&apos;s workspace and
               discover a more organized way to plan and manage social content.
             </p>
 
@@ -50,8 +50,8 @@ export default function CTASection() {
                 size="lg"
                 className="w-full sm:w-auto"
               >
-                <Link href="/dashboard">
-                  Explore interactive demo
+                <Link href="/dashboard" prefetch={false}>
+                  Open workspace
                   <ArrowUpRight size={18} />
                 </Link>
               </Button>
@@ -69,9 +69,9 @@ export default function CTASection() {
               <CheckCircle2 size={16} className="mt-1 shrink-0 text-brand" />
 
               <p>
-                Explore the frontend demo without an account. Sign-in and
-                registration forms are UI previews. Real authentication and
-                publishing require backend integration.
+                Account access requires sign-in. Authentication is integrated;
+                publishing, AI assistance and live platform connections remain
+                in development.
               </p>
             </div>
           </div>

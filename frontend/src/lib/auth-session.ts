@@ -241,7 +241,7 @@ export function sessionIdentity(session: Session) {
         : "Guest";
   return {
     name,
-    email: session.status === "anonymous" ? "Demo access" : "",
+    email: session.status === "anonymous" ? "Sign in required" : "",
     initials: "?",
   };
 }

@@ -77,8 +77,8 @@ export default function LandingNavbar() {
           </Button>
 
           <Button asChild variant="brutal" size="sm">
-            <Link href="/dashboard">
-              Explore demo
+            <Link href="/dashboard" prefetch={false}>
+              Open workspace
               <ArrowUpRight size={15} />
             </Link>
           </Button>
@@ -126,8 +126,8 @@ export default function LandingNavbar() {
 
           <div className="mt-5 grid gap-3 border-t border-border pt-5">
             <Button asChild variant="brutal" className="w-full">
-              <Link href="/dashboard" onClick={closeMenu}>
-                Explore demo
+              <Link href="/dashboard" prefetch={false} onClick={closeMenu}>
+                Open workspace
                 <ArrowUpRight size={16} />
               </Link>
             </Button>

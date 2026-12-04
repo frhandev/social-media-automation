@@ -64,15 +64,15 @@ export default function DashboardPreview() {
 
             <p className="mt-4 max-w-xl text-sm leading-7 text-muted-foreground">
               One place to explore content, publishing statuses, and performance
-              in an interactive frontend demo.
+              in a public sample dashboard preview.
             </p>
           </div>
 
           <Link
-            href="/dashboard"
+            href="/dashboard" prefetch={false}
             className="inline-flex items-center gap-2 text-sm font-bold underline decoration-brand-2 underline-offset-4 transition-colors hover:text-brand-2"
           >
-            Open full demo
+            Open workspace
             <ArrowUpRight size={17} />
           </Link>
         </div>

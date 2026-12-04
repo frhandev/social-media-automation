@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { LogOut, LogIn, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { sessionIdentity } from "@/lib/auth-session";
+import { SIGN_IN_PATH } from "@/lib/route-guard";
 
 export default function SessionAccount({
   onNavigate,
@@ -14,7 +14,6 @@ export default function SessionAccount({
 }) {
   const { session, action, signOut, refresh } = useAuth();
   const { name, email, initials } = sessionIdentity(session);
-  const router = useRouter();
   const [failed, setFailed] = useState(false);
   const iconClass =
     "rounded-md p-1.5 text-subtle hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
@@ -24,7 +23,7 @@ export default function SessionAccount({
     try {
       await signOut();
       onNavigate?.();
-      router.replace("/login");
+      window.location.replace(SIGN_IN_PATH);
     } catch {
       setFailed(true);
     }

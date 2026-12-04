@@ -54,9 +54,9 @@ export default function SettingsPage() {
           <p className="text-sm font-semibold">Settings preview</p>
 
           <p className="mt-1 text-xs leading-6 text-muted-foreground">
-            These settings use mock data. Form edits are kept temporarily in
-            this page only. No changes are saved or applied to your account,
-            workspace, or permissions.
+            Your profile shows verified session data and is read-only. Workspace,
+            members and preferences are demo data. No settings changes are saved
+            or applied to your account, workspace, or permissions.
           </p>
         </div>
       </div>

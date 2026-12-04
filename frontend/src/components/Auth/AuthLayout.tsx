@@ -119,10 +119,10 @@ export default function AuthLayout({ children }: Props) {
           </p>
 
           <Link
-            href="/dashboard"
+            href="/#preview"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-2 hover:underline"
           >
-            Explore demo
+            View public preview
             <ArrowUpRight size={14} aria-hidden="true" />
           </Link>
         </footer>

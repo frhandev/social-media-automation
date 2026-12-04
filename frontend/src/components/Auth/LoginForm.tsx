@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { ArrowRight, LockKeyhole } from "lucide-react";
+import { LockKeyhole } from "lucide-react";
+import { APP_HOME_PATH } from "@/lib/route-guard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,7 +14,6 @@ import PasswordInput from "./PasswordInput";
 import type { LoginValues } from "@/types/auth/LoginValues";
 
 export default function LoginForm() {
-  const router = useRouter();
 
   const { signIn } = useAuth();
 
@@ -76,7 +75,7 @@ export default function LoginForm() {
           password: false,
         });
 
-        router.replace("/dashboard");
+        window.location.replace(APP_HOME_PATH);
       },
     );
   }
@@ -181,7 +180,7 @@ export default function LoginForm() {
         {submission.succeeded && (
           <p role="status" className="text-xs text-success">
             Signed in. Opening your workspace…{" "}
-            <Link href="/dashboard" className="underline">
+            <Link href="/dashboard" prefetch={false} className="underline">
               Continue
             </Link>
           </p>
@@ -221,15 +220,7 @@ export default function LoginForm() {
           Resend confirmation
         </Link>
       </p>
-      <div className="mt-7 border-t border-border pt-6">
-        <Link
-          href="/dashboard"
-          className="inline-flex w-full items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-3 text-sm font-semibold transition-colors hover:bg-secondary"
-        >
-          Explore demo without signing in{" "}
-          <ArrowRight size={16} aria-hidden="true" />
-        </Link>
-      </div>
+
     </section>
   );
 }

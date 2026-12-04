@@ -10,7 +10,9 @@
     "test:auth": "tsc -p tsconfig.auth-tests.json && node --test tests/auth-api.test.mjs",
     "test:auth-forms": "tsc -p tsconfig.auth-form-tests.json && node --test tests/auth-form.test.mjs",
     "test:auth-recovery": "tsc -p tsconfig.auth-recovery-tests.json && node --test tests/auth-recovery.test.mjs",
-    "test:auth-session": "tsc -p tsconfig.auth-session-tests.json && node --test tests/auth-session.test.mjs"
+    "test:auth-session": "tsc -p tsconfig.auth-session-tests.json && node --test tests/auth-session.test.mjs",
+    "test:auth-routes": "tsc -p tsconfig.auth-route-tests.json && node --test tests/auth-route.test.mjs",
+    "test:auth-smoke": "node scripts/auth-route-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

@@ -1,3 +1,4 @@
+import { requireSession } from "@/lib/server/require-session";
 import Link from "next/link";
 
 import {
@@ -35,7 +36,8 @@ import { isAccountConnected } from "@/lib/social-accounts";
 
 export const dynamic = "force-dynamic";
 
-export default function Dashboard() {
+export default async function Dashboard() {
+  await requireSession();
   const metrics = getDashboardMetrics(posts);
   const upcoming = getUpcomingPosts(posts);
   const activity = getRecentPublishingActivity(publishingRecords, posts);

@@ -794,6 +794,27 @@ Isolated verification with Node 22.16.0 and TypeScript 5.8.3: 39/39 new controll
 
 Manual checks: sign in with a local disposable account, verify actual account name, email and initials in dashboard/sidebar/topbar and read-only settings. Reload and navigate between pages, confirm `/auth/me` restores session. Open two tabs in the same browser profile and origin; sign out in one, verify the other rechecks and hides identity. Sign in again and verify cross-tab restoration; if BroadcastChannel is unavailable, focus or navigate to recheck. Try simultaneous sign-out clicks and failed logout; do not claim success on a failure. Stop the local backend and trigger revalidation; verify an error state rather than an invented user or false logout. Restart and retry. Test expired or invalidated session via controlled cookie deletion in DevTools (this simulates absence, not expiration). Verify confirm/reset success causes a recheck, without automatic sign-in. Check mobile drawer, keyboard actions and absence of persisted app credentials. Dashboard remains a demo and is not protected by this task. Do not save cookies or tokens in logs or screenshots.
 
+### 15.5 Protected route verification (#24.18)
+
+Apply `apply_task_24_18.py` against the approved #24.17 source. The script checks the protected page inventory before writing. No new npm or NuGet dependency or migration is required. Run all suites from `frontend`:
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+Isolated fixture verification on Node 22.16.0 / TypeScript 5.8.3: API 36/36 (132.322625ms), form helpers 37/37 (90.287613ms), recovery 55/55 (128.761312ms), session controller 39/39 (158.895354ms), and route helpers 53/53 (147.60069ms); total 220/220. The fixture uses the supplied previous task source, mocked Fetch and minimal auth form types. This is not a full project build or live browser test. Expected combined automated unit/integration suite size is 302 (220 frontend + previous 82 backend cases), excluding the HTTP smoke checks. From `backend`, run `dotnet build` then `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build`. Run fresh `dotnet list package --vulnerable --include-transitive` and `npm audit` and record actual findings, not a presumed clean audit.
+
+Start PostgreSQL/Mailpit, ASP.NET Core API and Next.js locally. Run `npm run test:auth-smoke` from frontend. With neither `SOCIALFLOW_SMOKE_EMAIL` nor `SOCIALFLOW_SMOKE_PASSWORD`, the smoke script checks public routes, anonymous protected routes, a malicious query and a fake ticket (20 checks), not valid authentication. Provide both variables with a disposable local test account for the full 45-check HTTP sequence (login, me, all protected routes, logout, me, all denied after logout). Do not commit the values, use an account with real data or run against production. The script is restricted to localhost/127.0.0.1 HTTP. HTTP smoke does not execute React or browser scripts; actual browser verification is separate. No live smoke result is claimed yet.
+
+Manual: visit all ten protected routes in a fresh guest browser; verify sign-in redirects and no workspace UI. Sign in, reload each route, check identity and profile. Try fake/missing cookies, a malformed `next`/`returnUrl` (login destination remains fixed), Back after logout, direct access after logout, client-side navigation, cross-tab logout/login with the same and different accounts, backend interruption with a previously authenticated cookie and recovery, mobile/keyboard behavior, no stored credentials, and Mailpit recovery/confirmation regression. Deleting a cookie is a missing-cookie test, not a genuine expiry test; use an expired ticket or controlled time fixture to separately verify actual expiry. Test a production build (`npm run start`) as well as dev; do not assume successful static checks prove server protection. All ten protected routes should be dynamic in the build report. Preserve only redacted screenshots/status logs. Full live checks, final security review and merge approval remain pending.
+
 ## 16. Frontend Integration Testing
 
 Use Chrome DevTools to verify:
@@ -870,7 +891,7 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing.
 
-#24.17 integrates client session management; local frontend tests and build passed, backend and manual checks were reported successful, and corrective static review passed within scope. Route protection remains #24.18.
+#24.17 integrates client session management; local frontend tests and build passed, backend and manual checks were reported successful, and corrective static review passed within scope. #24.18 supplies route guards; isolated tests passed, integrated and live checks remain pending.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -1002,3 +1023,5 @@ The combined suite contains 249 cases (167 frontend and 82 backend baseline); th
 **Security boundaries:** AuthContext is a client-side UX mechanism, not authorization. Current-user API and backend cookie validation remain authoritative. BroadcastChannel carries only an invalidation string; tabs revalidate. Event-driven refresh avoids periodic sliding-cookie renewal but idle tabs may remain stale until revalidation. Login/logout are serialized within a provider, not across tabs. Cancellation and timeouts cannot undo server mutations or guarantee that old HTTP responses cannot affect cookies. Reset/confirmation triggers revalidation rather than automatic sign-in or immediate global revocation. Absolute session lifetime, production deployment, real workspace authorization and route protection remain outside this milestone. Demo business data is retained; profile identity is real and read-only. Route protection and final authentication testing remain #24.18.
 
 <!-- task-24.17-final-verification -->
+
+<!-- task-24.18-protected-routes -->
