@@ -541,7 +541,7 @@ dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build
 
 The reported test suite uses isolated PostgreSQL Testcontainers and a test `IEmailService` that captures messages and simulates delivery failure. Existing #24.11 tests exercise actual SMTP in an isolated Mailpit container with TCP and Docker health readiness checks. Neither suite depends on messages in the manually started Mailpit inbox.
 
-For manual testing, use a deliberately prepared, confirmed development-only fixture account. Newly registered users start unconfirmed; use the #24.13 confirmation workflow to confirm them. Do not weaken confirmation checks for real users. Start the API with `dotnet run --project SocialFlow.API --launch-profile http` (local HTTP port 5233). Obtain `/api/v1/auth/csrf`, retain the antiforgery cookie, then post a JSON email to `/api/v1/auth/forgot-password` with `X-CSRF-TOKEN`. Inspect Mailpit for an eligible account's message; the link contains sensitive email/token values in its fragment. Use the token only in the reset JSON request; do not paste actual tokens or credentials into logs, screenshots, shell history or documentation. A successful reset returns 204 and the old password should no longer authenticate. The actual reset page remains deferred to #24.16.
+For manual testing, use a deliberately prepared, confirmed development-only fixture account. Newly registered users start unconfirmed; use the #24.13 confirmation workflow to confirm them. Do not weaken confirmation checks for real users. Start the API with `dotnet run --project SocialFlow.API --launch-profile http` (local HTTP port 5233). Obtain `/api/v1/auth/csrf`, retain the antiforgery cookie, then post a JSON email to `/api/v1/auth/forgot-password` with `X-CSRF-TOKEN`. Inspect Mailpit for an eligible account's message; the link contains sensitive email/token values in its fragment. Use the token only in the reset JSON request; do not paste actual tokens or credentials into logs, screenshots, shell history or documentation. A successful reset returns 204 and the old password should no longer authenticate. The reset page is implemented in #24.16; see section 15.3 for the UI workflow.
 
 From `frontend`, verify the shared typed API helper:
 
@@ -652,7 +652,7 @@ dotnet list package --vulnerable --include-transitive
 
 Latest locally reported totals: 21 confirmation cases, 20 recovery cases, 82 full backend cases. Run the suites sequentially after building. From `frontend`, run `npm run lint`, `npx tsc --noEmit`, and `npm run build`.
 
-Manual procedure: obtain `/api/v1/auth/csrf` with cookie retention, register a fresh local test account with the header, inspect Mailpit for the confirmation message, submit `userId` and `confirmationToken` from its fragment to `/api/v1/auth/confirm-email` in JSON with the same CSRF session, and expect 204. Verify updated `emailConfirmed` using login/current-user retrieval; fetch fresh CSRF after login. Resend should return a generic response without sending a new confirmation to an already-confirmed account. Never include live tokens, credentials or complete links in logs or documentation. The page itself is deferred to #24.16.
+Manual procedure: obtain `/api/v1/auth/csrf` with cookie retention, register a fresh local test account with the header, inspect Mailpit for the confirmation message, submit `userId` and `confirmationToken` from its fragment to `/api/v1/auth/confirm-email` in JSON with the same CSRF session, and expect 204. Verify updated `emailConfirmed` using login/current-user retrieval; fetch fresh CSRF after login. Resend should return a generic response without sending a new confirmation to an already-confirmed account. Never include live tokens, credentials or complete links in logs or documentation. The confirmation page is implemented in #24.16; see section 15.3 for the UI workflow.
 
 
 #### Verification record (#24.13 — 2026-12-04)
@@ -770,11 +770,11 @@ npx tsc --noEmit
 npm run build
 ```
 
-Isolated fixture verification using Node 22.16.0 and TypeScript 5.8.3: 55/55 new cases (158.725763ms final runner duration), 37/37 form-helper cases (80.614646ms) and 36/36 API cases (122.726393ms). The 14 supplied TS/TSX files passed a transpilation-only syntax check. This is not a project-wide Next.js type/lint/build result. Expected repository-local totals are 128 frontend cases and 82 backend cases, or 210 total. Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from `backend` to confirm the existing backend suite.
+Isolated fixture verification using Node 22.16.0 and TypeScript 5.8.3: 55/55 new cases (158.725763ms final runner duration), 37/37 form-helper cases (80.614646ms) and 36/36 API cases (122.726393ms). The 14 supplied TS/TSX files passed a transpilation-only syntax check. This is not a project-wide Next.js type/lint/build result. Subsequent developer-reported repository-local results were 128/128 frontend and 82/82 backend cases (210/210 total). Run `dotnet build` and `dotnet test .\SocialFlow.Tests\SocialFlow.Tests.csproj --no-build` from `backend` to confirm the existing backend suite.
 
 Manual flow: run PostgreSQL/Mailpit, the local ASP.NET Core API and Next.js at localhost:3000. Register a disposable account, inspect the confirmation email in Mailpit, open the original link in a fresh incognito session, verify the URL is cleaned and no confirmation POST occurs before clicking Confirm email. Submit once and verify 204 and an account with EmailConfirmed=true via sign-in/current user. Use the same confirmed account on `/forgot-password`, verify 202 and read the reset email; open the original link, verify cleanup, reject invalid/mismatched passwords locally, then submit a valid new password and verify 204. Verify old password fails and new password succeeds in fresh sessions. Reopen the already-used links and verify safe 400 errors. Verify the resend form gives generic 202 for known, unknown and already-confirmed emails; exercise missing, malformed, duplicate and query-string links without real credentials, refresh after cleanup, hash changes, pending state, duplicate clicks, 429 countdown and 503/network errors. Verify a genuine expired link only after the appropriate lifetime or via a separately controlled test fixture; don't claim expiry from a malformed token. Check mobile layout and keyboard navigation. Do not record tokens, passwords, cookies, message bodies containing links or real query-string credentials.
 
-Final project-local results, actual browser behavior, SMTP capture, dependency advisory audit and CI remain unverified for this milestone.
+Project-local test, lint, type-check and build results passed. The developer reported successful manual browser/Mailpit testing. Detailed manual evidence, a fresh dependency advisory audit and independent CI remain unconfirmed; see final verification below.
 
 ## 16. Frontend Integration Testing
 
@@ -850,7 +850,7 @@ Registration, login, current-user, logout, password recovery, email confirmation
 
 #24.15 integrates real login/register forms, passed static review at `0f68d55d839bf3b01aca96b35089bf0496a11553` within scope, and has developer-reported 155/155 automated cases and successful manual verification. Recovery forms, AuthContext and route protection remain planned.
 
-#24.16 supplies recovery and confirmation browser forms; isolated frontend tests passed, while project-local and browser/Mailpit verification remain pending. AuthContext and route protection remain planned.
+#24.16 integrates recovery and confirmation browser forms and passed static review at `9c4518ecf512962ba056710190a2eed612a76565` within scope. Developer-reported project-local verification passed 210/210 automated cases and manual browser/Mailpit testing. AuthContext and route protection remain planned.
 
 The existing frontend business modules still use
 mock data until their backend integrations are implemented.
@@ -926,3 +926,29 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 <!-- task-24.15-final-verification -->
 
 <!-- task-24.16-recovery-ui -->
+
+### Final verification record (#24.16 — 2026-12-04)
+
+Static source review of the implementation at `9c4518ecf512962ba056710190a2eed612a76565` found no blocking issues within the reviewed scope. The previous approved documentation baseline is `37074ecb25185003ca834c27dfd01acb89effa37`. The commit introduces browser recovery/confirmation routes, shared components, the recovery-link hook, fragment validation, safe error mapping and tests. The reset and confirmation pages declare `no-referrer` and noindex/nofollow metadata. No backend source or new dependency changes were introduced by this commit. Exact visual equivalence and full browser lifecycle behavior were not independently inspected.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 147.6986ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 105.3533ms |
+| `npm run test:auth-recovery` | 55/55 passed; 0 failed, cancelled, skipped or todo | 151.6235ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production compilation | Successful | 2.6s |
+| Build TypeScript checking | Successful | 4.1s |
+| Page-data collection | Successful | 1666ms |
+| Static generation | 16/16 | 930ms |
+| Page optimization | Successful | 15ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.4s tests; 74.9s command |
+
+Total: 210/210 automated cases across four suites (128 frontend, 82 backend). The 55 new cases cover 30 fragment parser cases, 8 URL cleanup cases, 11 validation/error mapping cases and 6 API workflow/submission guard cases. These frontend tests exercise pure helpers, simulated location/history and mocked Fetch, not mounted React components or actual browser navigation. The isolated fixture results remain historical evidence, not a statement of the developer's local tool versions. The production build lists `/forgot-password`, `/reset-password`, `/confirm-email` and `/resend-confirmation` as static routes; no live HTTP behavior is established by the build alone.
+
+**Manual verification:** The developer reported that the entire manual browser/Mailpit checklist passed, covering account confirmation, password recovery, resending, URL cleanup, explicit submission, invalid or reused links, password validation, cooldowns and UI behavior. No individual mail captures, HTTP traces, screenshots or per-case timings were supplied in this milestone; do not infer independent evidence of delivery, individual status codes, expiration testing, cookie revocation or exact visual equivalence. Genuine expiration requires a timed or controlled fixture; malformed-token rejection is not expiration evidence.
+
+**Security boundaries:** Fragment cleanup removes the current address-bar values but cannot guarantee erasure from browser history/restoration, extensions, memory, copied links or developer tools. Query-string credentials are rejected and cleaned, but may already have been transmitted to the server/proxy. Token shape validation is not cryptographic validation; Identity is authoritative for validity, purpose, expiry and replay. Explicit confirmation is not a complete defense against account pre-hijacking. A 202 response is a generic queue acknowledgment, not proof of existence or email delivery. No automatic sign-in is introduced on password reset or email confirmation. The local cooldown and submission gate are per mounted form, not cross-tab or server-side enforcement; cancellation cannot undo committed mutations. Mounted React lifecycle tests, overlapping identity changes, immediate global session revocation, production mail, protected routes and production hardening remain outside this milestone. The reviewed commit returned no combined status entries or workflow runs; independent CI remains unconfirmed. No fresh dependency advisory audit was supplied.
+
+<!-- task-24.16-final-verification -->

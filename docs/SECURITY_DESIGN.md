@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.16 (Forgot Password, Reset Password & Email Confirmation UI Integration) is prepared against the approved #24.15 documentation baseline `37074ecb25185003ca834c27dfd01acb89effa37`. Isolated verification of the supplied TypeScript helpers and mocked HTTP flows passed 55/55 recovery cases, 37/37 existing form-helper cases and 36/36 API cases. Project-local build, lint, full backend regression, Mailpit/browser verification and final review remain pending. AuthContext and route protection remain #24.17–#24.18.
+**Status:** Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
 
 Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
 
@@ -134,7 +134,7 @@ Verification: 36 isolated frontend cases and subsequent developer-reported 36 pr
 
 - The trusted development links use URL fragments, which are not part of the initial HTTP request. Never move secret tokens to query strings. Reject and clean unexpected queries, but a query-string secret may already have reached server/proxy logs before cleanup.
 - `parseRecoveryFragment` rejects missing, duplicated or unexpected parameters; malformed percent escapes/UTF-8; invalid email/GUID/token shapes; and excessive lengths. `consumeRecoveryLink` checks actual cleanup after `history.replaceState`, and fails closed if cleanup throws or has no effect. Server-side Identity remains authoritative for validity, purpose, expiry and replay.
-- The link hook reads after hydration, schedules the initial read with cleanup compatible with React development Strict Mode, and handles hash changes by starting a fresh form instance. A revision check prevents stale success callbacks from clearing a newer link. Verify this lifecycle in a real browser; helper tests do not mount React.
+- The link hook reads after hydration, schedules the initial read with cleanup compatible with React development Strict Mode, and handles hash changes by starting a fresh form instance. A revision check prevents stale success callbacks from clearing a newer link. The developer reported successful manual browser verification; helper tests do not mount React and independent lifecycle coverage remains unconfirmed.
 - The reset and confirmation routes declare a no-referrer metadata policy and noindex/nofollow. The token is not rendered, logged or persisted in application web storage. Clear active token state on success and clear new-password fields. Cleaning the current URL does not erase all browser history, extensions, copied links, network inspector data, browser restoration or memory; it is not protection from XSS.
 - Require explicit confirmation, with a warning to confirm only accounts the user created. This mitigates accidental confirmation on opening links but does not solve pre-hijacking. Registration and unconfirmed-account login policy are unchanged.
 - Existing CSRF, per-mounted-form duplicate guard, abort cleanup, safe error mapping and local 429 cooldown are reused. Reload/navigation/cross-tab bypass of the local timer is possible; server quotas remain authoritative. Request cancellation does not roll back committed mutations.
@@ -617,3 +617,29 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 <!-- task-24.15-final-verification -->
 
 <!-- task-24.16-recovery-ui -->
+
+### Final verification record (#24.16 — 2026-12-04)
+
+Static source review of the implementation at `9c4518ecf512962ba056710190a2eed612a76565` found no blocking issues within the reviewed scope. The previous approved documentation baseline is `37074ecb25185003ca834c27dfd01acb89effa37`. The commit introduces browser recovery/confirmation routes, shared components, the recovery-link hook, fragment validation, safe error mapping and tests. The reset and confirmation pages declare `no-referrer` and noindex/nofollow metadata. No backend source or new dependency changes were introduced by this commit. Exact visual equivalence and full browser lifecycle behavior were not independently inspected.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 147.6986ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 105.3533ms |
+| `npm run test:auth-recovery` | 55/55 passed; 0 failed, cancelled, skipped or todo | 151.6235ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production compilation | Successful | 2.6s |
+| Build TypeScript checking | Successful | 4.1s |
+| Page-data collection | Successful | 1666ms |
+| Static generation | 16/16 | 930ms |
+| Page optimization | Successful | 15ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.4s tests; 74.9s command |
+
+Total: 210/210 automated cases across four suites (128 frontend, 82 backend). The 55 new cases cover 30 fragment parser cases, 8 URL cleanup cases, 11 validation/error mapping cases and 6 API workflow/submission guard cases. These frontend tests exercise pure helpers, simulated location/history and mocked Fetch, not mounted React components or actual browser navigation. The isolated fixture results remain historical evidence, not a statement of the developer's local tool versions. The production build lists `/forgot-password`, `/reset-password`, `/confirm-email` and `/resend-confirmation` as static routes; no live HTTP behavior is established by the build alone.
+
+**Manual verification:** The developer reported that the entire manual browser/Mailpit checklist passed, covering account confirmation, password recovery, resending, URL cleanup, explicit submission, invalid or reused links, password validation, cooldowns and UI behavior. No individual mail captures, HTTP traces, screenshots or per-case timings were supplied in this milestone; do not infer independent evidence of delivery, individual status codes, expiration testing, cookie revocation or exact visual equivalence. Genuine expiration requires a timed or controlled fixture; malformed-token rejection is not expiration evidence.
+
+**Security boundaries:** Fragment cleanup removes the current address-bar values but cannot guarantee erasure from browser history/restoration, extensions, memory, copied links or developer tools. Query-string credentials are rejected and cleaned, but may already have been transmitted to the server/proxy. Token shape validation is not cryptographic validation; Identity is authoritative for validity, purpose, expiry and replay. Explicit confirmation is not a complete defense against account pre-hijacking. A 202 response is a generic queue acknowledgment, not proof of existence or email delivery. No automatic sign-in is introduced on password reset or email confirmation. The local cooldown and submission gate are per mounted form, not cross-tab or server-side enforcement; cancellation cannot undo committed mutations. Mounted React lifecycle tests, overlapping identity changes, immediate global session revocation, production mail, protected routes and production hardening remain outside this milestone. The reviewed commit returned no combined status entries or workflow runs; independent CI remains unconfirmed. No fresh dependency advisory audit was supplied.
+
+<!-- task-24.16-final-verification -->

@@ -2,7 +2,7 @@
 
 **Task:** #22 design baseline · Updated through #24.16 (Recovery & Confirmation UI Integration) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
 
-**Status:** Task #24.16 (Forgot Password, Reset Password & Email Confirmation UI Integration) is prepared against the approved #24.15 documentation baseline `37074ecb25185003ca834c27dfd01acb89effa37`. Isolated verification of the supplied TypeScript helpers and mocked HTTP flows passed 55/55 recovery cases, 37/37 existing form-helper cases and 36/36 API cases. Project-local build, lint, full backend regression, Mailpit/browser verification and final review remain pending. AuthContext and route protection remain #24.17–#24.18.
+**Status:** Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
 
 Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
 
@@ -335,7 +335,7 @@ X-CSRF-TOKEN: <csrf-token>
 {"email":"alex@example.com","resetToken":"<base64url-token>","newPassword":"NewSecurePass456!"}
 ```
 
-The reset token is an Identity Data Protection token encoded as Base64URL for transport, with a dedicated provider (`SocialFlowPasswordReset`) and 30-minute lifetime. The local email link uses the trusted fixed frontend URL `http://localhost:3000/reset-password` with `email` and `resetToken` in its fragment. The URL is not derived from the incoming Host header. Email confirmation uses a separate provider. The frontend page must read and remove the fragment without persisting or logging the token; page implementation remains #24.16.
+The reset token is an Identity Data Protection token encoded as Base64URL for transport, with a dedicated provider (`SocialFlowPasswordReset`) and 30-minute lifetime. The local email link uses the trusted fixed frontend URL `http://localhost:3000/reset-password` with `email` and `resetToken` in its fragment. The URL is not derived from the incoming Host header. Email confirmation uses a separate provider. The #24.16 frontend reset page reads and removes the fragment without application persistence or logging of the token; see the recovery UI section.
 
 | Status | Meaning |
 | --- | --- |
@@ -367,7 +367,7 @@ X-CSRF-TOKEN: <antiforgery-token>
 | 400 | `EMAIL_CONFIRMATION_FAILED` for invalid, expired, cross-account, wrong-purpose or replayed tokens, missing/ineligible users, or empty UUID; existing validation/CSRF failure conventions also apply |
 | 429 | `RATE_LIMITED` for IP quota exhaustion |
 
-The dedicated Identity Data Protection provider `SocialFlowEmailConfirmation` uses a 24-hour lifetime, independent of the 30-minute password-reset provider. Tokens are Base64URL-encoded for transport. The trusted development URL is `http://localhost:3000/confirm-email#userId=<uuid>&confirmationToken=<encoded-token>`; do not construct it from request Host headers. The client must read and remove the fragment, avoid persistent storage or logging and submit a JSON POST. The page is deferred to #24.16.
+The dedicated Identity Data Protection provider `SocialFlowEmailConfirmation` uses a 24-hour lifetime, independent of the 30-minute password-reset provider. Tokens are Base64URL-encoded for transport. The trusted development URL is `http://localhost:3000/confirm-email#userId=<uuid>&confirmationToken=<encoded-token>`; do not construct it from request Host headers. The client must read and remove the fragment, avoid persistent storage or logging and submit a JSON POST. The #24.16 confirmation page implements this flow with explicit user submission.
 
 Successful confirmation sets `EmailConfirmed` to true. The service rejects already-confirmed users; resending does not automatically invalidate all older tokens before confirmation. Confirmation neither signs in the user nor links external accounts. Password recovery requires confirmed email. Unconfirmed users may still sign in under the development policy; sensitive future operations must enforce the appropriate confirmed-account authorization policy.
 
@@ -394,7 +394,7 @@ X-CSRF-TOKEN: <antiforgery-token>
 
 Lookup and SMTP occur asynchronously in a scoped worker. Only existing users with unconfirmed nonblank email are eligible. Registration still returns 201 and does not automatically sign in; after persistence it attempts to enqueue confirmation. If admission is rejected, the account remains created and unconfirmed and the user may request resend later. Delivery failure after acceptance does not change the HTTP response. No durable delivery guarantee is provided.
 
-The shared frontend `auth.ts` adds typed `confirmEmail()` and `resendConfirmation()` functions using the existing API client and CSRF helper. Actual form wiring, fragment cleanup and browser tests remain planned for #24.16 and later integration tasks.
+The shared frontend `auth.ts` adds typed `confirmEmail()` and `resendConfirmation()` functions using the existing API client and CSRF helper. Actual form wiring and fragment cleanup are implemented in #24.16; local browser verification was reported successful, with broader lifecycle tests still pending.
 
 ### 4.0.7 Frontend authentication API service (#24.14)
 
@@ -448,7 +448,7 @@ Reset links contain `#email=...&resetToken=...`; confirmation links contain `#us
 
 Confirmation requires a deliberate user action; loading the page performs no mutation. All POSTs use fresh CSRF through the reviewed API service. HTTP 400 `PASSWORD_RESET_FAILED` is generic and may indicate a rejected password or unusable link. HTTP 400 `EMAIL_CONFIRMATION_FAILED` is generic and does not distinguish invalid, expired, already-confirmed or replayed links. A 429 uses Retry-After or the existing 30-second local fallback; 503 and network errors allow explicit retry. No automatic retry or sign-in is added. Login and registration expose a link to `/resend-confirmation`.
 
-Verification: the supplied isolated recovery suite passed 55/55 cases. Existing helper/API suites passed 37/37 and 36/36 respectively in the same isolated fixture. Real React lifecycle, Next.js build and browser/Mailpit verification remain pending in the project environment.
+Verification: the supplied isolated recovery suite passed 55/55 cases, with 37/37 helper and 36/36 API cases. Subsequent developer-reported project-local results were 55/55, 37/37, 36/36 and 82/82 backend cases; lint, TypeScript, production build and manual browser/Mailpit checks succeeded. Mounted React lifecycle tests remain unverified. See final verification below.
 
 ### 4.1 Create workspace
 
@@ -771,7 +771,7 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 
 | Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 supplies recovery and confirmation forms, pending project-local verification |
+| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 integrates recovery and confirmation forms; project-local verification passed by developer report |
 | Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
 | Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
 | Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
@@ -1106,3 +1106,29 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 <!-- task-24.15-final-verification -->
 
 <!-- task-24.16-recovery-ui -->
+
+### Final verification record (#24.16 — 2026-12-04)
+
+Static source review of the implementation at `9c4518ecf512962ba056710190a2eed612a76565` found no blocking issues within the reviewed scope. The previous approved documentation baseline is `37074ecb25185003ca834c27dfd01acb89effa37`. The commit introduces browser recovery/confirmation routes, shared components, the recovery-link hook, fragment validation, safe error mapping and tests. The reset and confirmation pages declare `no-referrer` and noindex/nofollow metadata. No backend source or new dependency changes were introduced by this commit. Exact visual equivalence and full browser lifecycle behavior were not independently inspected.
+
+| Project-local verification | Result | Duration |
+| --- | --- | ---: |
+| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 147.6986ms |
+| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 105.3533ms |
+| `npm run test:auth-recovery` | 55/55 passed; 0 failed, cancelled, skipped or todo | 151.6235ms |
+| `npm run lint` | No errors reported | Not supplied |
+| `npx tsc --noEmit` | No errors reported | Not supplied |
+| Next.js 16.3.7 production compilation | Successful | 2.6s |
+| Build TypeScript checking | Successful | 4.1s |
+| Page-data collection | Successful | 1666ms |
+| Static generation | 16/16 | 930ms |
+| Page optimization | Successful | 15ms |
+| Full backend regression | 82/82 passed; 0 failed or skipped | 74.4s tests; 74.9s command |
+
+Total: 210/210 automated cases across four suites (128 frontend, 82 backend). The 55 new cases cover 30 fragment parser cases, 8 URL cleanup cases, 11 validation/error mapping cases and 6 API workflow/submission guard cases. These frontend tests exercise pure helpers, simulated location/history and mocked Fetch, not mounted React components or actual browser navigation. The isolated fixture results remain historical evidence, not a statement of the developer's local tool versions. The production build lists `/forgot-password`, `/reset-password`, `/confirm-email` and `/resend-confirmation` as static routes; no live HTTP behavior is established by the build alone.
+
+**Manual verification:** The developer reported that the entire manual browser/Mailpit checklist passed, covering account confirmation, password recovery, resending, URL cleanup, explicit submission, invalid or reused links, password validation, cooldowns and UI behavior. No individual mail captures, HTTP traces, screenshots or per-case timings were supplied in this milestone; do not infer independent evidence of delivery, individual status codes, expiration testing, cookie revocation or exact visual equivalence. Genuine expiration requires a timed or controlled fixture; malformed-token rejection is not expiration evidence.
+
+**Security boundaries:** Fragment cleanup removes the current address-bar values but cannot guarantee erasure from browser history/restoration, extensions, memory, copied links or developer tools. Query-string credentials are rejected and cleaned, but may already have been transmitted to the server/proxy. Token shape validation is not cryptographic validation; Identity is authoritative for validity, purpose, expiry and replay. Explicit confirmation is not a complete defense against account pre-hijacking. A 202 response is a generic queue acknowledgment, not proof of existence or email delivery. No automatic sign-in is introduced on password reset or email confirmation. The local cooldown and submission gate are per mounted form, not cross-tab or server-side enforcement; cancellation cannot undo committed mutations. Mounted React lifecycle tests, overlapping identity changes, immediate global session revocation, production mail, protected routes and production hardening remain outside this milestone. The reviewed commit returned no combined status entries or workflow runs; independent CI remains unconfirmed. No fresh dependency advisory audit was supplied.
+
+<!-- task-24.16-final-verification -->
