@@ -13,7 +13,7 @@ public sealed class WorkspaceMemberConfiguration : IEntityTypeConfiguration<Work
         {
             table.HasCheckConstraint(
                 "CK_WorkspaceMembers_Role",
-                "role IN ('owner', 'admin', member)");
+                "role IN ('owner', 'admin', 'member')");
         });
 
         builder.HasKey(member => new
@@ -23,7 +23,7 @@ public sealed class WorkspaceMemberConfiguration : IEntityTypeConfiguration<Work
         });
 
         builder.Property(member => member.WorkspaceId)
-            .HasColumnName("Workspace_id");
+            .HasColumnName("workspace_id");
 
         builder.Property(member => member.UserId)
             .HasColumnName("user_id");

@@ -70,8 +70,19 @@ and WorkspaceMember domain entities.
 
 - WorkspaceConfigurationTests: 8 test cases.
 - WorkspaceDomainTests: 5 existing test cases.
-- Build: Pending verification.
-- Combined unit tests: Pending verification.
+- Build: passed.
+- Combined unit tests: passed.
+
+### Security Maintenance
+
+- Updated ASP.NET Core Identity packages
+  to version 10.0.16.
+- Aligned EF Core packages with version 10.0.16.
+- Addressed GHSA-47j5-f64q-w7xc
+  and GHSA-fq9x-gv3c-8fxr.
+- Corrected the workspace time zone constraint.
+- Corrected the membership role constraint.
+- Standardized the workspace_id column name.
 
 ### Scope
 

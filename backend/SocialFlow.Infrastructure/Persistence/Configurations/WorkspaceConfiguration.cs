@@ -13,18 +13,15 @@ public sealed class WorkspaceConfiguration : IEntityTypeConfiguration<Workspace>
         {
             table.HasCheckConstraint(
                 "CK_Workspaces_Name_NotBlank",
-                "length(trim(name)) > 0"
-            );
+                "length(trim(name)) > 0");
 
             table.HasCheckConstraint(
                 "CK_Workspaces_Version_Positive",
-                "version >= 1"
-            );
+                "version >= 1");
 
             table.HasCheckConstraint(
-                "CK_Workspaces_Name_NotBlank",
-                "length(trim(name)) > 0"
-            );
+                "CK_Workspaces_TimeZone_NotBlank",
+                "length(trim(timezone)) > 0");
         });
 
         builder.HasKey(workspace => workspace.Id);

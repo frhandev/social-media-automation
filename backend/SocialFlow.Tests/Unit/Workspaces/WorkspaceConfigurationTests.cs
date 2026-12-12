@@ -112,6 +112,21 @@ public sealed class WorkspaceConfigurationTests
         Assert.True(entity.FindProperty(
             nameof(WorkspaceMember.RevokedAtUtc))!
             .IsNullable);
+
+        var table = StoreObjectIdentifier.Table(
+    "WorkspaceMembers", null);
+
+        Assert.Equal(
+            "workspace_id",
+            entity.FindProperty(
+                nameof(WorkspaceMember.WorkspaceId))!
+                .GetColumnName(table));
+
+        Assert.Equal(
+            "user_id",
+            entity.FindProperty(
+                nameof(WorkspaceMember.UserId))!
+                .GetColumnName(table));
     }
 
     [Fact]
