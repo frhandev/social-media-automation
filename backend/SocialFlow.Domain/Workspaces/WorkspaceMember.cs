@@ -1,6 +1,6 @@
 namespace SocialFlow.Domain.Workspaces;
 
-public class WorkspaceMember
+public sealed class WorkspaceMember
 {
     public Guid UserId { get; set; }
     public Guid WorkspaceId { get; set; }

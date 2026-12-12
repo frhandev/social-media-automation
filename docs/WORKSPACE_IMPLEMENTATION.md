@@ -27,9 +27,9 @@ workspace management and multi-tenancy.
 
 ### Testing
 
-- WorkspaceDomainTests: 5 test cases.
-- Build: Pending verification.
-- Unit tests: Pending verification.
+- Build: Passed.
+- WorkspaceDomainTests: 5/5 passed.
+- Code review: Approved.
 
 ### Scope
 
