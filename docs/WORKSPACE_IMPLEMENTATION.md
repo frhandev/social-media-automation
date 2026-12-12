@@ -36,3 +36,48 @@ workspace management and multi-tenancy.
 EF Core mappings, database constraints,
 migrations, services and API endpoints
 are deferred to subsequent tasks.
+
+## Task 25.01.02 — EF Core Configurations & Relationships
+
+### Objective
+
+Configure relational mappings for the Workspace
+and WorkspaceMember domain entities.
+
+### Implemented Configurations
+
+- WorkspaceConfiguration
+- WorkspaceMemberConfiguration
+
+### Database Design
+
+- UUID primary key for Workspaces.
+- Composite primary key for WorkspaceMembers.
+- Required foreign keys with RESTRICT delete behavior.
+- Maximum workspace name length: 120.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+- Initial workspace version: 1.
+- Version configured as a concurrency token.
+- Application-managed version values.
+- Lowercase string storage for workspace roles.
+- Check constraints for names, time zones,
+  versions and membership roles.
+- Composite indexes for workspace ownership
+  and membership queries.
+
+### Testing
+
+- WorkspaceConfigurationTests: 8 test cases.
+- WorkspaceDomainTests: 5 existing test cases.
+- Build: Pending verification.
+- Combined unit tests: Pending verification.
+
+### Scope
+
+Configurations are validated using an isolated
+test DbContext with the Npgsql provider.
+
+Production DbContext registration, database
+migration and PostgreSQL constraint enforcement
+are deferred to subsequent tasks.
