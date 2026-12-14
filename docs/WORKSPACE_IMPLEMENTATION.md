@@ -92,3 +92,46 @@ test DbContext with the Npgsql provider.
 Production DbContext registration, database
 migration and PostgreSQL constraint enforcement
 are deferred to subsequent tasks.
+
+## Task 25.01.03 — DbContext & Database Migration
+
+### Objective
+
+Integrate workspace entities into the production
+ApplicationDbContext and introduce the workspace
+database schema.
+
+### Implementation
+
+- Registered Workspaces and WorkspaceMembers DbSets.
+- Registered both EF Core entity configurations.
+- Preserved existing ASP.NET Core Identity mappings.
+- Generated AddWorkspaceFoundation migration.
+- Updated the ApplicationDbContext model snapshot.
+- Retained existing Identity migrations.
+
+### Database Integrity
+
+- Workspace and membership primary keys.
+- Required foreign keys.
+- Restricted deletion behavior.
+- Workspace name and timezone constraints.
+- Positive version constraint.
+- Allowed membership role constraint.
+- Duplicate membership prevention.
+
+### Testing
+
+- WorkspaceDomainTests: 5 test cases.
+- WorkspaceConfigurationTests: 8 test cases.
+- WorkspaceMigrationTests: 2 test cases.
+- Combined workspace tests: Pending verification.
+- Full backend regression: Pending verification.
+- Local database migration: Pending verification.
+- NuGet vulnerability audit: Pending verification.
+
+### Scope
+
+Workspace API endpoints, business validation,
+owner creation transactions and tenant
+authorization are deferred to subsequent tasks.

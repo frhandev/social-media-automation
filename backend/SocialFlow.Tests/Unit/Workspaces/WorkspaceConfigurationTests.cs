@@ -10,34 +10,17 @@ namespace SocialFlow.Tests.Unit.Workspaces;
 
 public sealed class WorkspaceConfigurationTests
 {
-    private sealed class TestDbContext(
-        DbContextOptions<ApplicationDbContext> options)
-        : ApplicationDbContext(options)
-    {
-        protected override void OnModelCreating(
-            ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
+    private static ApplicationDbContext CreateContext()
+{
+    var options =
+        new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(
+                "Host=localhost;Database=model_test;" +
+                "Username=test;Password=test")
+            .Options;
 
-            modelBuilder.ApplyConfiguration(
-                new WorkspaceConfiguration());
-
-            modelBuilder.ApplyConfiguration(
-                new WorkspaceMemberConfiguration());
-        }
-    }
-
-    private static TestDbContext CreateContext()
-    {
-        var options =
-            new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseNpgsql(
-                    "Host=localhost;Database=model_test;" +
-                    "Username=test;Password=test")
-                .Options;
-
-        return new TestDbContext(options);
-    }
+    return new ApplicationDbContext(options);
+}
 
     private static IModel GetModel(DbContext context)
     {

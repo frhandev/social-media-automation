@@ -1105,3 +1105,38 @@ try {
 Manual checklist (record actual results for #24.18): guest access to all ten protected routes; valid login and direct access/reload; current user identity; logout and browser Back; missing/fake/expired tickets (distinguish actual expiry from cookie removal); fixed login redirects; cross-tab account changes; backend outage and recovery; mobile/keyboard behavior; no persisted credentials in browser storage; Mailpit recovery/confirmation regression. Repeat key checks with `npm run start` after building, using the local development API. Do not treat local production frontend build as a production deployment test.
 
 <!-- task-24.18-final-verification -->
+
+
+## Workspace Foundation Migration — Task 25.01.03
+
+The AddWorkspaceFoundation migration introduces
+the Workspaces and WorkspaceMembers tables.
+
+From the backend directory, start PostgreSQL:
+
+```powershell
+docker compose up -d db
+```
+
+Back up the development database and review the
+migration before applying it.
+
+```powershell
+dotnet ef database update --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+```
+
+Verify migration consistency:
+
+```powershell
+dotnet ef migrations has-pending-model-changes --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+```
+
+Run workspace tests:
+
+```powershell
+dotnet test SocialFlow.Tests --filter "FullyQualifiedName~Workspace"
+```
+
+Existing Identity data must be preserved.
+Never remove persistent PostgreSQL volumes
+to resolve migration problems.
