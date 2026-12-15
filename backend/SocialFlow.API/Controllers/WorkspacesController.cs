@@ -16,6 +16,38 @@ public sealed class WorkspacesController(
     IWorkspaceService workspaceService
 ) : ControllerBase
 {
+    [HttpGet("status")]
+    [ProducesResponseType(
+    typeof(WorkspaceStatusResponse),
+    StatusCodes.Status200OK)]
+    [ProducesResponseType(
+    typeof(ProblemDetails),
+    StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<WorkspaceStatusResponse>> GetStatus(
+    CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(
+            ClaimTypes.NameIdentifier)?.Value;
+
+        if (User.Identity?.IsAuthenticated != true ||
+            !Guid.TryParse(userIdClaim, out var userId) ||
+            userId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
+
+        var status = await workspaceService.GetStatusAsync(
+            userId,
+            cancellationToken);
+
+        if (status is null)
+        {
+            return Unauthorized();
+        }
+
+        return Ok(status);
+    }
+
     [HttpPost]
     [ProducesResponseType(
         typeof(WorkspaceResponse),

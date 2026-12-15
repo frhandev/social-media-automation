@@ -1036,3 +1036,29 @@ an existing workspace.
 
 Onboarding and layout integration are deferred
 to Task 25.01.12.
+
+## Workspace Onboarding Flow — Task 25.01.12
+
+After authentication, the application checks
+workspace membership before rendering the
+dashboard layout.
+
+Authenticated user
+-> Workspace status verification
+-> Active membership: Dashboard
+-> No active membership: Workspace creation
+-> Verification failure: Access unavailable
+
+The workspace creation page remains outside
+the application layout and requires authentication
+without requiring an existing workspace.
+
+After successful creation, a fresh dashboard
+navigation triggers server-side verification.
+
+The gate is not a substitute for authorization
+on individual backend endpoints.
+
+Client navigation may reuse existing layouts.
+Membership revocation and resource-level access
+must be enforced independently by the backend.

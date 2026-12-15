@@ -623,3 +623,63 @@ Dashboard business data remains demo data.
 
 Duplicate submission prevention is client-side
 and does not provide server-side idempotency.
+
+## Task 25.01.12 — Onboarding Gate & Layout Integration
+
+### Objective
+
+Require an active workspace membership before
+entering the main application layout.
+
+### Backend
+
+- Added GET /api/v1/workspaces/status.
+- Added WorkspaceStatusResponse.
+- Added GetStatusAsync to IWorkspaceService.
+- Implemented an active membership existence query.
+- Reject anonymous and nonexistent users.
+- Exclude revoked memberships and disabled workspaces.
+- No database migration required.
+
+### Frontend
+
+- Added server-side workspace status verification.
+- Reused authenticated cookie forwarding.
+- Added requireWorkspace onboarding gate.
+- Integrated the gate into the application layout.
+- Preserved the existing dashboard design.
+- Preserved the independent workspace creation route.
+- Use fresh navigation after successful creation.
+- Reused the existing access unavailable page.
+
+### Routing
+
+- Active membership: allow dashboard access.
+- No active membership: redirect to /workspaces/new.
+- Anonymous user: redirect to /login.
+- Failed verification: redirect to /session-unavailable.
+
+### Testing
+
+- New backend status tests: 8 cases.
+- Combined backend workspace tests: 85 cases.
+- New frontend onboarding tests: 15 cases.
+- Combined frontend workspace tests: 73 cases.
+- Backend regression: Passed.
+- Frontend regression: Passed.
+- Frontend lint and build: Passed.
+- Manual acceptance: Passed.
+- Authentication HTTP smoke: Passed.
+
+### Security and Scope
+
+The onboarding gate verifies membership existence
+when the application layout is rendered.
+
+The gate does not establish an active workspace
+context or replace resource-level authorization.
+
+Workspace listing, switching, settings and
+tenant-scoped authorization remain deferred.
+
+Dashboard business data remains demo data.

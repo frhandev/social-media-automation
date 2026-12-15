@@ -13,6 +13,7 @@ using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
 using SocialFlow.Tests.Infrastructure;
 using Testcontainers.PostgreSql;
+using SocialFlow.Application.Workspaces;
 
 namespace SocialFlow.Tests.Integration;
 
@@ -670,5 +671,205 @@ public sealed class WorkspaceApiIntegrationTests : IAsyncLifetime
 
         Assert.Equal(userId, owner.UserId);
         Assert.Equal(WorkspaceRole.Owner, owner.Role);
+    }
+
+    private static async Task AssertWorkspaceStatusAsync(
+    HttpClient client,
+    bool expected)
+    {
+        using var response = await client.GetAsync(
+            $"{WorkspaceEndpoint}/status");
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            response.StatusCode);
+
+        AssertNoStore(response);
+
+        var json = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var property = Assert.Single(
+            json.EnumerateObject().ToArray());
+
+        Assert.Equal("hasWorkspace", property.Name);
+
+        Assert.Equal(expected, property.Value.GetBoolean());
+    }
+
+    // TEST 01: Anonymous access.
+
+    [Fact]
+    public async Task Status_AnonymousUser_Returns401()
+    {
+        using var client = CreateClient();
+
+        using var response = await client.GetAsync(
+            $"{WorkspaceEndpoint}/status");
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Unauthorized,
+            "UNAUTHORIZED");
+
+        await AssertNoWorkspacesAsync();
+    }
+
+    // TEST 02: Status changes after real creation.
+
+    [Fact]
+    public async Task Status_ChangesAfterWorkspaceCreation()
+    {
+        using var client = CreateClient();
+
+        var csrfToken = await SignInAsync(client);
+
+        await AssertWorkspaceStatusAsync(client, false);
+
+        await AssertNoWorkspacesAsync();
+
+        using var created = await PostAsync(
+            client,
+            csrfToken,
+            """
+        {"name":"Onboarding Workspace"}
+        """);
+
+        await AssertCreatedAsync(created);
+
+        await AssertWorkspaceStatusAsync(client, true);
+
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        Assert.Equal(1, await db.Workspaces.CountAsync());
+
+        Assert.Equal(
+            1,
+            await db.WorkspaceMembers.CountAsync());
+    }
+
+    // TEST 03–07: Active membership rules.
+
+    [Theory]
+    [InlineData("foreign", false)]
+    [InlineData("member", true)]
+    [InlineData("admin", true)]
+    [InlineData("revoked", false)]
+    [InlineData("disabled", false)]
+    public async Task Status_UsesActiveMembership(
+        string scenario,
+        bool expected)
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client);
+
+        var otherUserId = Guid.NewGuid();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var createdUser = await manager.CreateAsync(
+                new ApplicationUser
+                {
+                    Id = otherUserId,
+                    UserName = otherUserId.ToString("N"),
+                    Email = "other-owner@example.test",
+                    FullName = "Other Workspace Owner",
+                    EmailConfirmed = true
+                },
+                Password);
+
+            Assert.True(createdUser.Succeeded);
+
+            var service = scope.ServiceProvider
+                .GetRequiredService<IWorkspaceService>();
+
+            var result = await service.CreateAsync(
+                otherUserId,
+                new CreateWorkspaceRequest
+                {
+                    Name = "Other Workspace"
+                });
+
+            Assert.True(result.Succeeded);
+
+            var workspaceId = result.Workspace!.Id;
+
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            var workspace = await db.Workspaces
+                .SingleAsync(item => item.Id == workspaceId);
+
+            var now = DateTime.UtcNow;
+
+            if (scenario != "foreign")
+            {
+                db.WorkspaceMembers.Add(
+                    new WorkspaceMember
+                    {
+                        WorkspaceId = workspaceId,
+                        UserId = userId,
+                        Role = scenario == "admin"
+                            ? WorkspaceRole.Admin
+                            : WorkspaceRole.Member,
+                        JoinedAtUtc = now,
+                        RevokedAtUtc = scenario == "revoked"
+                            ? now
+                            : null,
+                        Workspace = workspace
+                    });
+            }
+
+            if (scenario == "disabled")
+            {
+                workspace.DisabledAtUtc = now;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        await AssertWorkspaceStatusAsync(
+            client,
+            expected);
+    }
+
+    // TEST 08: Deleted account.
+
+    [Fact]
+    public async Task Status_DeletedUser_Returns401()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<UserManager<ApplicationUser>>();
+
+            var user = await manager.FindByIdAsync(
+                userId.ToString());
+
+            Assert.NotNull(user);
+
+            var result = await manager.DeleteAsync(user);
+
+            Assert.True(result.Succeeded);
+        }
+
+        using var response = await client.GetAsync(
+            $"{WorkspaceEndpoint}/status");
+
+        await AssertProblemAsync(
+            response,
+            HttpStatusCode.Unauthorized,
+            "UNAUTHORIZED");
     }
 }

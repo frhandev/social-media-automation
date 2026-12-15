@@ -2,8 +2,6 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 
-import Link from "next/link";
-
 import {
   ArrowRight,
   Building2,
@@ -206,11 +204,15 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           </div>
         </dl>
 
-        <Button asChild variant="brutal" size="lg" className="w-full">
-          <Link href="/dashboard" prefetch={false}>
-            Continue to dashboard
-            <ArrowRight aria-hidden="true" />
-          </Link>
+        <Button
+          type="button"
+          variant="brutal"
+          size="lg"
+          className="w-full"
+          onClick={() => window.location.replace("/dashboard")}
+        >
+          Continue to dashboard
+          <ArrowRight aria-hidden="true" />
         </Button>
 
         <p className="text-xs leading-6 text-muted-foreground">
@@ -372,9 +374,10 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
 
             {unknownOutcome && (
               <p className="mt-2">
-                Workspace listing is not available yet. Verify the result with
-                the development database or an administrator before opening a
-                new creation form.
+                Check workspace access before submitting again. Access to the
+                dashboard does not confirm which workspace was created. If the
+                outcome remains uncertain, verify the result with an
+                administrator.
               </p>
             )}
           </div>
@@ -423,10 +426,13 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           </Button>
 
           {!pending && (
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/dashboard" prefetch={false}>
-                Back to dashboard
-              </Link>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full"
+              onClick={() => window.location.assign("/dashboard")}
+            >
+              {unknownOutcome ? "Check workspace access" : "Back to dashboard"}
             </Button>
           )}
         </div>

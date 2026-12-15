@@ -1413,3 +1413,38 @@ workspace creation outcomes.
 
 The frontend must not automatically retry
 an uncertain creation request.
+
+## Workspace Onboarding Status — Task 25.01.12
+
+GET /api/v1/workspaces/status
+
+Authentication: Required.
+
+CSRF: Not required for this read-only request.
+
+X-Workspace-Id: Not required.
+
+Successful response: HTTP 200.
+
+Response body:
+
+{
+  "hasWorkspace": true
+}
+
+hasWorkspace is true when the authenticated user
+has at least one non-revoked membership in a
+non-disabled workspace.
+
+Otherwise, hasWorkspace is false.
+
+Anonymous or nonexistent users receive HTTP 401.
+
+Responses use Cache-Control: no-store.
+
+The endpoint returns no workspace identifiers,
+membership lists or information about other users.
+
+This endpoint is intended for onboarding only.
+It does not replace the paginated workspace list
+or tenant-scoped authorization.

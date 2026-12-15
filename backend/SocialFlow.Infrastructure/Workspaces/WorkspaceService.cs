@@ -121,4 +121,20 @@ public sealed class WorkspaceService(
 
         return new WorkspaceCreationResult(response);
     }
+
+    public Task<WorkspaceStatusResponse?> GetStatusAsync(
+    Guid userId,
+    CancellationToken cancellationToken = default)
+    {
+        return db.Users
+            .AsNoTracking()
+            .Where(user => user.Id == userId)
+            .Select(user => new WorkspaceStatusResponse(
+                db.WorkspaceMembers.Any(member =>
+                    member.UserId == user.Id &&
+                    member.RevokedAtUtc == null &&
+                    member.Workspace.DisabledAtUtc == null)
+            ))
+            .SingleOrDefaultAsync(cancellationToken);
+    }
 }

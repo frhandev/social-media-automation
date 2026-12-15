@@ -9,4 +9,9 @@ public interface IWorkspaceService
         CreateWorkspaceRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<WorkspaceStatusResponse?> GetStatusAsync(
+        Guid userId,
+        CancellationToken cancellationToken = default
+    );
 }

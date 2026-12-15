@@ -264,6 +264,14 @@ public sealed class WorkspaceControllerTests
         WorkspaceCreationResult result
     ) : IWorkspaceService
     {
+        public Task<WorkspaceStatusResponse?> GetStatusAsync(
+    Guid userId,
+    CancellationToken cancellationToken = default)
+        {
+            throw new NotSupportedException(
+                "Status is not used by workspace creation unit tests.");
+        }
+        
         public int CallCount { get; private set; }
 
         public Guid ReceivedUserId { get; private set; }
