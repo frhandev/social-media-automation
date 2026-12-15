@@ -1352,3 +1352,40 @@ WORKSPACE_IMPLEMENTATION.md.
 
 The workspace creation endpoint does not
 implement full multi-tenant authorization.
+
+## Workspace Frontend Client — Task 25.01.09
+
+The frontend workspace client is implemented in
+src/lib/api/workspaces.ts.
+
+The client obtains a fresh antiforgery token
+before submitting workspace creation requests.
+
+CreateWorkspaceRequest contains:
+
+- name: string
+- timeZone?: string | null
+
+WorkspaceResponse contains:
+
+- id
+- name
+- timeZone
+- currentUserRole
+- version
+- createdAtUtc
+
+Successful creation requires HTTP 201,
+owner role and version 1.
+
+Responses are validated at runtime before
+being returned to frontend components.
+
+The client reuses ApiError and ProblemDetails
+handling without automatically retrying POST.
+
+Response header extraction is not implemented.
+The response body version is retained for
+future concurrency handling.
+
+The workspace creation UI remains unimplemented.

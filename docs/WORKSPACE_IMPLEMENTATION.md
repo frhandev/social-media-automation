@@ -404,11 +404,73 @@ verification of workspace creation.
 
 Workspace creation is implemented.
 
-Final verification is required before approving
-the backend phase of Task 25.01.
+Backend workspace creation phase approved.
+
+- Workspace tests: 77/77 passed.
+- Full backend regression: Passed.
+- Security audit: Passed.
+- Migration consistency: Passed.
+- Code review: Approved.
 
 Workspace listing, switching, settings, membership
 management and tenant-scoped authorization are
 deferred to their respective tasks.
 
 Frontend integration is the next phase.
+
+## Task 25.01.09 — Workspace Types & API Client
+
+### Objective
+
+Introduce the frontend workspace creation API
+contract and client implementation.
+
+### Implemented Files
+
+- workspace-types.ts
+- workspaces.ts
+- workspace-api.test.mjs
+- tsconfig.workspace-tests.json
+
+### API Integration
+
+- POST /api/v1/workspaces.
+- Fresh CSRF token before each creation.
+- Same-origin cookie authentication.
+- Existing shared API client reused.
+- HTTP 201 required.
+- AbortSignal supported.
+- No automatic mutation retries.
+
+### Runtime Validation
+
+- Non-empty UUID identifiers.
+- Valid workspace names and timezone strings.
+- Supported workspace roles.
+- Positive safe integer versions.
+- Valid UTC timestamps.
+- New workspaces must return owner role
+  and version 1.
+
+### Security
+
+- Only name and timeZone are submitted.
+- Unknown response fields are discarded.
+- CSRF tokens are not stored persistently.
+- Backend validation remains authoritative.
+
+### Testing
+
+- Workspace API tests: 20 test cases.
+- Workspace API tests: Passed.
+- Authentication regression: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+Workspace form validation, creation UI,
+onboarding and layout integration are deferred.
+
+Workspace listing and status endpoints are
+not implemented by this task.
