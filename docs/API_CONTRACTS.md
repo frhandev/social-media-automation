@@ -1325,3 +1325,30 @@ and ETag "rev-1".
 
 HTTP security verification results are recorded
 in WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Creation Integration — Task 25.01.08
+
+The workspace creation API is covered by
+HTTP integration tests for:
+
+- Request validation and malformed JSON.
+- Default timezone behavior.
+- Multiple workspace creation.
+- Deleted user and post-logout rejection.
+- Atomic persistence and failure recovery.
+- ProblemDetails response contracts.
+- Exact successful response fields.
+- ETag and no-store response headers.
+
+Unexpected persistence failures return
+HTTP 500 with INTERNAL_ERROR and a generic
+error description.
+
+Database exception details must not be exposed
+to the client.
+
+Verification results are recorded in
+WORKSPACE_IMPLEMENTATION.md.
+
+The workspace creation endpoint does not
+implement full multi-tenant authorization.

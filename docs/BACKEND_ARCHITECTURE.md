@@ -221,3 +221,24 @@ implementation.
 
 The controller handles HTTP concerns while
 WorkspaceService owns validation and persistence.
+
+## Workspace Backend Integration — Task 25.01.08
+
+The workspace creation flow consists of:
+
+HTTP Request
+-> Authentication and Antiforgery
+-> Request Validation
+-> WorkspacesController
+-> IWorkspaceService
+-> WorkspaceService
+-> ApplicationDbContext
+-> PostgreSQL
+
+Integration tests exercise the real application
+pipeline using WebApplicationFactory and
+isolated PostgreSQL Testcontainers.
+
+The backend creation phase requires passing
+integration and regression tests before
+frontend integration begins.

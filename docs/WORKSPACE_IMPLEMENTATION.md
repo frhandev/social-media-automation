@@ -352,3 +352,63 @@ Task 25.01.08.
 
 Tenant-scoped authorization and frontend
 workspace integration remain unimplemented.
+
+## Task 25.01.08 — Backend Integration Tests
+
+### Objective
+
+Complete the HTTP integration and regression
+verification of workspace creation.
+
+### Implemented Tests
+
+- Invalid request validation: 8 cases.
+- Malformed JSON: 1 case.
+- Default timezone: 2 cases.
+- Multiple workspace creation: 1 case.
+- Deleted user rejection: 1 case.
+- Post-logout rejection: 1 case.
+- Transaction rollback and recovery: 1 case.
+
+### API Contract Verification
+
+- HTTP status codes.
+- ProblemDetails error codes.
+- Validation error fields.
+- Trace identifiers.
+- Exact response property names.
+- UTC timestamps.
+- ETag revision header.
+- Cache-Control: no-store.
+
+### Database Verification
+
+- Rejected requests create no workspace records.
+- Successful requests create owner memberships.
+- Multiple workspaces have distinct identifiers.
+- Failed membership insertion rolls back creation.
+- New requests succeed after the failure is resolved.
+
+### Testing
+
+- WorkspaceApiIntegrationTests: 15 test cases.
+- Combined workspace tests: 77 test cases.
+- Build: Passed.
+- API integration tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+- NuGet vulnerability audit: Passed.
+- Migration consistency: Passed.
+
+### Backend Scope
+
+Workspace creation is implemented.
+
+Final verification is required before approving
+the backend phase of Task 25.01.
+
+Workspace listing, switching, settings, membership
+management and tenant-scoped authorization are
+deferred to their respective tasks.
+
+Frontend integration is the next phase.
