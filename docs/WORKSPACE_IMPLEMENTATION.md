@@ -778,17 +778,17 @@ Branch: feature/workspace-management
 
 | Verification                     | Expected | Actual  |
 | -------------------------------- | -------- | ------- |
-| Backend clean build              | Pass     | Pending |
-| Full backend regression          | Pass     | Pending |
-| Backend workspace suite size     | 85       | Pending |
-| Frontend authentication          | 220      | Pending |
-| Frontend workspace logic and API | 73       | Pending |
-| Playwright browser tests         | 7        | Pending |
-| Frontend lint                    | Pass     | Pending |
-| Frontend production build        | Pass     | Pending |
-| Guest HTTP smoke                 | 22       | Pending |
-| Existing workspace HTTP smoke    | 51       | Pending |
-| New account HTTP smoke           | 51       | Pending |
+| Backend clean build              | Pass     | Passed  |
+| Full backend regression          | Pass     | Passed  |
+| Backend workspace suite size     | 85       | 85/85   |
+| Frontend authentication          | 220      | 220/220 |
+| Frontend workspace logic and API | 73       | 73/73   |
+| Playwright browser tests         | 7        | 7/7     |
+| Frontend lint                    | Pass     | Passed  |
+| Frontend production build        | Pass     | Passed  |
+| Guest HTTP smoke                 | 22       | 22/22   |
+| Existing workspace HTTP smoke    | 51       | 51/51   |
+| New account HTTP smoke           | 51       | 51/51   |
 
 ### Dependency Advisory Audit
 
