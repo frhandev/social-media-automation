@@ -1242,3 +1242,28 @@ The reviewed server helper forwards only allowlisted Identity ticket cookies (in
 The ten protected paths covered by the HTTP smoke script are `/dashboard`, `/media`, `/posts`, `/posts/new`, `/posts/p1`, `/calendar`, `/social-accounts`, `/publishing`, `/analytics`, and `/settings`. `/posts/p1` is a representative detail route, not a separate API resource. Business data remains demonstrative; membership, selected workspace authorization and resource isolation are Task #25 responsibilities. No claims of actual tenant isolation are made at this stage.
 
 <!-- task-24.18-final-verification -->
+
+## Workspace Creation DTOs — Task 25.01.04
+
+The CreateWorkspaceRequest and WorkspaceResponse
+DTOs are defined in SocialFlow.Application.
+
+CreateWorkspaceRequest accepts only name and
+optional timeZone.
+
+Names are required and limited to 120 characters.
+Time zones are limited to 64 characters and must
+be supported IANA identifiers or UTC.
+
+Missing or null timeZone defaults to Europe/Istanbul.
+Explicit blank or invalid time zones are rejected.
+Names and time zones are trimmed before persistence.
+
+WorkspaceResponse exposes id, name, timeZone,
+currentUserRole, version and createdAtUtc.
+
+User identity, membership role, identifiers and
+version must be assigned by the server.
+
+DTO definitions are implemented. The POST
+/api/v1/workspaces endpoint is not yet implemented.

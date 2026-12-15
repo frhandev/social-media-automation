@@ -122,16 +122,70 @@ database schema.
 
 ### Testing
 
-- WorkspaceDomainTests: 5 test cases.
-- WorkspaceConfigurationTests: 8 test cases.
-- WorkspaceMigrationTests: 2 test cases.
-- Combined workspace tests: Pending verification.
-- Full backend regression: Pending verification.
-- Local database migration: Pending verification.
-- NuGet vulnerability audit: Pending verification.
+- WorkspaceDomainTests: 5/5 passed.
+- WorkspaceConfigurationTests: 8/8 passed.
+- WorkspaceMigrationTests: 2/2 passed.
+- Combined workspace tests: 15/15 passed.
+- Full backend regression: Passed.
+- Local database migration: Applied successfully.
+- Code review: Approved.
+- NuGet vulnerability audit: Passed.
+
+### Fix V1
+
+- Corrected PostgreSQL 18 RESTRICT violation assertions.
+- Expected SQLSTATE: 23001.
+- No database schema changes required.
 
 ### Scope
 
 Workspace API endpoints, business validation,
 owner creation transactions and tenant
 authorization are deferred to subsequent tasks.
+
+## Task 25.01.04 — Request & Response DTOs
+
+### Objective
+
+Define workspace creation request and response
+contracts in the Application layer.
+
+### Implemented DTOs
+
+- CreateWorkspaceRequest
+- WorkspaceResponse
+
+### Validation Rules
+
+- Required workspace name.
+- Workspace name length: 1–120.
+- Workspace name normalization using Trim.
+- Reject null characters in workspace names.
+- Optional time zone.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+- Supported IANA time zone validation.
+- Explicit empty or invalid time zones are rejected.
+- Time zone validation requires ICU support
+  for IANA-to-Windows conversion.
+
+### Security
+
+- Request DTO exposes only name and timeZone.
+- User IDs, roles and version are server-controlled.
+- Response DTO exposes only documented API fields.
+- Domain entities are not exposed directly.
+
+### Testing
+
+- WorkspaceDtoTests: 22 test cases.
+- Combined workspace unit tests: 35 test cases.
+- Combined workspace tests: 37 test cases.
+- Build: Passed.
+- Unit tests: Passed.
+- Integration regression: Passed.
+
+### Scope
+
+Workspace services, transactions, HTTP endpoints
+and frontend integration remain unimplemented.
