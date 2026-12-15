@@ -255,3 +255,48 @@ frontend integration remain unimplemented.
 
 The service requires a trusted user identifier.
 User existence checks are not authentication.
+
+## Task 25.01.06 — Dependency Injection & Controller
+
+### Objective
+
+Expose the workspace creation use case
+through an authenticated HTTP endpoint.
+
+### Implementation
+
+- Registered IWorkspaceService as scoped.
+- Implemented WorkspacesController.
+- Added POST /api/v1/workspaces.
+- Extracted the user identifier from
+  authenticated claims.
+- Returned 201 Created with WorkspaceResponse.
+- Included the workspace revision ETag.
+- Integrated existing ProblemDetails handling.
+- Extended no-store middleware to workspace routes.
+
+### Security
+
+- Authentication is required.
+- Existing global antiforgery validation applies.
+- Client-supplied ownership is not trusted.
+- Workspace creation does not require a
+  selected workspace header.
+
+### Testing
+
+- WorkspaceControllerTests: 9 test cases.
+- Combined workspace tests: 54 test cases.
+- Build: Passed.
+- Controller and DI tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+### Scope
+
+The workspace creation controller is implemented.
+
+Full HTTP authentication, CSRF, overposting
+and persistence verification remain pending.
+
+Frontend integration is not implemented.

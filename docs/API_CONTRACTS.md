@@ -1267,3 +1267,36 @@ version must be assigned by the server.
 
 DTO definitions are implemented. The POST
 /api/v1/workspaces endpoint is not yet implemented.
+
+## Workspace Creation Endpoint — Task 25.01.06
+
+POST /api/v1/workspaces
+
+### Authentication
+
+- Valid Identity authentication cookie.
+- Valid X-CSRF-TOKEN header.
+- No X-Workspace-Id header required.
+
+### Request
+
+CreateWorkspaceRequest accepts name and
+optional timeZone.
+
+### Responses
+
+- 201: WorkspaceResponse.
+- 400: Invalid request or antiforgery token.
+- 401: Missing or invalid authenticated identity.
+- 500: Unexpected server error.
+
+### Response Headers
+
+- Cache-Control: no-store
+- ETag: "rev-1" on successful creation.
+
+The Location header is deferred until the
+workspace details endpoint is implemented.
+
+The endpoint implementation is complete.
+Full HTTP integration verification is pending.

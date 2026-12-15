@@ -209,3 +209,15 @@ Application does not depend on Infrastructure.
 The implementation is not registered in the
 dependency injection container until the
 controller integration task.
+
+## Workspace Controller Integration — Task 25.01.06
+
+IWorkspaceService is registered with a scoped
+lifetime through AddInfrastructure.
+
+WorkspacesController depends on the Application
+interface rather than the Infrastructure
+implementation.
+
+The controller handles HTTP concerns while
+WorkspaceService owns validation and persistence.
