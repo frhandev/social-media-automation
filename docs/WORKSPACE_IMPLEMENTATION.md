@@ -550,3 +550,76 @@ The form UI, submission lifecycle and onboarding
 integration are deferred to subsequent tasks.
 
 No backend changes or new dependencies.
+
+## Task 25.01.11 — Workspace Creation Form UI
+
+### Objective
+
+Implement a protected workspace creation page
+connected to the real backend API.
+
+### Implemented Files
+
+- WorkspaceCreationForm.tsx
+- workspace-submission.ts
+- app/workspaces/new/page.tsx
+- workspace-submission.test.mjs
+
+### User Interface
+
+- Reused the existing AuthLayout.
+- Preserved the existing semantic design tokens.
+- Workspace name input and character counter.
+- Time zone selector.
+- Inline validation errors.
+- Loading, success and failure states.
+- Responsive layout and accessible form labels.
+
+### API Integration
+
+- Reused createWorkspace.
+- Fresh CSRF token per submission.
+- Real authenticated HTTP POST.
+- Runtime-validated WorkspaceResponse.
+- No mock workspace creation data.
+
+### Submission Lifecycle
+
+- Synchronous duplicate submission prevention.
+- Request cancellation on component unmount.
+- 20-second request timeout.
+- Retry-After cooldown.
+- 30-second fallback cooldown for HTTP 429.
+- Successful and uncertain submissions locked
+  within the current form instance.
+- No automatic retries.
+
+### Route Protection
+
+The /workspaces/new route uses requireSession
+and ProtectedSessionGate.
+
+The route is independent of the application
+layout to support future onboarding integration.
+
+### Testing
+
+- Workspace submission tests: 10 cases.
+- Combined workspace frontend tests: 58 cases.
+- Automated tests: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+- Manual acceptance: Passed.
+- PostgreSQL persistence: Passed.
+
+### Scope
+
+Workspace creation UI is implemented.
+
+Automatic onboarding, workspace listing and
+active workspace selection remain pending.
+
+Dashboard business data remains demo data.
+
+Duplicate submission prevention is client-side
+and does not provide server-side idempotency.

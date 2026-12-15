@@ -14,7 +14,7 @@
     "test:auth-routes": "tsc -p tsconfig.auth-route-tests.json && node --test tests/auth-route.test.mjs",
     "test:auth-smoke": "node scripts/auth-route-smoke.mjs",
     "test:workspaces": "tsc -p tsconfig.workspace-tests.json && node --test tests/workspace-api.test.mjs",
-    "test:workspace-forms": "tsc -p tsconfig.workspace-form-tests.json && node --test tests/workspace-form.test.mjs"
+    "test:workspace-forms": "tsc -p tsconfig.workspace-form-tests.json && node --test tests/workspace-form.test.mjs tests/workspace-submission.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

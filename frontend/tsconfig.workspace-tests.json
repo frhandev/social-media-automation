@@ -7,9 +7,9 @@
     "strict": true,
     "skipLibCheck": true,
     "types": [],
-    "rootDir": "src/lib/api",
-    "outDir": "build/workspace-tests",
+    "rootDir": "src",
+    "outDir": "build/workspace-form-tests",
     "noEmitOnError": true
   },
-  "include": ["src/lib/api/workspaces.ts"]
+  "include": ["src/lib/workspace-form.ts", "src/lib/workspace-submission.ts"]
 }

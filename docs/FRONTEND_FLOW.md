@@ -1005,3 +1005,34 @@ The frontend foundation will be considered correctly designed when:
 - The first frontend MVP is clearly smaller than the final application.
 - The design does not require the backend to exist before UI development begins.
 - The UI structure can later be connected to ASP.NET Core without redesigning the entire application.
+
+## Workspace Creation Flow — Task 25.01.11
+
+Protected route:
+
+/workspaces/new
+
+Flow:
+
+1. Verify the server-side session.
+2. Verify the client-side session.
+3. Display the workspace creation form.
+4. Validate and normalize submitted values.
+5. Obtain a fresh CSRF token.
+6. Submit POST /api/v1/workspaces.
+7. Validate the creation response.
+8. Display the created workspace.
+9. Allow navigation to the dashboard.
+
+The workspace creation page reuses AuthLayout
+and the existing design system.
+
+Uncertain mutation outcomes disable further
+submission within the current form instance.
+
+The application does not yet automatically
+determine whether the authenticated user has
+an existing workspace.
+
+Onboarding and layout integration are deferred
+to Task 25.01.12.
