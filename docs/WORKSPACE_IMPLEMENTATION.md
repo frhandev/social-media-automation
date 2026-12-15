@@ -683,3 +683,74 @@ Workspace listing, switching, settings and
 tenant-scoped authorization remain deferred.
 
 Dashboard business data remains demo data.
+
+## Task 25.01.13 — Frontend Automated Tests
+
+### Objective
+
+Extend workspace testing to the real browser
+without duplicating existing unit and API tests.
+
+### Testing Infrastructure
+
+- Playwright with Chromium.
+- Single worker to reduce resource consumption.
+- Fresh browser context for each test.
+- Real backend authentication.
+- Authentication cookies kept in memory.
+- Automatic retries disabled.
+- Explicit opt-in for database writes.
+
+### Browser Test Cases
+
+- E2E-01: Real workspace creation and onboarding.
+- E2E-02: Mobile form validation and accessibility.
+- E2E-03: Pending UI and duplicate submission prevention.
+- E2E-04: Safe backend field error rendering.
+- E2E-05: Rate limit cooldown behavior.
+- E2E-06: Uncertain server failure handling.
+- E2E-07: Actual request timeout handling.
+
+### Integration Strategy
+
+E2E-01 uses the real ASP.NET Core API
+and PostgreSQL database.
+
+Other tests intercept workspace creation requests
+to reproduce controlled UI states and failures.
+
+Authentication remains connected to the real
+backend throughout the browser suite.
+
+### Test Data
+
+Each test run registers a disposable account.
+
+The real creation test persists one workspace
+and its owner membership.
+
+Test data is not deleted automatically.
+
+Use an isolated local development database
+and a local email testing service.
+
+### Results
+
+- Existing frontend workspace tests: 73.
+- New browser E2E tests: 7.
+- Total frontend workspace tests: 80.
+- Existing backend workspace tests: 85.
+- Total workspace automated tests: 165.
+
+- Frontend regression: Passed.
+- Browser E2E: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+No production UI or backend changes.
+
+No line or branch coverage percentage is claimed.
+
+No additional workspace features are introduced.

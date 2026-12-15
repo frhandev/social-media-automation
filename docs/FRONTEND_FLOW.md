@@ -1062,3 +1062,30 @@ on individual backend endpoints.
 Client navigation may reuse existing layouts.
 Membership revocation and resource-level access
 must be enforced independently by the backend.
+
+## Workspace Browser Testing — Task 25.01.13
+
+Workspace browser tests are implemented using
+Playwright and Chromium.
+
+The suite verifies actual form interaction,
+error rendering, submission locking, cooldown,
+request timeout and onboarding navigation.
+
+The real onboarding test verifies workspace
+creation through the backend and subsequent
+dashboard access.
+
+Failure scenarios use controlled network
+interception without creating extra workspaces.
+
+Run existing workspace tests:
+
+npm run test:workspace-unit
+
+Run browser tests against the local stack:
+
+npm run test:workspace-e2e
+
+Browser tests require explicit permission to
+write disposable test data.
