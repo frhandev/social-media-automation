@@ -754,3 +754,83 @@ No production UI or backend changes.
 No line or branch coverage percentage is claimed.
 
 No additional workspace features are introduced.
+
+## Task 25.01.14 — Manual & Regression Testing
+
+### Objective
+
+Verify the complete workspace foundation and
+creation flow before final documentation and review.
+
+### Reviewed Baseline
+
+Commit: 6e094e2
+Branch: feature/workspace-management
+
+### Dependency Cleanup
+
+- Removed redundant direct playwright dependency.
+- Retained @playwright/test as a development dependency.
+- Updated package-lock.json.
+- No intentional production feature changes.
+
+### Regression Verification
+
+| Verification                     | Expected | Actual  |
+| -------------------------------- | -------- | ------- |
+| Backend clean build              | Pass     | Pending |
+| Full backend regression          | Pass     | Pending |
+| Backend workspace suite size     | 85       | Pending |
+| Frontend authentication          | 220      | Pending |
+| Frontend workspace logic and API | 73       | Pending |
+| Playwright browser tests         | 7        | Pending |
+| Frontend lint                    | Pass     | Pending |
+| Frontend production build        | Pass     | Pending |
+| Guest HTTP smoke                 | 22       | Pending |
+| Existing workspace HTTP smoke    | 51       | Pending |
+| New account HTTP smoke           | 51       | Pending |
+
+### Dependency Advisory Audit
+
+- NuGet direct and transitive audit: Pending.
+- npm full dependency audit: Pending.
+- npm production dependency audit: Pending.
+
+Record actual advisory findings and audit date.
+A clean advisory audit is not proof of complete
+application security.
+
+### Database Verification
+
+- Existing migrations verified: Passed.
+- Pending model changes check: Passed.
+- Workspace persistence verified: Passed.
+- Creator owner membership verified: Passed.
+- Initial workspace version verified: Passed.
+
+### Manual Acceptance
+
+| Test                                 | Result |
+| ------------------------------------ | ------ |
+| REG-M01 Cross-account isolation      | Passed |
+| REG-M02 Cross-tab logout             | Passed |
+| REG-M03 Browser history              | Passed |
+| REG-M04 Responsive visual inspection | Passed |
+| REG-M05 Theme consistency            | Passed |
+| REG-M06 Existing module regression   | Passed |
+| REG-M07 Console inspection           | Passed |
+| REG-M08 Database integrity           | Passed |
+
+### Known Limitations
+
+- Workspace listing and switching remain pending.
+- Resource-level tenant authorization is not complete.
+- Workspace creation is not server-side idempotent.
+- Dashboard business data remains demo data.
+- E2E test records are not deleted automatically.
+- Independent CI verification is not established.
+- No line or branch coverage percentage is claimed.
+
+### Final Regression Status
+
+Pending local verification.
