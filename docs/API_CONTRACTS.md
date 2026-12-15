@@ -1389,3 +1389,27 @@ The response body version is retained for
 future concurrency handling.
 
 The workspace creation UI remains unimplemented.
+
+## Workspace Form Validation — Task 25.01.10
+
+The workspace creation form prepares a typed
+CreateWorkspaceRequest only after validation.
+
+The form uses Europe/Istanbul by default
+and offers a limited selection of IANA zones.
+
+Backend validation remains authoritative.
+The frontend does not implement the complete
+server-supported time zone catalog.
+
+Backend validation errors are mapped to
+name and timeZone case-insensitively.
+
+Raw diagnostic messages are not displayed.
+
+Network failures, aborted requests and invalid
+success responses may represent uncertain
+workspace creation outcomes.
+
+The frontend must not automatically retry
+an uncertain creation request.

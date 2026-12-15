@@ -474,3 +474,79 @@ onboarding and layout integration are deferred.
 
 Workspace listing and status endpoints are
 not implemented by this task.
+
+## Task 25.01.10 — Form Validation
+
+### Objective
+
+Implement workspace creation form validation
+and safe request preparation.
+
+### Implemented Files
+
+- workspace-form.ts
+- workspace-form.test.mjs
+- tsconfig.workspace-form-tests.json
+
+### Form Validation
+
+- Workspace name is required.
+- Maximum workspace name length: 120.
+- Reject whitespace-only names.
+- Reject null characters.
+- Validate raw length before normalization.
+- Normalize names and time zones with trim.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+
+### Time Zone Options
+
+The MVP form offers:
+
+- Europe/Istanbul
+- Europe/Berlin
+- Europe/London
+- Asia/Riyadh
+- Asia/Dubai
+- America/New_York
+- UTC
+
+The frontend uses a limited option list.
+Backend time zone validation remains authoritative.
+
+### Request Preparation
+
+A discriminated union represents valid
+and invalid form results.
+
+Only name and timeZone are included in
+the prepared creation request.
+
+### Error Handling
+
+- Case-insensitive mapping of backend field errors.
+- Safe user-facing messages.
+- Unknown fields and raw diagnostic messages ignored.
+- Authentication and permission error handling.
+- Retry-After metadata preserved when available.
+- Rejected and uncertain outcomes distinguished.
+
+Uncertain mutation outcomes must not trigger
+automatic workspace creation retries.
+
+### Testing
+
+- Workspace form tests: 28 test cases.
+- Combined workspace frontend tests: 48 test cases.
+- Isolated form tests: 28/28 passed.
+- Local project tests: Passed.
+- Authentication regression: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+The form UI, submission lifecycle and onboarding
+integration are deferred to subsequent tasks.
+
+No backend changes or new dependencies.
