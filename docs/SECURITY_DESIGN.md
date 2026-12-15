@@ -743,3 +743,33 @@ The source review confirms a server-side session check and a client-side identit
 Unconfirmed users may currently sign in; recovery requires confirmed email. Before enabling real connection or public publishing, enforce the documented email-verification policy. Client-side route guards, BroadcastChannel revalidation and successful `/auth/me` calls do not prove authorization to access another workspace or immediately revoke all sessions. Production readiness remains a separate gate; no paid dependency is authorized by this record.
 
 <!-- task-24.18-final-verification -->
+
+## Workspace Creation Security — Task 25.01.07
+
+Workspace creation requires an authenticated
+ASP.NET Core Identity session and a valid
+antiforgery cookie/request token pair.
+
+The request token must be refreshed after
+authentication.
+
+The user identifier is obtained from the
+authenticated NameIdentifier claim.
+
+Workspace identifiers, creator identity,
+membership roles and initial versions
+are assigned by the server.
+
+The request DTO does not expose these fields.
+Unknown JSON fields are ignored under the
+current serializer configuration.
+
+Automated HTTP tests cover authentication,
+CSRF rejection, session-token mismatch,
+successful creation and overposting.
+
+Workspace responses use Cache-Control: no-store.
+
+These controls protect the workspace creation
+endpoint. They do not establish full tenant
+isolation for future workspace-scoped resources.

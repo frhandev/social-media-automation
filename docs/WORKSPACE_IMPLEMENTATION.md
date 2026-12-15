@@ -300,3 +300,55 @@ Full HTTP authentication, CSRF, overposting
 and persistence verification remain pending.
 
 Frontend integration is not implemented.
+
+## Task 25.01.07 — Authentication, CSRF & API Verification
+
+### Objective
+
+Verify workspace creation through the real
+HTTP authentication and antiforgery pipeline.
+
+### Automated Security Tests
+
+- Anonymous requests are rejected.
+- Invalid authentication cookies are rejected.
+- Missing CSRF tokens are rejected.
+- Invalid CSRF tokens are rejected.
+- Anonymous tokens are rejected after login.
+- Tokens from other sessions are rejected.
+- Authenticated creation returns 201.
+- Overposting cannot override ownership,
+  workspace identifiers, roles or versions.
+
+### Verification
+
+- Authentication uses real Identity sessions.
+- CSRF tokens are refreshed after login.
+- Tests use isolated PostgreSQL containers.
+- Rejected requests do not persist workspace data.
+- Successful requests create an owner membership.
+- Responses are marked Cache-Control: no-store.
+- Successful creation returns ETag "rev-1".
+
+### Testing
+
+- WorkspaceSecurityTests: 8 test cases.
+- Combined workspace tests: 62 test cases.
+- Build: Passed.
+- Security tests: Passed.
+- Workspace regression: Passed.
+
+### Manual Verification
+
+- Request without CSRF: Passed.
+- Authenticated creation: Passed.
+- PostgreSQL persistence: Passed.
+
+### Scope
+
+Detailed HTTP validation and persistence
+failure regression tests are deferred to
+Task 25.01.08.
+
+Tenant-scoped authorization and frontend
+workspace integration remain unimplemented.

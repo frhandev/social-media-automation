@@ -1300,3 +1300,28 @@ workspace details endpoint is implemented.
 
 The endpoint implementation is complete.
 Full HTTP integration verification is pending.
+
+## Workspace Creation Security Verification — Task 25.01.07
+
+The workspace creation authentication flow is:
+
+1. GET /api/v1/auth/csrf
+2. POST /api/v1/auth/login
+3. GET /api/v1/auth/csrf
+4. POST /api/v1/workspaces
+
+The final request requires the authenticated
+session cookie and the refreshed X-CSRF-TOKEN.
+
+Missing or invalid authentication returns 401.
+Authenticated requests with invalid antiforgery
+tokens return 400.
+
+Unknown request properties cannot override
+server-controlled workspace values.
+
+Successful creation returns 201, WorkspaceResponse
+and ETag "rev-1".
+
+HTTP security verification results are recorded
+in WORKSPACE_IMPLEMENTATION.md.
