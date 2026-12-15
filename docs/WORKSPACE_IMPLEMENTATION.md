@@ -189,3 +189,69 @@ contracts in the Application layer.
 
 Workspace services, transactions, HTTP endpoints
 and frontend integration remain unimplemented.
+
+## Task 25.01.05 — Workspace Service & Transaction
+
+### Objective
+
+Implement the workspace creation use case
+and persist workspace and owner membership
+atomically.
+
+### Application Layer
+
+- IWorkspaceService
+- WorkspaceCreationResult
+
+### Infrastructure Layer
+
+- WorkspaceService
+
+### Business Rules
+
+- Reject empty and nonexistent user identifiers.
+- Validate requests before persistence.
+- Normalize workspace names and time zones.
+- Generate workspace identifiers on the server.
+- Assign the creator as the initial owner.
+- Initialize workspace version to 1.
+- Use UTC timestamps.
+- Allow multiple workspaces per user.
+
+### Transaction Strategy
+
+Workspace and owner membership are tracked
+as a single related entity graph.
+
+A single SaveChangesAsync call persists
+both entities using EF Core's default
+transaction behavior.
+
+If membership insertion fails, workspace
+creation must be rolled back.
+
+### Error Handling
+
+- VALIDATION_FAILED for invalid requests.
+- UNAUTHORIZED for invalid user identifiers.
+- Unexpected persistence errors propagate
+  to the caller.
+- CancellationToken is supported.
+
+### Testing
+
+- WorkspaceServiceTests: 8 test cases.
+- Combined workspace tests: 45 test cases.
+- Build: Passed.
+- Service tests: Passed.
+- Workspace regression: Passed.
+- Atomic rollback: Passed.
+
+### Scope
+
+Dependency injection, controller registration,
+HTTP authentication, CSRF verification and
+frontend integration remain unimplemented.
+
+The service requires a trusted user identifier.
+User existence checks are not authentication.

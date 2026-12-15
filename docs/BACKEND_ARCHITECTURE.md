@@ -180,3 +180,32 @@ Sources: [YouTube videos.insert](https://developers.google.com/youtube/data/refe
 - Verify real OAuth and quota/account eligibility, privacy visibility and deployment proxy topology before implementation.
 
 **Design approval gate:** review this document together with [DATABASE_DESIGN.md](DATABASE_DESIGN.md), [API_CONTRACTS.md](API_CONTRACTS.md), and [SECURITY_DESIGN.md](SECURITY_DESIGN.md); do not create a backend project during TASK #22.
+
+## Workspace Service — Task 25.01.05
+
+Workspace creation follows the existing
+Application interface and Infrastructure
+implementation pattern.
+
+### Application
+
+IWorkspaceService defines the workspace
+creation contract.
+
+WorkspaceCreationResult represents successful
+creation and expected business failures.
+
+### Infrastructure
+
+WorkspaceService implements the application
+contract using ApplicationDbContext.
+
+Workspace creation and initial owner membership
+are persisted through a single SaveChangesAsync
+operation.
+
+Application does not depend on Infrastructure.
+
+The implementation is not registered in the
+dependency injection container until the
+controller integration task.
