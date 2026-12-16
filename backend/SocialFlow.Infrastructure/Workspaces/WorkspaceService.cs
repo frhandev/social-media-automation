@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using SocialFlow.Application.Common.DTOs;
 using SocialFlow.Application.Workspaces;
 using SocialFlow.Application.Workspaces.DTOs;
 using SocialFlow.Domain.Workspaces;
@@ -39,31 +40,10 @@ public sealed class WorkspaceService(
 
         if (!isValid)
         {
-            var errors = validationResults
-                .SelectMany(result =>
-                    result.MemberNames
-                        .DefaultIfEmpty("request")
-                        .Select(member => new
-                        {
-                            Member = JsonNamingPolicy
-                                .CamelCase
-                                .ConvertName(member),
-
-                            Message = result.ErrorMessage
-                                ?? "Invalid value."
-                        }))
-                .GroupBy(item => item.Member)
-                .ToDictionary(
-                    group => group.Key,
-                    group => group
-                        .Select(item => item.Message)
-                        .Distinct()
-                        .ToArray());
-
             return new WorkspaceCreationResult(
                 null,
                 "VALIDATION_FAILED",
-                errors);
+                MapValidationErrors(validationResults));
         }
 
         // Verify that the user exists.
@@ -138,6 +118,100 @@ public sealed class WorkspaceService(
             .SingleOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<WorkspaceListResult> ListAsync(
+        Guid userId,
+        WorkspaceListRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        ArgumentNullException.ThrowIfNull(request);
+
+        if (userId == Guid.Empty)
+        {
+            return new WorkspaceListResult(
+                null,
+                "UNAUTHORIZED");
+        }
+
+        // Validate pagination parameters.
+        var validationResults = new List<ValidationResult>();
+
+        var isValid = Validator.TryValidateObject(
+            request,
+            new ValidationContext(request),
+            validationResults,
+            validateAllProperties: true);
+
+        if (!isValid)
+        {
+            return new WorkspaceListResult(
+                null,
+                "VALIDATION_FAILED",
+                MapValidationErrors(validationResults));
+        }
+
+        // Capture the validated pagination parameters.
+        var page = request.Page;
+        var pageSize = request.PageSize;
+
+        var offset = checked((page - 1) * pageSize);
+
+        // Verify that the user exists.
+        var userExists = await db.Users.AnyAsync(
+            user => user.Id == userId,
+            cancellationToken);
+
+        if (!userExists)
+        {
+            return new WorkspaceListResult(
+                null,
+                "UNAUTHORIZED");
+        }
+
+        // Build the membership-scoped query.
+        var query = QueryActiveMemberships(userId);
+
+        // Count eligible workspaces before pagination.
+        var totalItems = await query.CountAsync(
+            cancellationToken);
+
+        // Avoid unnecessary queries for empty pages.
+        if (offset >= totalItems)
+        {
+            var emptyResponse =
+                new PagedResponse<WorkspaceResponse>(
+                    Array.Empty<WorkspaceResponse>(),
+                    page,
+                    pageSize,
+                    totalItems);
+
+            return new WorkspaceListResult(emptyResponse);
+        }
+
+        // Apply deterministic ordering and pagination.
+        var pagedQuery = query
+            .OrderByDescending(member =>
+                member.Workspace.CreatedAtUtc)
+            .ThenByDescending(member =>
+                member.WorkspaceId)
+            .Skip(offset)
+            .Take(pageSize);
+
+        // Project only the requested page.
+        var items = await ProjectWorkspaces(pagedQuery)
+            .ToListAsync(cancellationToken);
+
+        var response =
+            new PagedResponse<WorkspaceResponse>(
+                items,
+                page,
+                pageSize,
+                totalItems);
+
+        return new WorkspaceListResult(response);
+    }
+
     // Build a read-only query scoped to the current user.
     internal IQueryable<WorkspaceMember> QueryActiveMemberships(
         Guid userId)
@@ -167,5 +241,32 @@ public sealed class WorkspaceService(
                         : "member",
                 member.Workspace.Version,
                 member.Workspace.CreatedAtUtc));
+    }
+
+    // Convert validation errors into the API field naming convention.
+    private static IReadOnlyDictionary<string, string[]>
+        MapValidationErrors(
+            IEnumerable<ValidationResult> validationResults)
+    {
+        return validationResults
+            .SelectMany(result =>
+                result.MemberNames
+                    .DefaultIfEmpty("request")
+                    .Select(member => new
+                    {
+                        Member = JsonNamingPolicy
+                            .CamelCase
+                            .ConvertName(member),
+
+                        Message = result.ErrorMessage
+                            ?? "Invalid value."
+                    }))
+            .GroupBy(item => item.Member)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .Select(item => item.Message)
+                    .Distinct()
+                    .ToArray());
     }
 }

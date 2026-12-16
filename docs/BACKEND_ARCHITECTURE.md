@@ -367,3 +367,123 @@ Task 25.02.03 will introduce:
 
 Task 25.02.04 will introduce the HTTP endpoint
 and authentication enforcement.
+
+## Workspace Pagination Service — Task 25.02.03
+
+### Application Contract
+
+IWorkspaceService introduces ListAsync.
+
+The operation accepts:
+
+- Server-verified user identifier.
+- WorkspaceListRequest.
+- CancellationToken.
+
+WorkspaceListResult represents either a
+successful paginated response or an expected
+application failure.
+
+The result wrapper is internal to the
+application service contract and is not the
+public HTTP response body.
+
+### Query Pipeline
+
+```mermaid
+flowchart TD
+    A[ListAsync] --> B[Validate request]
+    B --> C[Verify user existence]
+    C --> D[QueryActiveMemberships]
+    D --> E[CountAsync]
+    E --> F{Offset outside results?}
+    F -->|Yes| G[Empty PagedResponse]
+    F -->|No| H[Deterministic sorting]
+    H --> I[Skip and Take]
+    I --> J[WorkspaceResponse projection]
+    J --> K[ToListAsync]
+    K --> L[PagedResponse]
+    G --> M[WorkspaceListResult]
+    L --> M
+```
+
+### Pagination Strategy
+
+Offset-based pagination is implemented
+inside the Infrastructure layer.
+
+The offset is calculated as:
+
+(page - 1) \* pageSize
+
+The request is validated before offset
+calculation.
+
+Checked integer arithmetic provides
+additional overflow protection.
+
+The total count is calculated from the
+membership-scoped query before pagination.
+
+### Ordering
+
+Workspace results are ordered by:
+
+1. Workspace.CreatedAtUtc DESC.
+2. WorkspaceMember.WorkspaceId DESC.
+
+The unique workspace identifier provides
+a deterministic tie-breaker for equal
+creation timestamps.
+
+### Empty Results
+
+Existing users without eligible memberships
+receive a successful empty paginated response.
+
+Valid out-of-range pages preserve the
+requested pagination parameters.
+
+When the offset is greater than or equal
+to the filtered total count, the service
+returns immediately without executing
+the page materialization query.
+
+### Expected Failures
+
+- UNAUTHORIZED: empty or nonexistent user.
+- VALIDATION_FAILED: invalid pagination.
+
+Validation errors use camelCase field names.
+
+Workspace creation and listing share the
+validation error mapping implementation.
+
+### Consistency and Performance
+
+The count and page queries execute as
+separate database operations.
+
+No snapshot transaction is introduced.
+
+Concurrent membership changes may cause
+pagination metadata and returned items
+to differ temporarily.
+
+Deterministic ordering does not guarantee
+stable pagination across concurrent changes.
+
+Existing database indexes are retained.
+No additional migration is introduced.
+
+### Cancellation
+
+CancellationToken is propagated to all
+asynchronous database operations.
+
+### Deferred Features
+
+HTTP endpoint registration, query string
+binding, authentication enforcement and
+HTTP response mapping remain deferred
+to Task 25.02.04.

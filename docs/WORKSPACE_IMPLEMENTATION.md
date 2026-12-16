@@ -1091,3 +1091,147 @@ No changes to:
 
 Pagination and sorting are deferred to
 Task 25.02.03.
+
+## Task 25.02.03 — Pagination & Sorting
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 001f09c.
+- Task 25.02.02 completed.
+
+### Objective
+
+Complete the application service operation
+for paginated workspace listing.
+
+### Application Layer
+
+Introduced WorkspaceListResult.
+
+Extended IWorkspaceService with ListAsync.
+
+Reused:
+
+- WorkspaceListRequest.
+- WorkspaceResponse.
+- PagedResponse<T>.
+
+### Infrastructure Layer
+
+WorkspaceService.ListAsync implements:
+
+- Request validation.
+- User identity existence verification.
+- Membership-scoped query reuse.
+- Filtered CountAsync.
+- Deterministic ordering.
+- Skip and Take.
+- DTO projection.
+- Asynchronous materialization.
+- Empty page optimization.
+- Cancellation support.
+- Checked offset arithmetic.
+
+The existing validation error mapping
+was extracted into a shared private method.
+
+Workspace creation validation behavior
+is preserved.
+
+### Ordering Rules
+
+Results use:
+
+- CreatedAtUtc descending.
+- WorkspaceId descending.
+
+Equal creation timestamps are resolved
+using the unique workspace identifier.
+
+### Pagination Rules
+
+- Default page: 1.
+- Default page size: 20.
+- Maximum page size: 100.
+- TotalItems is membership scoped.
+- TotalPages is calculated automatically.
+- Empty results use TotalPages = 0.
+- Valid out-of-range pages return no items.
+- Requested page and pageSize are preserved.
+
+### Security
+
+Only active memberships in non-disabled
+workspaces contribute to listing results
+and pagination totals.
+
+Unknown users receive UNAUTHORIZED.
+
+Invalid pagination receives VALIDATION_FAILED.
+
+The service does not trust caller-provided
+workspace identifiers or roles.
+
+HTTP authentication and response mapping
+remain responsibilities of Task 25.02.04.
+
+### Concurrency
+
+CountAsync and ToListAsync use separate
+database statements.
+
+Concurrent data changes may temporarily
+affect count and page consistency.
+
+No snapshot transaction is introduced.
+
+### Automated Integration Tests
+
+WorkspacePaginationTests introduces
+16 test cases covering:
+
+- Default pagination.
+- Deterministic sorting.
+- First, middle and final pages.
+- Out-of-range pages.
+- Membership-scoped results and totals.
+- Existing users without memberships.
+- Invalid identities.
+- Invalid pagination parameters.
+- Offset overflow.
+- Cancellation.
+- Null requests.
+
+The test suite uses isolated PostgreSQL 18
+containers and deterministic workspace IDs.
+
+WorkspaceControllerTests was updated to
+implement the extended service interface
+without modifying existing test behavior.
+
+### Verification
+
+- Backend build: Passed.
+- WorkspacePaginationTests: Passed.
+- WorkspaceControllerTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+Expected workspace regression count: 142.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- Database schema.
+- EF Core configurations.
+- Database migrations.
+- HTTP endpoints.
+- Frontend.
+- Workspace selection.
+- Workspace switching.
+
+Controller and HTTP integration are
+deferred to Task 25.02.04.
