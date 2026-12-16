@@ -1,5 +1,15 @@
 # Frontend Sitemap & User Flow
 
+## Current routing and integration — Task 25.01
+
+Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
+
+The application layout executes `requireSession()` then `requireWorkspace()`. The server fetches `/auth/me` and `/workspaces/status` with selected Identity cookies and `cache: no-store`. Verified membership allows the existing application layout. Verified absence routes to `/workspaces/new`; anonymous identity to `/login`; network, malformed response or unexpected status to `/session-unavailable`. A failed check must not be treated as empty membership. Client navigation may reuse an existing layout, so this is not continuous membership authorization.
+
+`/workspaces/new` sits outside the `(app)` group and requires only a session. The form uses real CSRF-protected creation; success uses fresh Dashboard navigation to recheck membership. No local storage workspace ID or active workspace context is introduced. Unknown creation outcomes lock that form instance, with no automatic POST retry; access verification does not identify the last created workspace.
+
+Current and historical verification evidence: [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+
 ## 1. Purpose
 
 This document defines the initial frontend structure, application routes, navigation model, and primary user flows for the AI-Assisted Multi-Platform Social Media Content Management and Automation System.
@@ -928,37 +938,32 @@ The frontend should follow these principles:
 
 ---
 
-# 23. Initial Route Map
+# 23. Current Route Map
 
 ```text
-/
-│
+/ (public landing)
 ├── login
-│
 ├── register
-│
-└── authenticated application
-    │
+├── forgot-password
+├── reset-password
+├── confirm-email
+├── resend-confirmation
+├── session-unavailable
+├── workspaces/new          (session only; independent layout)
+└── (app)                   (session + active membership)
     ├── dashboard
-    │
     ├── media
-    │
     ├── posts
-    │   │
     │   ├── new
-    │   │
     │   └── [id]
-    │
     ├── calendar
-    │
     ├── social-accounts
-    │
     ├── publishing
-    │
     ├── analytics
-    │
     └── settings
 ```
+
+Route groups do not add URL segments. The initial workspace form is intentionally outside `(app)` to avoid an onboarding redirect loop.
 
 ---
 
@@ -987,7 +992,7 @@ The frontend must not become responsible for critical business rules such as:
 - Duplicate publication prevention
 - Calculating authoritative analytics
 
-Those responsibilities belong to the future ASP.NET Core backend.
+Those responsibilities belong to ASP.NET Core; authentication and workspace foundation are implemented, while the remaining business-module rules are planned.
 
 ---
 

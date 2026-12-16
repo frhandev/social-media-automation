@@ -1,7 +1,34 @@
 # SocialFlow AI — Backend Architecture
 
+## Implemented architecture — Task 25.01
+
+As of 2026-12-15, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
+
+```mermaid
+flowchart TD
+    Browser[Browser] --> Next[Next.js]
+    Next -->|Browser rewrite / server verification| API[SocialFlow.API]
+    API --> App[SocialFlow.Application contracts and DTOs]
+    API --> Infra[SocialFlow.Infrastructure]
+    Infra --> App
+    App --> Domain[SocialFlow.Domain]
+    Infra --> Domain
+    Infra --> Db[ApplicationDbContext]
+    Db --> Pg[(PostgreSQL 18)]
+```
+
+- API: Identity/antiforgery middleware, ProblemDetails, `WorkspacesController` and scoped DI.
+- Application: `IWorkspaceService`, `WorkspaceCreationResult`, `CreateWorkspaceRequest`, `WorkspaceResponse`, `WorkspaceStatusResponse`.
+- Domain: `Workspace`, `WorkspaceMember`, `WorkspaceRole`.
+- Infrastructure: `WorkspaceService`, EF configurations, migrations, `ApplicationDbContext`.
+- Tests: xUnit, WebApplicationFactory and isolated PostgreSQL Testcontainers.
+
+`CreateAsync` validates input and existing user, creates the workspace and initial owner graph, and commits both through a single `SaveChangesAsync`. `GetStatusAsync` projects one boolean existence result for the authenticated user's active memberships; deleted users return no result. Neither method trusts caller-provided workspace roles. `IWorkspaceService` is registered as scoped. Application does not reference Infrastructure.
+
+Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation route requires authentication only. Workspace list, current workspace context, settings/If-Match handling and reusable tenant authorization are not yet implemented. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+
 **Task:** #22 (documentation only) · **Baseline:** `main` `a89903237de5`, inspected 2026-11-11  
-**Status:** proposed; no backend implemented  
+**Status:** Identity, workspace foundation and creation implemented; remaining business modules are design targets.  
 **Companion documents:** [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md) · [Security](SECURITY_DESIGN.md) · [Requirements](PROJECT_REQUIREMENTS.md)
 
 ## 1. Scope and decisions
@@ -176,7 +203,7 @@ Sources: [YouTube videos.insert](https://developers.google.com/youtube/data/refe
 - Decide whether **start upload at scheduled time** meets the product's intended meaning. Exact-time visibility would need a separately tested YouTube-native scheduling approach.
 - Frontend shows a read-only demo workspace: real workspace selection must use server-authorized IDs, not hidden query strings.
 - Existing frontend status unions lack `needs_review`; adapt the UI before live publishing.
-- The current README still says “requirements and frontend planning”; update later, not in documentation-only TASK #22.
+- The README now distinguishes the implemented local milestone from the planned publishing architecture.
 - Verify real OAuth and quota/account eligibility, privacy visibility and deployment proxy topology before implementation.
 
 **Design approval gate:** review this document together with [DATABASE_DESIGN.md](DATABASE_DESIGN.md), [API_CONTRACTS.md](API_CONTRACTS.md), and [SECURITY_DESIGN.md](SECURITY_DESIGN.md); do not create a backend project during TASK #22.
@@ -206,9 +233,7 @@ operation.
 
 Application does not depend on Infrastructure.
 
-The implementation is not registered in the
-dependency injection container until the
-controller integration task.
+At Task 25.01.05 the implementation was not yet registered; scoped registration was added in Task 25.01.06.
 
 ## Workspace Controller Integration — Task 25.01.06
 

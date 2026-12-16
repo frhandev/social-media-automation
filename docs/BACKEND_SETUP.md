@@ -1,5 +1,76 @@
 # SocialFlow AI — Backend Setup
 
+## Current development verification — Task 25.01 (2026-12-15)
+
+Use .NET 10 / EF Core 10, PostgreSQL 18, Node.js 22 or 24 LTS and Next.js 16.5.1. The older task-specific transcripts below retain their original versions and expected counts as historical records. Use this procedure for the current milestone; [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) owns the results and audit evidence.
+
+Stop existing app servers. In `backend`, with Docker Desktop running and the local database/SMTP configured as described below:
+
+```powershell
+docker compose --profile mail up -d
+docker compose --profile mail ps
+dotnet clean SocialFlow.slnx
+dotnet restore SocialFlow.slnx
+dotnet build SocialFlow.slnx --no-restore
+dotnet test SocialFlow.slnx --no-build
+dotnet package list --project SocialFlow.slnx --vulnerable --include-transitive
+dotnet ef migrations list --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+dotnet ef migrations has-pending-model-changes --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+```
+
+Apply existing migrations to the intended development database if needed:
+
+```powershell
+dotnet ef database update --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+```
+
+From `frontend` in another terminal:
+
+```powershell
+npm ci
+npm run test:workspace-unit
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
+npm run lint
+npm run build
+npm audit
+npm audit --omit=dev
+```
+
+Run the API with `dotnet run --project SocialFlow.API --launch-profile http` from `backend`. Run `npm run start` from `frontend` to verify the built app on localhost:3000. Use an isolated local database and Mailpit; never point this stack at production credentials.
+
+### HTTP smoke regression
+
+Clear both credential environment variables for the guest-only run (22 checks). Then run the authenticated sequence twice, with one disposable account with active membership and one without membership (51 checks per account). Do not put real credentials in the repository or logs.
+
+```powershell
+Remove-Item Env:SOCIALFLOW_SMOKE_EMAIL -ErrorAction SilentlyContinue
+Remove-Item Env:SOCIALFLOW_SMOKE_PASSWORD -ErrorAction SilentlyContinue
+npm run test:auth-smoke
+
+# Repeat this block once per account type.
+$env:SOCIALFLOW_SMOKE_EMAIL = Read-Host 'Disposable test email'
+$secret = Read-Host 'Disposable test password' -AsSecureString
+$env:SOCIALFLOW_SMOKE_PASSWORD = [System.Net.NetworkCredential]::new('', $secret).Password
+try {
+    npm run test:auth-smoke
+    if ($LASTEXITCODE -ne 0) { throw 'HTTP smoke test failed' }
+} finally {
+    Remove-Item Env:SOCIALFLOW_SMOKE_EMAIL -ErrorAction SilentlyContinue
+    Remove-Item Env:SOCIALFLOW_SMOKE_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Variable secret -ErrorAction SilentlyContinue
+}
+```
+
+### Playwright browser regression
+
+See [Frontend README](../frontend/README.md) for the seven browser cases and explicit `SOCIALFLOW_E2E_ALLOW_WRITE=1` opt-in. Run on the local stack only, with disposable database records and Mailpit. The E2E suite writes a new account and workspace; it does not clean them up. Never remove persistent Docker volumes merely to troubleshoot migrations.
+
+Local health, build, test and advisory checks are not production deployment or security certification.
+
 This guide describes how to configure, run, and test
 the SocialFlow AI backend and frontend locally.
 
@@ -41,10 +112,10 @@ git clone https://github.com/frhandev/social-media-automation.git
 cd social-media-automation
 ```
 
-While Task 23 is under development, use:
+For the Task 25.01 development baseline, use:
 
 ```powershell
-git switch feature/backend-foundation
+git switch feature/workspace-management
 ```
 
 After the branch is merged, use the main branch.
@@ -1054,7 +1125,7 @@ The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with suppli
 
 **Decision:** Static code review approved for local development; final merge remains conditional on successful local verification and recording its evidence. No production security certification, full browser sign-off or successful deployment is claimed. Task #25 may use the authentication implementation as its development baseline, but do not merge Task #24 before satisfying the final local gate. Record actual counts, failures, skips, warnings, execution date and tested commit; do not replace pending results with assumed passes.
 
-### Final local verification procedure
+### Historical Task 24.18 local verification procedure
 
 Run from the repository root using separate PowerShell terminals. Start Docker Desktop, configure the local database and email settings according to the earlier setup sections, and apply the existing migrations before starting the application. Do not use a real user account or production credentials.
 

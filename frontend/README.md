@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SocialFlow AI — Frontend
 
-## Getting Started
+Next.js App Router application using React, TypeScript, Tailwind CSS v4 and source-based shadcn/ui components. The current dependency baseline is Next.js 16.5.1 and React 19.2.8.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Install Node.js 22 or 24 LTS and npm. Configure and run the ASP.NET Core API, PostgreSQL and local Mailpit according to [Backend Setup](../docs/BACKEND_SETUP.md).
+
+From `frontend`:
+
+```powershell
+npm ci
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+On a fresh setup only, copy `.env.example` to `.env.local` and set:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```dotenv
+BACKEND_ORIGIN=http://127.0.0.1:5233
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Do not overwrite an existing local configuration or commit credentials.
 
-## Learn More
+```powershell
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Open <http://localhost:3000>. The same-origin `/api/v1/*` rewrite forwards browser requests to the configured API. Server-side session and workspace checks use the validated backend origin and forward selected Identity cookies.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Routes and data
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- Public: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/confirm-email`, `/resend-confirmation`, `/session-unavailable`.
+- Authenticated creation: `/workspaces/new`, outside the main application layout.
+- Protected application: `/dashboard`, `/media`, `/posts`, `/posts/new`, `/posts/[id]`, `/calendar`, `/social-accounts`, `/publishing`, `/analytics`, `/settings`.
 
-## Deploy on Vercel
+The main layout requires a verified session and an active workspace membership. A verified user with no active membership is redirected to `/workspaces/new`. Failed verification redirects to `/session-unavailable`. After creation, fresh navigation to Dashboard rechecks membership. Workspace listing/selection, active tenant authorization and real business-module data remain pending. See [Frontend Flow](../docs/FRONTEND_FLOW.md).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Automated tests
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+From `frontend`, with no backend required for logic/API tests:
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
+npm run test:workspace-unit
+npm run lint
+npm run build
+```
+
+The combined workspace logic command runs `test:workspaces`, `test:workspace-forms` and `test:workspace-onboarding`. For a local production frontend build, run `npm run start` after `npm run build`.
+
+### Live browser tests
+
+Run against the local stack at `http://localhost:3000` with an isolated, disposable database and local Mailpit. The E2E suite creates a new account and one real workspace during a full run; test data is not automatically deleted. Mocked failure cases still use real authentication.
+
+```powershell
+npx playwright install chromium
+$env:SOCIALFLOW_E2E_ALLOW_WRITE = "1"
+try {
+    npm run test:workspace-e2e
+    if ($LASTEXITCODE -ne 0) { throw "Workspace browser tests failed" }
+} finally {
+    Remove-Item Env:SOCIALFLOW_E2E_ALLOW_WRITE -ErrorAction SilentlyContinue
+}
+```
+
+Playwright uses one worker, Chromium, no automatic retries and no trace/video/screenshot artifacts. Results are stored under the ignored `build/` directory.
+
+### Live HTTP smoke tests
+
+```powershell
+Remove-Item Env:SOCIALFLOW_SMOKE_EMAIL -ErrorAction SilentlyContinue
+Remove-Item Env:SOCIALFLOW_SMOKE_PASSWORD -ErrorAction SilentlyContinue
+npm run test:auth-smoke
+```
+
+Guest mode expects 22 checks. The authenticated sequence expects 51 checks for each account type (one with and one without active membership). Follow [Backend Setup](../docs/BACKEND_SETUP.md) to set disposable credentials interactively. HTTP smoke does not execute React; the Playwright suite is separate.
+
+## Dependency checks
+
+```powershell
+npm audit
+npm audit --omit=dev
+```
+
+Review changes to both `package.json` and `package-lock.json`. Do not blindly use `npm audit fix --force`. The shadcn CLI is a development dependency; generated UI components remain in source control.
+
+See [Workspace Implementation](../docs/WORKSPACE_IMPLEMENTATION.md) for the latest reported test counts, audit results, limitations and reviewed commits.

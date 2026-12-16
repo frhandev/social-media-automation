@@ -1,5 +1,11 @@
 # SocialFlow AI — Workspace Implementation
 
+## Current milestone — Task 25.01 (2026-12-15)
+
+Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation is Task 25.01.15; final GitHub review is Task 25.01.16. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
+
+The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the latest evidence, use the regression and audit sections of Task 25.01.14. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
+
 ## Task 25.01.01 — Domain Entities & Roles
 
 ### Objective
@@ -624,6 +630,15 @@ Dashboard business data remains demo data.
 Duplicate submission prevention is client-side
 and does not provide server-side idempotency.
 
+### Fix V1 — Creation route and test configuration
+
+Corrective commit: `cbee56d7006bbef00a64579d01e7c9b18a946c19`.
+
+- Moved `/workspaces/new` outside the `(app)` layout to avoid a future onboarding redirect loop.
+- Restored the independent API test compilation and corrected the form/submission test compilation paths.
+- Removed stale build artifacts before rerunning tests; 58/58 workspace frontend tests, lint and build were reported passed.
+- Static corrective review passed. No server-side idempotency was added.
+
 ## Task 25.01.12 — Onboarding Gate & Layout Integration
 
 ### Objective
@@ -683,6 +698,15 @@ Workspace listing, switching, settings and
 tenant-scoped authorization remain deferred.
 
 Dashboard business data remains demo data.
+
+### Fix V1 — Authentication smoke order
+
+Corrective commit: `21f57bd0bca8ff54f8d98e5d8ea46242f05cd035`.
+
+- Fixed the smoke script's premature status request before login.
+- Anonymous and post-logout status checks require `401`.
+- Authenticated status checks run after login; branch by actual membership.
+- Guest and both authenticated flows are included in the final regression record below (22 and 51 checks respectively).
 
 ## Task 25.01.13 — Frontend Automated Tests
 
@@ -792,13 +816,24 @@ Branch: feature/workspace-management
 
 ### Dependency Advisory Audit
 
-- NuGet direct and transitive audit: Pending.
-- npm full dependency audit: Pending.
-- npm production dependency audit: Pending.
+Audit date: 2026-12-15. Local console results supplied by the developer.
 
-Record actual advisory findings and audit date.
-A clean advisory audit is not proof of complete
-application security.
+| Audit | Before remediation | After remediation |
+|---|---|---|
+| NuGet direct and transitive, all five projects | 0 reported | 0 reported; backend dependencies unchanged in Security Fix V1 |
+| npm audit (full) | 23 (14 moderate, 7 high, 2 critical) | 0 reported |
+| npm audit --omit=dev | 17 (8 moderate, 7 high, 2 critical) | 0 reported |
+
+NuGet source: `https://api.nuget.org/v3/index.json`. The supplied command completed restore in 1.3 s and build in 1.5 s; no vulnerable packages were reported for API, Application, Domain, Infrastructure or Tests. Both supplied post-fix npm commands printed `found 0 vulnerabilities`.
+
+### Security Fix V1
+
+Commit: `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06`.
+
+- Updated `next` and `eslint-config-next`: 16.3.7 → 16.5.1.
+- Updated `shadcn`: ^4.21.0 → ^4.24.1 and moved it from production dependencies to development dependencies.
+- Updated the lockfile and transitive dependencies. The redundant direct `playwright` dependency had already been removed in `50284d7`; `@playwright/test` remains.
+- Developer-reported regression results are recorded in the preceding table. Audit findings were resolved according to the supplied post-fix console output. A clean advisory audit is not proof of application security or exploit reachability; independent CI and a penetration test are not claimed.
 
 ### Database Verification
 
@@ -833,4 +868,14 @@ application security.
 
 ### Final Regression Status
 
-Pending local verification.
+Passed — developer-reported local verification and supplied dependency audit output. The workspace suite contains 85 backend cases, 73 frontend logic/API cases and 7 browser cases (165 total); the separate frontend authentication suite contains 220 cases (300 frontend cases including E2E). HTTP smoke (22 + 51 + 51 = 124 checks) and 8 final manual acceptance checks are recorded separately, not added to automated unit/integration test totals. Full backend regression was reported successful, but a fresh total backend test count was not supplied. No skipped-test count or coverage percentage is inferred.
+
+## Task 25.01.15 — Documentation
+
+- Synchronized the two README files, API contracts, current backend architecture, setup procedure, database design, frontend routing and security scope.
+- Preserved the historical task records and planned business-module design.
+- Recorded corrective commits for Tasks 25.01.11 and 25.01.12, final regression results and the Security Fix V1 audit evidence.
+- Requirements and the historical frontend audit remain unchanged.
+- No source-code, migration or dependency changes are introduced by this documentation task.
+
+Final review of the Task 25.01 branch remains Task 25.01.16. The next feature milestone is Task 25.02 (paginated workspace listing).

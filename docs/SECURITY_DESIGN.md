@@ -1,8 +1,28 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
+## Current security scope — Task 25.01 (2026-12-15)
+
+Implemented workspace controls:
+
+- Identity cookie authentication and global antiforgery for unsafe HTTP methods. Create requires a valid authenticated identity and CSRF token; GET status is read-only and does not require CSRF.
+- User identity is taken from authenticated claims and verified against the database. IDs, creator, initial owner role and version are assigned by the server, not accepted from request JSON.
+- Status filters the current user's active memberships and excludes disabled workspaces. It returns one boolean and no other tenant information. Workspace responses use `Cache-Control: no-store`, including failures reaching the workspace-path middleware.
+- Workspace creation validates the DTO, saves both rows atomically and returns sanitized error responses. Existing authentication protections and local rate-limit policies are retained; a dedicated workspace creation quota is not claimed.
+- Server-side onboarding fails closed on verification errors; creation is outside the protected application layout. `ProtectedSessionGate` rechecks client identity and hides/unmounts protected content as appropriate. Cached layouts, browser state and client-side locks do not replace fresh backend resource authorization or server-side idempotency.
+
+### Dependency remediation and verification
+
+Security Fix V1 is recorded in commit `bacb06c`: Next.js and eslint-config-next were updated from 16.3.7 to 16.5.1, shadcn was updated and moved to development dependencies, and transitive dependencies were refreshed. Before/after advisory counts, regression evidence and local test limitations are recorded in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md). Do not duplicate those counts in older historical records.
+
+### Remaining security gates
+
+Workspace listing/selection, reusable membership/role enforcement, selected tenant context and resource-level authorization remain future tasks. No guarantee of cross-tenant isolation for posts/media/publishing is made. Owner membership after creation is implemented; role changes and revocation endpoints are not. Multiple creations are allowed and server-side idempotency is absent. Deployment key persistence, global revocation, distributed rate limiting, trusted proxy policy, real email and platform OAuth/token security require separate verification.
+
+A zero advisory count is a point-in-time dependency check, not a penetration test, reachability analysis, image scan or security certification. Earlier task records and the authorization matrix below describe historical results and future policies unless marked implemented.
+
 **Task:** #22 design baseline. **Baseline:** `main` `a89903237de5`.
 
-**Status:** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
+**Historical status (2026-12-04):** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
 
 Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
 
@@ -177,7 +197,9 @@ JWT in JavaScript-accessible storage increases token theft impact from XSS and c
 
 References: [Microsoft CSRF guidance](https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery?view=aspnetcore-10.0), [Identity](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/identity?view=aspnetcore-10.0), [ProblemDetails](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/error-handling-api?view=aspnetcore-10.0).
 
-## 4. Workspace authorization and access matrix
+## 4. Workspace authorization and access matrix (target policy)
+
+The following matrix describes planned tenant-resource authorization. Current implemented workspace endpoints are creation and status only.
 
 **Server-resolved identity:** verify authenticated `user_id`, then lookup active `WorkspaceMembers(user_id, X-Workspace-Id)` before controller/service accesses data. There is **no** implicit trust in a workspace supplied by a client, a claim that has gone stale, or a post/media ID. Query and mutate with `(workspace_id,id)`; ensure child FKs preserve workspace consistency. On membership revocation, invalidate affected sessions/claims/caches or resolve membership fresh for sensitive operations.
 
