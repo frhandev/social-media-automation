@@ -54,51 +54,51 @@ Task #24.09 (Current User API) is complete. The developer reported local verific
 
 Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP); `Publisher` owner for MVP, potentially extended later; `WS` requires `X-Workspace-Id`; `{id}` UUID.
 
-| HTTP   | Endpoint (prefix `/api/v1`)         | Auth                 | Request DTO / purpose                              | Success                                          | Scope                            |
-| ------ | ----------------------------------- | -------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------- |
-| GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                |
-| POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                |
-| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                |
-| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204 No Content                                   | MVP (implemented)                |
-| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                |
-| POST | `/auth/forgot-password` | Public + CSRF | `ForgotPasswordRequest` | 202 generic acknowledgment | MVP (developer-reported implemented; local tests passed) |
-| POST | `/auth/reset-password` | Public + CSRF | `ResetPasswordRequest` | 204 No Content | MVP (developer-reported implemented; local tests passed) |
-| POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 No Content | MVP (implemented #24.13; static review approved) |
-| POST | `/auth/resend-confirmation` | Public + CSRF | `ResendConfirmationRequest` | 202 generic acknowledgment | MVP (implemented #24.13; static review approved) |
-| GET | `/workspaces` | User | page/pageSize | 200 `Paged<WorkspaceResponse>` | Planned (#25.02) |
-| POST | `/workspaces` | User + CSRF | `CreateWorkspaceRequest` | 201 `WorkspaceResponse` + ETag | Implemented (#25.01) |
-| GET | `/workspaces/status` | User | Active membership existence | 200 `WorkspaceStatusResponse` | Implemented (#25.01.12) |
-| GET | `/workspaces/{id}` | User, member | workspace ID | 200 `WorkspaceResponse` | Planned |
-| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS     | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Later                            |
-| GET    | `/workspaces/{id}/members`          | Owner, WS            | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                            |
-| POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS     | invitation/role DTO                                | 202                                              | Later                            |
-| PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS     | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                            |
-| GET    | `/media`                            | User, WS             | page, status, type, search, sort                   | 200 `Paged<MediaResponse>`                       | MVP                              |
-| POST   | `/media`                            | Publisher + CSRF, WS | streamed multipart `file`                          | 201/202 `MediaResponse`                          | MVP                              |
-| GET    | `/media/{id}`                       | User, WS             | ID                                                 | 200 `MediaResponse`                              | MVP                              |
-| GET    | `/media/{id}/download-url`          | User, WS             | ID                                                 | 200 `{url,expiresAtUtc}` short-lived private URL | MVP                              |
-| DELETE | `/media/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 (eligible only)                              | Later                            |
-| GET    | `/posts`                            | User, WS             | page, search, status, platform, from/to            | 200 `Paged<PostSummaryResponse>`                 | MVP                              |
-| POST   | `/posts`                            | Publisher + CSRF, WS | `CreatePostRequest`                                | 201 `PostDetailResponse`                         | MVP                              |
-| GET    | `/posts/{id}`                       | User, WS             | ID                                                 | 200 `PostDetailResponse`                         | MVP                              |
-| PATCH  | `/posts/{id}`                       | Publisher + CSRF, WS | `UpdatePostRequest`, If-Match                      | 200 `PostDetailResponse`                         | MVP                              |
-| DELETE | `/posts/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 for eligible unsubmitted draft               | Later                            |
-| GET    | `/social-accounts`                  | User, WS             | platform, status                                   | 200 `SocialAccountResponse[]`                    | MVP                              |
-| POST   | `/social-accounts/youtube/connect`  | Owner + CSRF, WS     | `{returnPath}` allowlisted                         | 200 `AuthorizationUrlResponse`                   | MVP                              |
-| GET    | `/integrations/youtube/callback`    | Signed OAuth state   | Google `code,state` or `error,state`               | 303 to allowlisted frontend route                | MVP                              |
-| DELETE | `/social-accounts/{id}`             | Owner + CSRF, WS     | disconnect/revoke                                  | 204                                              | MVP                              |
-| POST   | `/posts/{id}/schedule`              | Publisher + CSRF, WS | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse`                           | MVP                              |
-| POST   | `/posts/{id}/publish`               | Publisher + CSRF, WS | `PublishPostRequest` + If-Match + Idempotency-Key  | 202 `ScheduleResponse`                           | MVP                              |
-| GET    | `/publications`                     | User, WS             | page, postId, platform, status, dateFrom/dateTo    | 200 `Paged<PublicationResponse>`                 | MVP                              |
-| GET    | `/publications/{id}`                | User, WS             | ID                                                 | 200 `PublicationDetailResponse` incl. attempts   | MVP                              |
-| POST   | `/publications/{id}/retry`          | Publisher + CSRF, WS | `RetryPublicationRequest` + Idempotency-Key        | 202 `PublicationResponse`                        | MVP                              |
-| POST   | `/publications/{id}/cancel`         | Publisher + CSRF, WS | `{reason?}` + If-Match                             | 202 `PublicationResponse`                        | MVP                              |
-| PATCH  | `/publications/{id}/schedule`       | Publisher + CSRF, WS | `{scheduledAtUtc}` + If-Match                      | 200 `PublicationResponse`                        | Later                            |
-| GET    | `/analytics/overview`               | User, WS             | from, to, platform                                 | 200 `AnalyticsOverviewResponse`                  | Later                            |
-| GET    | `/analytics/daily`                  | User, WS             | from, to, platform, postId                         | 200 `AnalyticsDailyResponse[]`                   | Later                            |
-| GET    | `/analytics/top-posts`              | User, WS             | from, to, platform, limit<=20                      | 200 `TopPostResponse[]`                          | Later                            |
-| GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                              |
-| GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                              |
+| HTTP   | Endpoint (prefix `/api/v1`)         | Auth                 | Request DTO / purpose                              | Success                                          | Scope                                                    |
+| ------ | ----------------------------------- | -------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
+| GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                                        |
+| POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                                        |
+| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                                        |
+| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204 No Content                                   | MVP (implemented)                                        |
+| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                                        |
+| POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP (developer-reported implemented; local tests passed) |
+| POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204 No Content                                   | MVP (developer-reported implemented; local tests passed) |
+| POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204 No Content                                   | MVP (implemented #24.13; static review approved)         |
+| POST   | `/auth/resend-confirmation`         | Public + CSRF        | `ResendConfirmationRequest`                        | 202 generic acknowledgment                       | MVP (implemented #24.13; static review approved)         |
+| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | Planned (#25.02)                                         |
+| POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
+| GET    | `/workspaces/status`                | User                 | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
+| GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | Planned                                                  |
+| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS     | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Later                                                    |
+| GET    | `/workspaces/{id}/members`          | Owner, WS            | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                                                    |
+| POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS     | invitation/role DTO                                | 202                                              | Later                                                    |
+| PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS     | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                                                    |
+| GET    | `/media`                            | User, WS             | page, status, type, search, sort                   | 200 `Paged<MediaResponse>`                       | MVP                                                      |
+| POST   | `/media`                            | Publisher + CSRF, WS | streamed multipart `file`                          | 201/202 `MediaResponse`                          | MVP                                                      |
+| GET    | `/media/{id}`                       | User, WS             | ID                                                 | 200 `MediaResponse`                              | MVP                                                      |
+| GET    | `/media/{id}/download-url`          | User, WS             | ID                                                 | 200 `{url,expiresAtUtc}` short-lived private URL | MVP                                                      |
+| DELETE | `/media/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 (eligible only)                              | Later                                                    |
+| GET    | `/posts`                            | User, WS             | page, search, status, platform, from/to            | 200 `Paged<PostSummaryResponse>`                 | MVP                                                      |
+| POST   | `/posts`                            | Publisher + CSRF, WS | `CreatePostRequest`                                | 201 `PostDetailResponse`                         | MVP                                                      |
+| GET    | `/posts/{id}`                       | User, WS             | ID                                                 | 200 `PostDetailResponse`                         | MVP                                                      |
+| PATCH  | `/posts/{id}`                       | Publisher + CSRF, WS | `UpdatePostRequest`, If-Match                      | 200 `PostDetailResponse`                         | MVP                                                      |
+| DELETE | `/posts/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 for eligible unsubmitted draft               | Later                                                    |
+| GET    | `/social-accounts`                  | User, WS             | platform, status                                   | 200 `SocialAccountResponse[]`                    | MVP                                                      |
+| POST   | `/social-accounts/youtube/connect`  | Owner + CSRF, WS     | `{returnPath}` allowlisted                         | 200 `AuthorizationUrlResponse`                   | MVP                                                      |
+| GET    | `/integrations/youtube/callback`    | Signed OAuth state   | Google `code,state` or `error,state`               | 303 to allowlisted frontend route                | MVP                                                      |
+| DELETE | `/social-accounts/{id}`             | Owner + CSRF, WS     | disconnect/revoke                                  | 204                                              | MVP                                                      |
+| POST   | `/posts/{id}/schedule`              | Publisher + CSRF, WS | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse`                           | MVP                                                      |
+| POST   | `/posts/{id}/publish`               | Publisher + CSRF, WS | `PublishPostRequest` + If-Match + Idempotency-Key  | 202 `ScheduleResponse`                           | MVP                                                      |
+| GET    | `/publications`                     | User, WS             | page, postId, platform, status, dateFrom/dateTo    | 200 `Paged<PublicationResponse>`                 | MVP                                                      |
+| GET    | `/publications/{id}`                | User, WS             | ID                                                 | 200 `PublicationDetailResponse` incl. attempts   | MVP                                                      |
+| POST   | `/publications/{id}/retry`          | Publisher + CSRF, WS | `RetryPublicationRequest` + Idempotency-Key        | 202 `PublicationResponse`                        | MVP                                                      |
+| POST   | `/publications/{id}/cancel`         | Publisher + CSRF, WS | `{reason?}` + If-Match                             | 202 `PublicationResponse`                        | MVP                                                      |
+| PATCH  | `/publications/{id}/schedule`       | Publisher + CSRF, WS | `{scheduledAtUtc}` + If-Match                      | 200 `PublicationResponse`                        | Later                                                    |
+| GET    | `/analytics/overview`               | User, WS             | from, to, platform                                 | 200 `AnalyticsOverviewResponse`                  | Later                                                    |
+| GET    | `/analytics/daily`                  | User, WS             | from, to, platform, postId                         | 200 `AnalyticsDailyResponse[]`                   | Later                                                    |
+| GET    | `/analytics/top-posts`              | User, WS             | from, to, platform, limit<=20                      | 200 `TopPostResponse[]`                          | Later                                                    |
+| GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                                                      |
+| GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                                                      |
 
 **No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. #24.13 adds local registration confirmation and resend; production mail delivery remains deferred.
 
@@ -106,21 +106,21 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 
 ### Authentication & workspace
 
-| DTO                      | Fields and validation                                                                                                                                                                                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CsrfResponse`           | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
-| `RegisterRequest`        | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
-| `LoginRequest`           | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
-| `UserResponse`           | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
-| `ForgotPasswordRequest` | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified |
-| `ResetPasswordRequest` | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets |
-| `ConfirmEmailRequest` | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token |
-| `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission |
-| `CreateWorkspaceRequest` | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming. |
-| `WorkspaceResponse` | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`. |
-| `WorkspaceStatusResponse` | `hasWorkspace: boolean`; no identifiers or membership list. |
-| `UpdateWorkspaceRequest` | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
-| `MemberResponse`         | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
+| DTO                         | Fields and validation                                                                                                                                                                                                                                                                                                                          |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CsrfResponse`              | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
+| `RegisterRequest`           | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
+| `LoginRequest`              | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
+| `UserResponse`              | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
+| `ForgotPasswordRequest`     | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified                                                                                                                                                                                                                             |
+| `ResetPasswordRequest`      | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets                                                                                                                           |
+| `ConfirmEmailRequest`       | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token                                                                                                                                                                                                   |
+| `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission                                                                                                                                                                                                                                                      |
+| `CreateWorkspaceRequest`    | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
+| `WorkspaceResponse`         | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
+| `WorkspaceStatusResponse`   | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
+| `UpdateWorkspaceRequest`    | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
+| `MemberResponse`            | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
 ### Media, post and content
 
@@ -282,11 +282,11 @@ X-CSRF-TOKEN: <authenticated-request-token>
 
 The endpoint requires a valid Identity authentication cookie and an antiforgery cookie paired with a request token from `GET /api/v1/auth/csrf` while signed in. The example uses production cookie names. The request has no body and requires no workspace header.
 
-| HTTP status | Result |
-| --- | --- |
-| `204 No Content` | Signs out the requesting browser and sends an expiring authentication `Set-Cookie` header. The response has an empty body and no `Location` header. |
-| `400 Bad Request` | Antiforgery validation rejects a missing, invalid, or identity-mismatched token for an authenticated request. The existing sign-in is preserved. |
-| `401 Unauthorized` | The request has no valid authenticated session, including a repeat request after sign-out. The cookie challenge sends no `Location` header. |
+| HTTP status        | Result                                                                                                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `204 No Content`   | Signs out the requesting browser and sends an expiring authentication `Set-Cookie` header. The response has an empty body and no `Location` header. |
+| `400 Bad Request`  | Antiforgery validation rejects a missing, invalid, or identity-mismatched token for an authenticated request. The existing sign-in is preserved.    |
+| `401 Unauthorized` | The request has no valid authenticated session, including a repeat request after sign-out. The cookie challenge sends no `Location` header.         |
 
 `AuthController.Logout` requires `[Authorize]` and is covered by the global MVC antiforgery filter. `AuthenticationService.LogoutAsync` calls ASP.NET Core Identity's `SignInManager.SignOutAsync()`, which causes the cookie handler to expire the application authentication cookie in the response. The logout action uses `ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)`. The auth-path middleware sets `Cache-Control: no-store` on `204`, `400`, and `401` responses that reach it.
 
@@ -321,21 +321,23 @@ X-CSRF-TOKEN: <csrf-token>
 ```
 
 ```json
-{"email":"alex@example.com"}
+{ "email": "alex@example.com" }
 ```
 
 Successful admission returns `202 Accepted` with:
 
 ```json
-{"message":"If the account is eligible, password recovery instructions will be sent."}
+{
+  "message": "If the account is eligible, password recovery instructions will be sent."
+}
 ```
 
-| Status | Meaning |
-| --- | --- |
-| 202 | Uniform acknowledgment for admitted known, unknown and unconfirmed addresses; not proof of mail delivery |
-| 400 | Invalid DTO, malformed request or antiforgery rejection |
-| 429 | `RATE_LIMITED`; IP or normalized-email quota exceeded; `Retry-After` when available |
-| 503 | `EMAIL_DELIVERY_UNAVAILABLE`; email disabled or queue/quotas capacity unavailable |
+| Status | Meaning                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------- |
+| 202    | Uniform acknowledgment for admitted known, unknown and unconfirmed addresses; not proof of mail delivery |
+| 400    | Invalid DTO, malformed request or antiforgery rejection                                                  |
+| 429    | `RATE_LIMITED`; IP or normalized-email quota exceeded; `Retry-After` when available                      |
+| 503    | `EMAIL_DELIVERY_UNAVAILABLE`; email disabled or queue/quotas capacity unavailable                        |
 
 The controller normalizes the email and admits it to a bounded in-process queue without looking up the account or awaiting SMTP. The worker looks up the account in a new dependency injection scope and sends only for an eligible confirmed email. Asynchronous delivery failures do not change the already-issued acknowledgment; they are handled internally. Do not claim successful delivery merely because admission succeeded. Existing, unknown and unconfirmed addresses use the same admission and quota rules.
 
@@ -348,16 +350,20 @@ X-CSRF-TOKEN: <csrf-token>
 ```
 
 ```json
-{"email":"alex@example.com","resetToken":"<base64url-token>","newPassword":"NewSecurePass456!"}
+{
+  "email": "alex@example.com",
+  "resetToken": "<base64url-token>",
+  "newPassword": "NewSecurePass456!"
+}
 ```
 
 The reset token is an Identity Data Protection token encoded as Base64URL for transport, with a dedicated provider (`SocialFlowPasswordReset`) and 30-minute lifetime. The local email link uses the trusted fixed frontend URL `http://localhost:3000/reset-password` with `email` and `resetToken` in its fragment. The URL is not derived from the incoming Host header. Email confirmation uses a separate provider. The #24.16 frontend reset page reads and removes the fragment without application persistence or logging of the token; see the recovery UI section.
 
-| Status | Meaning |
-| --- | --- |
-| 204 | Password changed successfully; no body and no automatic sign-in |
-| 400 | `PASSWORD_RESET_FAILED` for invalid, expired, replayed, cross-account tokens, ineligible accounts or Identity password-policy failures; existing `VALIDATION_FAILED` / `BAD_REQUEST` conventions for DTO/CSRF errors |
-| 429 | `RATE_LIMITED`; reset IP quota exceeded |
+| Status | Meaning                                                                                                                                                                                                              |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 204    | Password changed successfully; no body and no automatic sign-in                                                                                                                                                      |
+| 400    | `PASSWORD_RESET_FAILED` for invalid, expired, replayed, cross-account tokens, ineligible accounts or Identity password-policy failures; existing `VALIDATION_FAILED` / `BAD_REQUEST` conventions for DTO/CSRF errors |
+| 429    | `RATE_LIMITED`; reset IP quota exceeded                                                                                                                                                                              |
 
 `UserManager.ResetPasswordAsync` validates the token, enforces Identity password policy, updates the password hash and security stamp. A previously issued token becomes invalid after a successful change; local tests cover sequential replay and a two-request concurrent reset case. Successful reset does not confirm the address or automatically authenticate the caller. Security-stamp revalidation is not immediate global session revocation.
 
@@ -377,11 +383,11 @@ X-CSRF-TOKEN: <antiforgery-token>
 {"userId":"550e8400-e29b-41d4-a716-446655440000","confirmationToken":"<encoded-token>"}
 ```
 
-| Status | Meaning |
-| --- | --- |
-| 204 | Confirmed successfully, no response body, no automatic authentication |
-| 400 | `EMAIL_CONFIRMATION_FAILED` for invalid, expired, cross-account, wrong-purpose or replayed tokens, missing/ineligible users, or empty UUID; existing validation/CSRF failure conventions also apply |
-| 429 | `RATE_LIMITED` for IP quota exhaustion |
+| Status | Meaning                                                                                                                                                                                             |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 204    | Confirmed successfully, no response body, no automatic authentication                                                                                                                               |
+| 400    | `EMAIL_CONFIRMATION_FAILED` for invalid, expired, cross-account, wrong-purpose or replayed tokens, missing/ineligible users, or empty UUID; existing validation/CSRF failure conventions also apply |
+| 429    | `RATE_LIMITED` for IP quota exhaustion                                                                                                                                                              |
 
 The dedicated Identity Data Protection provider `SocialFlowEmailConfirmation` uses a 24-hour lifetime, independent of the 30-minute password-reset provider. Tokens are Base64URL-encoded for transport. The trusted development URL is `http://localhost:3000/confirm-email#userId=<uuid>&confirmationToken=<encoded-token>`; do not construct it from request Host headers. The client must read and remove the fragment, avoid persistent storage or logging and submit a JSON POST. The #24.16 confirmation page implements this flow with explicit user submission.
 
@@ -398,15 +404,17 @@ X-CSRF-TOKEN: <antiforgery-token>
 ```
 
 ```json
-{"message":"If the account is eligible, email confirmation instructions will be sent."}
+{
+  "message": "If the account is eligible, email confirmation instructions will be sent."
+}
 ```
 
-| Status | Meaning |
-| --- | --- |
-| 202 | Generic acknowledgment for admitted known, unknown and already-confirmed addresses; not a delivery receipt |
-| 400 | DTO or CSRF rejection |
-| 429 | `RATE_LIMITED` for IP or normalized-email quota, with Retry-After when available |
-| 503 | `EMAIL_DELIVERY_UNAVAILABLE` for disabled mail or unavailable bounded admission |
+| Status | Meaning                                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------- |
+| 202    | Generic acknowledgment for admitted known, unknown and already-confirmed addresses; not a delivery receipt |
+| 400    | DTO or CSRF rejection                                                                                      |
+| 429    | `RATE_LIMITED` for IP or normalized-email quota, with Retry-After when available                           |
+| 503    | `EMAIL_DELIVERY_UNAVAILABLE` for disabled mail or unavailable bounded admission                            |
 
 Lookup and SMTP occur asynchronously in a scoped worker. Only existing users with unconfirmed nonblank email are eligible. Registration still returns 201 and does not automatically sign in; after persistence it attempts to enqueue confirmation. If admission is rejected, the account remains created and unconfirmed and the user may request resend later. Delivery failure after acceptance does not change the HTTP response. No durable delivery guarantee is provided.
 
@@ -416,17 +424,17 @@ The shared frontend `auth.ts` adds typed `confirmEmail()` and `resendConfirmatio
 
 `frontend/src/lib/api/auth.ts` exposes the typed browser-side authentication service. `auth-types.ts` contains request and response types and runtime response guards; existing types remain re-exported from `auth.ts` for compatibility.
 
-| Function | HTTP route | Expected success | Return type |
-| --- | --- | --- | --- |
-| `getCsrfToken(signal?)` | GET /auth/csrf | 200 | string |
-| `register(request, signal?)` | POST /auth/register | 201 | UserResponse |
-| `login(request, signal?)` | POST /auth/login | 200 | UserResponse |
-| `getCurrentUser(signal?)` | GET /auth/me | 200; 401 maps to null | UserResponse or null |
-| `logout(signal?)` | POST /auth/logout | 204 | void |
-| `forgotPassword(request, signal?)` | POST /auth/forgot-password | 202 | message acknowledgment |
-| `resetPassword(request, signal?)` | POST /auth/reset-password | 204 | void |
-| `confirmEmail(request, signal?)` | POST /auth/confirm-email | 204 | void |
-| `resendConfirmation(request, signal?)` | POST /auth/resend-confirmation | 202 | message acknowledgment |
+| Function                               | HTTP route                     | Expected success      | Return type            |
+| -------------------------------------- | ------------------------------ | --------------------- | ---------------------- |
+| `getCsrfToken(signal?)`                | GET /auth/csrf                 | 200                   | string                 |
+| `register(request, signal?)`           | POST /auth/register            | 201                   | UserResponse           |
+| `login(request, signal?)`              | POST /auth/login               | 200                   | UserResponse           |
+| `getCurrentUser(signal?)`              | GET /auth/me                   | 200; 401 maps to null | UserResponse or null   |
+| `logout(signal?)`                      | POST /auth/logout              | 204                   | void                   |
+| `forgotPassword(request, signal?)`     | POST /auth/forgot-password     | 202                   | message acknowledgment |
+| `resetPassword(request, signal?)`      | POST /auth/reset-password      | 204                   | void                   |
+| `confirmEmail(request, signal?)`       | POST /auth/confirm-email       | 204                   | void                   |
+| `resendConfirmation(request, signal?)` | POST /auth/resend-confirmation | 202                   | message acknowledgment |
 
 All paths resolve under the existing same-origin `/api/v1` rewrite. The client uses same-origin credentials, no-store and redirect rejection. Every unsafe authentication call obtains a fresh CSRF request token before its POST, sending `X-CSRF-TOKEN`; JSON bodies contain only the contractual fields. Logout has no request body. The client does not read or store the HttpOnly authentication cookie. It does not persist credentials, recovery tokens or CSRF request tokens. There is no automatic retry, refresh-token mechanism or navigation side effect.
 
@@ -440,10 +448,10 @@ Verification: the initial isolated 36/36 frontend result was followed by develop
 
 The existing client components call `login()` and `register()` from the reviewed `auth.ts` service. The visual layout, input components, password visibility controls and primary button style are retained. Forms validate locally before any mutation. Trim the email and full name only; do not trim passwords. Login validates a nonblank password with maximum 128 characters without enforcing registration complexity. Registration enforces full name 1–120 characters, email up to 254 characters, password 12–128 UTF-16 code units and ASCII uppercase/lowercase/digit plus a non-alphanumeric character under Identity’s ASCII classification (outside A–Z, a–z and 0–9), and exact password confirmation. The UI uses the existing dotted-domain email pattern as an additional UX constraint; backend Identity remains authoritative. Only contractual request fields are sent, never `confirmPassword`.
 
-| Form | Successful response | UI result |
-| --- | --- | --- |
-| Login | 200 UserResponse | Clear form state, replace route with fixed `/dashboard`, show fallback Continue link until navigation |
-| Register | 201 UserResponse | Clear form state, show account-created notice and link to `/login`; no automatic login and no claim of guaranteed email delivery |
+| Form     | Successful response | UI result                                                                                                                        |
+| -------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Login    | 200 UserResponse    | Clear form state, replace route with fixed `/dashboard`, show fallback Continue link until navigation                            |
+| Register | 201 UserResponse    | Clear form state, show account-created notice and link to `/login`; no automatic login and no claim of guaranteed email delivery |
 
 For failures, map HTTP status and stable codes to safe messages and map recognized field keys case-insensitively; do not render arbitrary server diagnostic messages. For 429, use the supplied Retry-After seconds (including zero), or a local 30-second fallback if absent/invalid. The countdown is computed from an absolute deadline. This is a UX guard, not server-side enforcement. No automatic mutation retry occurs. 503/network failures allow explicit retry. Duplicate submission is blocked synchronously for the mounted form; completion is terminal, and unmount aborts pending work. Cancellation after dispatch does not prove the server did not commit. The existing demo links remain available until route protection is implemented; visiting the dashboard is not evidence of authentication.
 
@@ -453,12 +461,12 @@ Verification: 37 isolated helper tests passed using Node 22.16.0 and TypeScript 
 
 The four browser routes reuse the approved `auth.ts` API service, the existing AuthLayout and visual styles, and the shared `useAuthSubmission` hook. No backend endpoint, response contract, token lifetime or Identity policy is changed.
 
-| Route | Request body | Success | UI behavior |
-| --- | --- | --- | --- |
-| `/forgot-password` | `email` | 202 | Generic acknowledgment; no account existence or delivery guarantee |
-| `/reset-password` | `email`, `resetToken`, `newPassword` | 204 | Clear password and token state; offer sign-in link |
-| `/confirm-email` | `userId`, `confirmationToken` | 204 | Clear token state; offer sign-in link |
-| `/resend-confirmation` | `email` | 202 | Generic acknowledgment; no account existence or delivery guarantee |
+| Route                  | Request body                         | Success | UI behavior                                                        |
+| ---------------------- | ------------------------------------ | ------- | ------------------------------------------------------------------ |
+| `/forgot-password`     | `email`                              | 202     | Generic acknowledgment; no account existence or delivery guarantee |
+| `/reset-password`      | `email`, `resetToken`, `newPassword` | 204     | Clear password and token state; offer sign-in link                 |
+| `/confirm-email`       | `userId`, `confirmationToken`        | 204     | Clear token state; offer sign-in link                              |
+| `/resend-confirmation` | `email`                              | 202     | Generic acknowledgment; no account existence or delivery guarantee |
 
 Reset links contain `#email=...&resetToken=...`; confirmation links contain `#userId=...&confirmationToken=...`. Read after client hydration, accept only the two required parameter names with exactly one value each, reject query strings, malformed escapes, invalid shapes and excessive lengths. Reset email shape and length are checked; token format is bounded Base64URL and the confirmation user ID is a non-empty UUID. These checks do not verify the token cryptographically. The client replaces the current history entry with the pathname, and refuses submission if cleanup fails. Credentials live only in component memory, not web storage. A reload of the cleaned URL requires reopening the original email link. The new password uses the existing 12–128-character registration policy and exact confirmation; `confirmPassword` is never sent.
 
@@ -470,13 +478,13 @@ Verification: the supplied isolated recovery suite passed 55/55 cases, with 37/3
 
 The root layout mounts one client AuthProvider. A per-provider AuthSessionStore subscribes via `useSyncExternalStore` and exposes `session`, `action`, `signIn`, `signOut`, `refresh` and `notifySessionChanged` through `useAuth()`. No authentication contract or backend code changes are introduced.
 
-| Operation | API contract | Session behavior |
-| --- | --- | --- |
-| Initial restore / refresh | GET `/auth/me` 200 or 401 | 200 -> authenticated; 401 -> anonymous; other errors -> error |
-| Sign in | POST `/auth/login` 200 | Use validated UserResponse; notify other tabs; recheck if invalidated during mutation |
-| Sign out | POST `/auth/logout` 204 | Clear identity; notify other tabs; navigate to fixed `/login` after success |
-| Failed login / logout | Original API error | Preserve the failure for UI; revalidate `/auth/me`; never automatically retry POST |
-| Confirm / reset success | Existing 204 contract | Notify other tabs and recheck current session; no automatic login |
+| Operation                 | API contract              | Session behavior                                                                      |
+| ------------------------- | ------------------------- | ------------------------------------------------------------------------------------- |
+| Initial restore / refresh | GET `/auth/me` 200 or 401 | 200 -> authenticated; 401 -> anonymous; other errors -> error                         |
+| Sign in                   | POST `/auth/login` 200    | Use validated UserResponse; notify other tabs; recheck if invalidated during mutation |
+| Sign out                  | POST `/auth/logout` 204   | Clear identity; notify other tabs; navigate to fixed `/login` after success           |
+| Failed login / logout     | Original API error        | Preserve the failure for UI; revalidate `/auth/me`; never automatically retry POST    |
+| Confirm / reset success   | Existing 204 contract     | Notify other tabs and recheck current session; no automatic login                     |
 
 The four session states are loading, authenticated, anonymous and error. Only authenticated exposes a UserResponse. During a check/mutation, do not show an old identity as current. Ordinary concurrent refreshes share one in-flight promise. An explicit invalidation supersedes a pending check; stale completions cannot publish. Login/logout are mutually exclusive per provider. A check has a 10-second timeout; login/logout use a 20-second abort deadline for responsive browser Fetch. Aborted operations may already have reached the backend.
 
@@ -778,53 +786,53 @@ Retry-After: 43
 
 ### Password recovery request quotas (#24.12)
 
-| Control | Partition | Limit |
-| --- | --- | --- |
-| `auth-forgot-password` | Observed connection IP | 3 requests per fixed hour |
+| Control                | Partition                                     | Limit                                             |
+| ---------------------- | --------------------------------------------- | ------------------------------------------------- |
+| `auth-forgot-password` | Observed connection IP                        | 3 requests per fixed hour                         |
 | Forgot queue admission | Normalized email, keyed by process-local HMAC | 3 admitted requests per hour from first admission |
-| `auth-reset-password` | Observed connection IP | 10 requests per fixed 5 minutes |
+| `auth-reset-password`  | Observed connection IP                        | 10 requests per fixed 5 minutes                   |
 
 The middleware IP quotas count admitted requests even if later validation fails. Email-specific quota is checked only after DTO/CSRF validation and before admission; unknown and unconfirmed email addresses count as well. `PasswordRecoveryQueue` bounds waiting work to 100 entries and tracked email counters to 4096. Disabled mail or exhausted queue/counter capacity returns generic 503; exceeded quota returns 429. No account lookup is needed for admission. All quotas are process-local and reset with restart; observed IP may be a shared proxy address. These are initial MVP limits, not proven production-safe thresholds. No recovery request increments the Identity failed-login counter merely by requesting a reset.
 
 ### Email confirmation request quotas (#24.13)
 
-| Control | Partition | Limit |
-| --- | --- | --- |
-| `auth-confirm-email` | Observed connection IP | 10 requests per fixed 5 minutes |
-| `auth-resend-confirmation` | Observed connection IP | 3 requests per fixed hour |
+| Control                                          | Partition                            | Limit                                         |
+| ------------------------------------------------ | ------------------------------------ | --------------------------------------------- |
+| `auth-confirm-email`                             | Observed connection IP               | 10 requests per fixed 5 minutes               |
+| `auth-resend-confirmation`                       | Observed connection IP               | 3 requests per fixed hour                     |
 | Confirmation queue admission (register + resend) | Normalized email, process-local HMAC | 3 admitted jobs per hour from first admission |
 
 Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses. The two workflows have independent channels, HMAC keys and counters. Middleware IP admission precedes MVC DTO/CSRF validation; the email quota counts admitted queue jobs, including registration's initial message and unknown or confirmed addresses. A pre-registration request can exhaust the confirmation quota temporarily. The standard `429 RATE_LIMITED` response uses `Retry-After` in positive seconds when available; unavailable admission returns `503 EMAIL_DELIVERY_UNAVAILABLE`. The original registration contract remains 201 even if its initial email cannot be queued. All quotas are process-local and observed IP can be a shared proxy address; production limits and abuse monitoring require validation.
 
 ### Standard endpoint-specific errors
 
-| Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                                                                                                                             |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Auth | 400 malformed/CSRF (`BAD_REQUEST`), invalid DTO (`VALIDATION_FAILED`), invalid/ineligible reset (`PASSWORD_RESET_FAILED`) or confirmation (`EMAIL_CONFIRMATION_FAILED`); 401 `INVALID_CREDENTIALS`/`UNAUTHORIZED`; 403 when authorization requires; 409 `EMAIL_ALREADY_EXISTS`; 429 `RATE_LIMITED`; 503 recovery/confirmation admission unavailable (`EMAIL_DELIVERY_UNAVAILABLE`) |
-| Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                                                                                                                                           |
-| Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                                                                                                                                        |
-| Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                                                                                                                                           |
-| YouTube OAuth    | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code                                                                                                                                                                              |
-| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable                                                                                                                                                                                                      |
-| Retry/cancel     | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified                                                                                                                                                                                                                                                                                   |
-| Analytics        | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are _not mapped_ yet                                                                                                                                                                                                                                                                |
+| Group            | Validation / expected failure codes                                                                                                                                                                                                                                                                                                                                                |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth             | 400 malformed/CSRF (`BAD_REQUEST`), invalid DTO (`VALIDATION_FAILED`), invalid/ineligible reset (`PASSWORD_RESET_FAILED`) or confirmation (`EMAIL_CONFIRMATION_FAILED`); 401 `INVALID_CREDENTIALS`/`UNAUTHORIZED`; 403 when authorization requires; 409 `EMAIL_ALREADY_EXISTS`; 429 `RATE_LIMITED`; 503 recovery/confirmation admission unavailable (`EMAIL_DELIVERY_UNAVAILABLE`) |
+| Workspace        | 400/422 invalid name/timezone, 401/403 unauthorized, 404 nonexistent, 409 policy conflict, 412 version conflict, 428 missing If-Match                                                                                                                                                                                                                                              |
+| Media            | 400/422 malformed, 403 tenant denial, 404 unseen ID, 413 too large, 415 unsupported media, 409 referenced asset, 503 storage unavailable                                                                                                                                                                                                                                           |
+| Posts            | 422 invalid fields/provider content, 404 foreign/missing ID, 409 invalid workflow transition, 412 stale version, 428 missing If-Match                                                                                                                                                                                                                                              |
+| YouTube OAuth    | 400 invalid/consumed state, 401 absent/expired user session, 403 wrong workspace/actor, 409 duplicate connected account, 422 insufficient scope, 502 provider exchange error; callback redirects to safe UI with opaque error code                                                                                                                                                 |
+| Schedule/publish | 422 unready media/unconnected channel/missing content/past time; 403 missing publisher role; 409 already scheduled or idempotency mismatch; 412/428 revision; 429 quota/rate policy; 503 queue unavailable                                                                                                                                                                         |
+| Retry/cancel     | 409 wrong state, `needs_review` unresolved, or in-flight cancellation; 404 tenant isolation; 412/428 revision where specified                                                                                                                                                                                                                                                      |
+| Analytics        | 400 invalid dates, 404 foreign ID, 422 period too broad, 503 integration unavailable; unsupported/not-implemented endpoints are _not mapped_ yet                                                                                                                                                                                                                                   |
 
 **Status conventions:** `400` malformed JSON/format, invalid registration/login fields or missing/invalid CSRF; `401` invalid credentials or missing/invalid auth; `403` denied workspace/role; `404` missing/foreign resource; `409` business/state/idempotency conflict; `412` stale ETag; `413` file too large; `415` unsupported media; `422` valid JSON but invalid business fields; `428` precondition required; `429` rate limited; `500` unexpected internal error; `502/503/504` upstream/service unavailable. `Retry-After` accompanies applicable 429/503 responses.
 
 ## 6. Filtering and Next.js screen mapping
 
-| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                |
-| -------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Landing / Register / Login / Forgot password | `/auth/*` | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 integrates recovery and confirmation forms; #24.17 adds shared session state and real account display; #24.18 supplies protected routes pending verification |
-| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                   |
-| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                        |
-| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                          |
-| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                                                                                                       |
-| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                                                                                                          |
-| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                  |
-| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                           |
-| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                            |
-| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Current user endpoint implemented; profile UI integration and member management deferred                                                                                                                             |
+| Current UI screen                            | Planned API resource                                                               | Notes                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Landing / Register / Login / Forgot password | `/auth/*`                                                                          | CSRF, Register, Login, Current User, Logout, recovery and confirmation APIs implemented locally; typed API helpers available; #24.15 adds login/register form wiring; #24.16 integrates recovery and confirmation forms; #24.17 adds shared session state and real account display; #24.18 supplies protected routes pending verification |
+| Dashboard                                    | `/posts` aggregate by **post**, `/publications` by publication, `/social-accounts` | Never display 13 publications as 13 posts; upcoming only scheduled future instants                                                                                                                                                                                                                                                        |
+| Media                                        | `/media` and `/media/{id}`                                                         | Wait for `ready`, disable selection otherwise                                                                                                                                                                                                                                                                                             |
+| Posts & post details                         | `/posts`, `/posts/{id}`                                                            | Use derived display status, show nested publication history                                                                                                                                                                                                                                                                               |
+| Create Post wizard                           | `POST /posts`, `PATCH /posts/{id}`, `/schedule` or `/publish`                      | One final approval; idempotency required; no fake save success                                                                                                                                                                                                                                                                            |
+| Calendar                                     | `/publications?dateFrom=...&dateTo=...&status=scheduled` or posts projection       | Show past history accurately; timezone resolved server-side                                                                                                                                                                                                                                                                               |
+| Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                                                                                                                                       |
+| Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                                                                                                                                                |
+| Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                                                                                                                                                 |
+| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Current user endpoint implemented; profile UI integration and member management deferred                                                                                                                                                                                                                                                  |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
@@ -838,11 +846,11 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 
 **Developer-reported local verification on 2026-12-02 (through #24.09):**
 
-| Run                                      |       Total | Passed | Failed | Skipped | Test duration |
-| ---------------------------------------- | ----------: | -----: | -----: | ------: | ------------: |
-| Initial full suite, before fixes         |          27 |     24 |      3 |       0 |         38.2s |
-| Targeted current-user suite, after fixes |           5 |      5 |      0 |       0 |         15.9s |
-| Final regression suite, after fixes      |          27 |     27 |      0 |       0 |         40.5s |
+| Run                                      | Total | Passed | Failed | Skipped | Test duration |
+| ---------------------------------------- | ----: | -----: | -----: | ------: | ------------: |
+| Initial full suite, before fixes         |    27 |     24 |      3 |       0 |         38.2s |
+| Targeted current-user suite, after fixes |     5 |      5 |      0 |       0 |         15.9s |
+| Final regression suite, after fixes      |    27 |     27 |      0 |       0 |         40.5s |
 
 ```text
 Test summary: total: 5, failed: 0, succeeded: 5, skipped: 0, duration: 15.9s
@@ -860,10 +868,10 @@ CI verification is unconfirmed. The targeted build reported one warning. Its tex
 
 **Earlier developer-reported local verification for #24.10 (2026-12-02)**
 
-| Run | Passed / total | Failed | Skipped | Test duration | Build and test command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Targeted logout integration tests | 7/7 | 0 | 0 | 23.2s | 25.2s |
-| Full backend regression | 34/34 | 0 | 0 | 55.2s | 55.5s |
+| Run                               | Passed / total | Failed | Skipped | Test duration | Build and test command duration |
+| --------------------------------- | -------------: | -----: | ------: | ------------: | ------------------------------: |
+| Targeted logout integration tests |            7/7 |      0 |       0 |         23.2s |                           25.2s |
+| Full backend regression           |          34/34 |      0 |       0 |         55.2s |                           55.5s |
 
 Frontend ESLint, TypeScript type checking, and the Next.js production build all passed. These results were reported by the developer from local runs. CI verification is unconfirmed.
 
@@ -871,10 +879,10 @@ Frontend ESLint, TypeScript type checking, and the Next.js production build all 
 
 The developer reported a successful build server shutdown followed by sequential clean (1.2s), restore (0.8s), and non-incremental build (7.3s). The build reported zero errors and zero warnings.
 
-| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Targeted logout integration tests | 7/7 | 0 | 0 | 25.7s | 26.0s |
-| Full backend regression | 34/34 | 0 | 0 | 52.5s | 52.8s |
+| Run                               | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --------------------------------- | -------------: | -----: | ------: | ------------: | ---------------: |
+| Targeted logout integration tests |            7/7 |      0 |       0 |         25.7s |            26.0s |
+| Full backend regression           |          34/34 |      0 |       0 |         52.5s |            52.8s |
 
 **xUnit2031 resolved locally.** In the reviewed test commit, the login cookie assertion in `Login_ValidCredentials_CreatesSession` passed a LINQ `Where` result to `Assert.Single`. Source inspection confirmed that the corrected `LoginTests.cs` passes the predicate directly to the `Assert.Single` overload. The final local non-incremental build reported zero warnings. [xUnit2031 rule](https://xunit.net/xunit.analyzers/rules/xUnit2031)
 
@@ -886,11 +894,11 @@ These are developer-reported local results. Independent CI verification remains 
 
 Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
 
-| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial email integration tests | 5/6 | 1 | 0 | 4.8s | 5.1s |
-| Email integration tests after fix | 6/6 | 0 | 0 | 3.9s | 4.2s |
-| Full backend regression after fix | 40/40 | 0 | 0 | 62.1s | 62.5s |
+| Run                               | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --------------------------------- | -------------: | -----: | ------: | ------------: | ---------------: |
+| Initial email integration tests   |            5/6 |      1 |       0 |          4.8s |             5.1s |
+| Email integration tests after fix |            6/6 |      0 |       0 |          3.9s |             4.2s |
+| Full backend regression after fix |          40/40 |      0 |       0 |         62.1s |            62.5s |
 
 The initial restore completed in 0.7s (command completed in 0.8s). The initial backend build succeeded in 2.3s with no warnings or errors shown in the supplied build output. Six email tests were discovered. The initial failure was `Email_EnabledInProduction_RejectsConfiguration`, which did not throw the expected `OptionsValidationException`. The corrected source registers the development-only validation rule, passes the actual environment flag, and asserts the expected validation failure message. The subsequent six-test and full-suite runs passed. The precise cause of the initial failure was not established from the earlier local source.
 
@@ -910,14 +918,14 @@ Static review of `1905296a25c70cfd8e56a03165cca75895266789` confirmed that the c
 
 The developer initially reported 40/40 tests passing in 58.0s (58.3s command duration) and an empty filtered test-discovery output after the corrective commit. Git confirmed a clean working tree at `1905296`, and the local source contained seven email `[Fact]` methods. Sequential clean (1.3s), restore (0.8s; 0.9s command duration) and non-incremental build (7.6s) succeeded. Explicit discovery against `SocialFlow.Tests/SocialFlow.Tests.csproj` then listed all 41 test cases, including seven email cases. The cause of the earlier discovery discrepancy was not conclusively established.
 
-| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| In-flight caller cancellation test | 1/1 | 0 | 0 | 1.4s | 1.8s |
-| Email integration tests before readiness correction | 7/7 | 0 | 0 | 4.6s | 4.9s |
-| Full regression before readiness correction | 40/41 | 1 | 0 | 58.8s | 59.2s |
-| Email integration tests after readiness correction | 7/7 | 0 | 0 | 5.8s | 6.2s |
-| Full regression after readiness correction, run 1 | 41/41 | 0 | 0 | 52.3s | 52.6s |
-| Full regression after readiness correction, run 2 | 41/41 | 0 | 0 | 54.1s | 54.5s |
+| Run                                                 | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --------------------------------------------------- | -------------: | -----: | ------: | ------------: | ---------------: |
+| In-flight caller cancellation test                  |            1/1 |      0 |       0 |          1.4s |             1.8s |
+| Email integration tests before readiness correction |            7/7 |      0 |       0 |          4.6s |             4.9s |
+| Full regression before readiness correction         |          40/41 |      1 |       0 |         58.8s |            59.2s |
+| Email integration tests after readiness correction  |            7/7 |      0 |       0 |          5.8s |             6.2s |
+| Full regression after readiness correction, run 1   |          41/41 |      0 |       0 |         52.3s |            52.6s |
+| Full regression after readiness correction, run 2   |          41/41 |      0 |       0 |         54.1s |            54.5s |
 
 The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
 
@@ -927,43 +935,43 @@ Final local verification for #24.11 is complete. The above results are developer
 
 The 17 discovered and passing cases in `PasswordRecoveryTests` are:
 
-| # | Test / case | Expected coverage |
-| ---: | --- | --- |
-| 1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse` | Generic acknowledgment and eligible-account mail capture |
-| 2 | `Forgot_InvalidEmail_ReturnsBadRequest` | DTO validation |
-| 3 | `Forgot_WithoutCsrf_ReturnsBadRequest` | Missing antiforgery token |
-| 4 | `Forgot_DisabledEmail_ReturnsUnavailable` | Uniform service-unavailable response |
-| 5 | `Forgot_IpQuota_ReturnsTooManyRequests` | Observed-IP quota |
-| 6 | `Forgot_AccountQuota_LimitsNormalizedEmail` | Independent queue-level normalized-email quota |
-| 7 | `Forgot_DeliveryFailure_WorkerContinues` | Worker continues after simulated delivery failure |
-| 8 | `Reset_ValidToken_ChangesPassword` | Password change, old login rejected, new login works; no automatic sign-in |
-| 9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected |
-| 10 | Same theory (unknown account) | Unknown account rejected |
-| 11 | Same theory (different account) | Cross-account token rejected |
-| 12 | `Reset_ExpiredToken_ReturnsBadRequest` | Simulated token expiration |
-| 13 | `Reset_WeakPassword_ReturnsBadRequest` | Identity password policy |
-| 14 | `Reset_ReusedToken_ReturnsBadRequest` | Sequential replay rejected |
-| 15 | `Reset_WithoutCsrf_ReturnsBadRequest` | Missing CSRF rejected |
-| 16 | `Reset_Quota_ReturnsTooManyRequests` | Reset endpoint quota |
-| 17 | `Reset_UnconfirmedUser_IsRejected` | Confirmed-email eligibility |
+|   # | Test / case                                                     | Expected coverage                                                          |
+| --: | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+|   1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse`       | Generic acknowledgment and eligible-account mail capture                   |
+|   2 | `Forgot_InvalidEmail_ReturnsBadRequest`                         | DTO validation                                                             |
+|   3 | `Forgot_WithoutCsrf_ReturnsBadRequest`                          | Missing antiforgery token                                                  |
+|   4 | `Forgot_DisabledEmail_ReturnsUnavailable`                       | Uniform service-unavailable response                                       |
+|   5 | `Forgot_IpQuota_ReturnsTooManyRequests`                         | Observed-IP quota                                                          |
+|   6 | `Forgot_AccountQuota_LimitsNormalizedEmail`                     | Independent queue-level normalized-email quota                             |
+|   7 | `Forgot_DeliveryFailure_WorkerContinues`                        | Worker continues after simulated delivery failure                          |
+|   8 | `Reset_ValidToken_ChangesPassword`                              | Password change, old login rejected, new login works; no automatic sign-in |
+|   9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected                                                     |
+|  10 | Same theory (unknown account)                                   | Unknown account rejected                                                   |
+|  11 | Same theory (different account)                                 | Cross-account token rejected                                               |
+|  12 | `Reset_ExpiredToken_ReturnsBadRequest`                          | Simulated token expiration                                                 |
+|  13 | `Reset_WeakPassword_ReturnsBadRequest`                          | Identity password policy                                                   |
+|  14 | `Reset_ReusedToken_ReturnsBadRequest`                           | Sequential replay rejected                                                 |
+|  15 | `Reset_WithoutCsrf_ReturnsBadRequest`                           | Missing CSRF rejected                                                      |
+|  16 | `Reset_Quota_ReturnsTooManyRequests`                            | Reset endpoint quota                                                       |
+|  17 | `Reset_UnconfirmedUser_IsRejected`                              | Confirmed-email eligibility                                                |
 
 Coverage descriptions reflect the supplied implementation plan and discovered test names; final review must verify the actual assertions. Expiration is simulated, not a 30-minute wall-clock test. The normalized-email quota case is a direct queue test, not an end-to-end multi-IP test. Sequential replay coverage does not establish concurrent-reset behavior or immediate revocation of all existing sessions.
 
 Developer-reported local verification on 2026-12-03:
 
-| Operation | Result | Test / operation duration | Command duration |
-| --- | --- | ---: | ---: |
-| Build-server shutdown | MSBuild and VB/C# compiler servers shut down | — | — |
-| Clean | Successful | — | 1.3s |
-| Restore | Successful | 0.8s | 0.9s |
-| Non-incremental backend build | Successful, all five projects | — | 7.9s |
-| Explicit test discovery | 58 cases, including 17 recovery cases | 0.8s | 1.2s |
-| Targeted PasswordRecoveryTests | 17/17 passed; 0 failed; 0 skipped | 49.0s | 49.4s |
-| Full backend regression | 58/58 passed; 0 failed; 0 skipped | 65.9s | 66.3s |
-| Frontend ESLint (`npm run lint`) | Reported successful | — | — |
-| Frontend TypeScript (`npx tsc --noEmit`) | Reported successful | — | — |
-| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries | — | — |
-| Manual verification | Reported successful by developer | — | — |
+| Operation                                   | Result                                       | Test / operation duration | Command duration |
+| ------------------------------------------- | -------------------------------------------- | ------------------------: | ---------------: |
+| Build-server shutdown                       | MSBuild and VB/C# compiler servers shut down |                         — |                — |
+| Clean                                       | Successful                                   |                         — |             1.3s |
+| Restore                                     | Successful                                   |                      0.8s |             0.9s |
+| Non-incremental backend build               | Successful, all five projects                |                         — |             7.9s |
+| Explicit test discovery                     | 58 cases, including 17 recovery cases        |                      0.8s |             1.2s |
+| Targeted PasswordRecoveryTests              | 17/17 passed; 0 failed; 0 skipped            |                     49.0s |            49.4s |
+| Full backend regression                     | 58/58 passed; 0 failed; 0 skipped            |                     65.9s |            66.3s |
+| Frontend ESLint (`npm run lint`)            | Reported successful                          |                         — |                — |
+| Frontend TypeScript (`npx tsc --noEmit`)    | Reported successful                          |                         — |                — |
+| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries  |                         — |                — |
+| Manual verification                         | Reported successful by developer             |                         — |                — |
 
 No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
 
@@ -978,21 +986,21 @@ Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed th
 
 The developer reports implementing these corrections and passing the following additional cases:
 
-| # | Test / case | Expected coverage |
-| ---: | --- | --- |
-| 18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address |
-| 19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address) | Same HTTP quota contract for a nonexistent account |
-| 20 | `Reset_ConcurrentRequests_OnlyOneSucceeds` | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
+|   # | Test / case                                                         | Expected coverage                                                                                                                              |
+| --: | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+|  18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address                               |
+|  19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address)  | Same HTTP quota contract for a nonexistent account                                                                                             |
+|  20 | `Reset_ConcurrentRequests_OnlyOneSucceeds`                          | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
 
 The account-quota HTTP tests prefill the queue directly before making HTTP requests to isolate the per-email rejection branch from the IP quota. They do not establish behavior for distinct real network clients. The concurrent reset test exercises two simultaneous submissions; it does not force overlap at a specific database write or prove all race conditions impossible.
 
-| Corrective verification | Result | Test / operation duration | Command duration |
-| --- | --- | ---: | ---: |
-| Backend build | Successful; all five projects | — | 8.0s |
-| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped | 13.7s | 14.2s |
-| Targeted PasswordRecoveryTests | 20/20 passed; 0 failed; 0 skipped | 59.6s | 60.1s |
-| Full backend regression | 61/61 passed; 0 failed; 0 skipped | 79.9s | 80.3s |
-| NuGet vulnerability audit | No vulnerable packages reported for any of the five projects against the current sources | Restore 0.7s | 0.8s |
+| Corrective verification           | Result                                                                                   | Test / operation duration | Command duration |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------: | ---------------: |
+| Backend build                     | Successful; all five projects                                                            |                         — |             8.0s |
+| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped                                                          |                     13.7s |            14.2s |
+| Targeted PasswordRecoveryTests    | 20/20 passed; 0 failed; 0 skipped                                                        |                     59.6s |            60.1s |
+| Full backend regression           | 61/61 passed; 0 failed; 0 skipped                                                        |                     79.9s |            80.3s |
+| NuGet vulnerability audit         | No vulnerable packages reported for any of the five projects against the current sources |              Restore 0.7s |             0.8s |
 
 Audit command: `dotnet list package --vulnerable --include-transitive`. Sources reported: `https://api.nuget.org/v3/index.json` and `C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\`. The output lists SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests as having no vulnerable packages given the current sources. This is a point-in-time advisory check of direct and transitive packages, not proof that all dependencies or application code are vulnerability-free.
 
@@ -1006,34 +1014,34 @@ The corrective results are developer-reported local evidence, not independently 
 
 The previous approved backend baseline was 61 cases. The developer reported a successful initial non-incremental build (8.1s), explicit discovery of 82 cases including 21 confirmation cases (test discovery 0.9s; command 1.2s), and the following execution history:
 
-| Verification | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial confirmation suite | 17/21 | 4 | 0 | 52.4s | 52.8s |
-| After subject correction | 17/21 | 4 | 0 | 52.8s | 53.2s |
-| Four previously failing cases after corrective changes | 4/4 | 0 | 0 | 15.0s | 15.4s |
-| Final confirmation suite | 21/21 | 0 | 0 | 49.8s | 50.2s |
-| Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
-| Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
+| Verification                                           | Passed / total | Failed | Skipped | Test duration | Command duration |
+| ------------------------------------------------------ | -------------: | -----: | ------: | ------------: | ---------------: |
+| Initial confirmation suite                             |          17/21 |      4 |       0 |         52.4s |            52.8s |
+| After subject correction                               |          17/21 |      4 |       0 |         52.8s |            53.2s |
+| Four previously failing cases after corrective changes |            4/4 |      0 |       0 |         15.0s |            15.4s |
+| Final confirmation suite                               |          21/21 |      0 |       0 |         49.8s |            50.2s |
+| Password recovery regression                           |          20/20 |      0 |       0 |         48.4s |            48.8s |
+| Full backend regression                                |          82/82 |      0 |       0 |         77.6s |            78.0s |
 
 **Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source passed final static review at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes were confirmed by that review.
 
-| # | Test / case | Verified behavior by reported passing suite |
-| ---: | --- | --- |
-| 1 | `Register_QueuesConfirmationAndCanConfirm` | 201, captured confirmation link, 204, no automatic login, recovery eligibility |
-| 2 | `Register_DisabledEmail_StillCreatesUser` | Account created without mail, remains unconfirmed |
-| 3 | `Resend_AccountsReceiveSameResponse` | Identical admitted responses; only eligible account receives message |
-| 4 | `Resend_DisabledEmail_ReturnsUnavailable` | Generic 503 |
-| 5 | `Resend_IpQuota_ReturnsTooManyRequests` | IP quota rejection and Retry-After |
-| 6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address) | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
-| 8 | `Resend_DeliveryFailure_WorkerContinues` | Later message captured after simulated failure |
-| 9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change |
-| 13 | `Confirm_ExpiredToken_ReturnsBadRequest` | Configured 24-hour lifetime checked; expiry simulated in isolated host |
-| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend) | 400 |
-| 16 | `Confirm_IpQuota_ReturnsTooManyRequests` | 429 after ten attempts |
-| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email) | 400 |
-| 19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds` | One 204 and one 400 in two submitted requests |
-| 20 | `Reset_ConfirmationToken_IsRejected` | Confirmation token cannot reset password |
-| 21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected` | Used and older links rejected after confirmation |
+|     # | Test / case                                                                                                 | Verified behavior by reported passing suite                                                               |
+| ----: | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+|     1 | `Register_QueuesConfirmationAndCanConfirm`                                                                  | 201, captured confirmation link, 204, no automatic login, recovery eligibility                            |
+|     2 | `Register_DisabledEmail_StillCreatesUser`                                                                   | Account created without mail, remains unconfirmed                                                         |
+|     3 | `Resend_AccountsReceiveSameResponse`                                                                        | Identical admitted responses; only eligible account receives message                                      |
+|     4 | `Resend_DisabledEmail_ReturnsUnavailable`                                                                   | Generic 503                                                                                               |
+|     5 | `Resend_IpQuota_ReturnsTooManyRequests`                                                                     | IP quota rejection and Retry-After                                                                        |
+|   6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address)                               | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
+|     8 | `Resend_DeliveryFailure_WorkerContinues`                                                                    | Later message captured after simulated failure                                                            |
+|  9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change                                                                 |
+|    13 | `Confirm_ExpiredToken_ReturnsBadRequest`                                                                    | Configured 24-hour lifetime checked; expiry simulated in isolated host                                    |
+| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend)                                          | 400                                                                                                       |
+|    16 | `Confirm_IpQuota_ReturnsTooManyRequests`                                                                    | 429 after ten attempts                                                                                    |
+| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email)                             | 400                                                                                                       |
+|    19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds`                                                                | One 204 and one 400 in two submitted requests                                                             |
+|    20 | `Reset_ConfirmationToken_IsRejected`                                                                        | Confirmation token cannot reset password                                                                  |
+|    21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected`                                                    | Used and older links rejected after confirmation                                                          |
 
 The tests use actual Identity and isolated PostgreSQL with captured email, not real mailbox delivery. Account-quota tests prefill the queue to isolate the controller branch; they do not simulate distinct real network clients. The concurrency test does not force simultaneous database writes or prove all races impossible. No dedicated malformed UTF-8 or worker shutdown logging assertion is claimed. Existing SMTP tests continue to cover isolated Mailpit.
 
@@ -1091,30 +1099,30 @@ These historical results are from the developer's local test output supplied for
 
 The implementation and test source at `2e4db94ccb4455329e328a171898071147099c62` passed static review within the task scope. No backend source files or dependency manifests for backend packages were changed. The earlier isolated 36/36 result (Node 22.16.0, TypeScript 5.8.3) is historical evidence, not a statement of the developer's local tool versions.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 132.8412ms (test runner) |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production build — compilation | Successful | 1452ms |
-| Build TypeScript checking | Successful | 2.6s |
-| Page-data collection | Successful | 2.4s |
-| Static generation | 13/13 | 692ms |
-| Page optimization | Successful | 22ms |
-| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped | 78.7s tests; 79.6s command |
+| Project-local verification                         | Result                                             |                   Duration |
+| -------------------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                                | 36/36 passed; 0 failed, cancelled, skipped or todo |   132.8412ms (test runner) |
+| `npm run lint`                                     | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                                 | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production build — compilation      | Successful                                         |                     1452ms |
+| Build TypeScript checking                          | Successful                                         |                       2.6s |
+| Page-data collection                               | Successful                                         |                       2.4s |
+| Static generation                                  | 13/13                                              |                      692ms |
+| Page optimization                                  | Successful                                         |                       22ms |
+| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped                  | 78.7s tests; 79.6s command |
 
 Total automated cases: 118/118 across two separate suites (36 frontend + 82 backend). The manual smoke-test observations below are not included in this count. No fresh dependency advisory audit was supplied for #24.14; the earlier #24.13 backend audit remains historical evidence only.
 
 Browser/Next.js rewrite smoke test (supplied console screenshot, local origin `http://localhost:3000`):
 
-| Operation | Expected | Observed |
-| --- | ---: | ---: |
-| Register | 201 | 201 |
-| Current user before login | 401 | 401 |
-| Login | 200 | 200 |
-| Current user after login | 200 | 200 |
-| Logout | 204 | 204 |
-| Current user after logout | 401 | 401 |
+| Operation                 | Expected | Observed |
+| ------------------------- | -------: | -------: |
+| Register                  |      201 |      201 |
+| Current user before login |      401 |      401 |
+| Login                     |      200 |      200 |
+| Current user after login  |      200 |      200 |
+| Logout                    |      204 |      204 |
+| Current user after logout |      401 |      401 |
 
 The two 401 console entries are expected. These observations support the local browser/proxy cookie-session lifecycle and the CSRF-protected POST sequence. The manual console script uses fetch directly, not the exported auth service or UI forms. The mock-based frontend suite verifies the service contract but does not establish real-browser integration of the forms. Full cookie-attribute inspection, concurrent first-time CSRF acquisition and overlapping identity changes, user-facing cooldowns, production topology and server-side route protection are not established by this evidence. Abort cancels the client operation, not necessarily a committed server-side mutation. No automatic mutation retry is introduced.
 
@@ -1128,18 +1136,18 @@ The local execution logs were developer-supplied. The reviewed commit had no ret
 
 Static review of the implementation at `0f68d55d839bf3b01aca96b35089bf0496a11553` found no blocking code issues within the task scope. Existing AuthLayout, input components, password visibility controls, headings and primary button style are retained in source; exact visual equivalence was not independently inspected. The original implementation commit includes the temporary documentation updater rather than updated Markdown files; this documentation update records the actual results.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 128.6443ms |
-| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 104.1258ms |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production build — compilation | Successful | 1331ms |
-| Build TypeScript checking | Successful | 2.3s |
-| Page-data collection | Successful | 2.2s |
-| Static generation | 13/13 | 746ms |
-| Page optimization | Successful | 23ms |
-| Full backend regression | 82/82 passed; 0 failed or skipped | 74.6s tests; 75.0s command |
+| Project-local verification                    | Result                                             |                   Duration |
+| --------------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                           | 36/36 passed; 0 failed, cancelled, skipped or todo |                 128.6443ms |
+| `npm run test:auth-forms`                     | 37/37 passed; 0 failed, cancelled, skipped or todo |                 104.1258ms |
+| `npm run lint`                                | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                            | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful                                         |                     1331ms |
+| Build TypeScript checking                     | Successful                                         |                       2.3s |
+| Page-data collection                          | Successful                                         |                       2.2s |
+| Static generation                             | 13/13                                              |                      746ms |
+| Page optimization                             | Successful                                         |                       23ms |
+| Full backend regression                       | 82/82 passed; 0 failed or skipped                  | 74.6s tests; 75.0s command |
 
 Total: 155/155 automated cases across three suites (73 frontend, 82 backend). The earlier isolated 37-case result remains historical evidence; it does not establish the developer's local tool versions. The frontend helper tests exercise pure validation, fixed error mapping, cooldown calculation, and the synchronous submission gate, not mounted React components. No new dependency or backend source changes were introduced by the reviewed commit. No fresh dependency advisory audit was supplied.
 
@@ -1155,19 +1163,19 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 
 Static source review of the implementation at `9c4518ecf512962ba056710190a2eed612a76565` found no blocking issues within the reviewed scope. The previous approved documentation baseline is `37074ecb25185003ca834c27dfd01acb89effa37`. The commit introduces browser recovery/confirmation routes, shared components, the recovery-link hook, fragment validation, safe error mapping and tests. The reset and confirmation pages declare `no-referrer` and noindex/nofollow metadata. No backend source or new dependency changes were introduced by this commit. Exact visual equivalence and full browser lifecycle behavior were not independently inspected.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 147.6986ms |
-| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 105.3533ms |
-| `npm run test:auth-recovery` | 55/55 passed; 0 failed, cancelled, skipped or todo | 151.6235ms |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production compilation | Successful | 2.6s |
-| Build TypeScript checking | Successful | 4.1s |
-| Page-data collection | Successful | 1666ms |
-| Static generation | 16/16 | 930ms |
-| Page optimization | Successful | 15ms |
-| Full backend regression | 82/82 passed; 0 failed or skipped | 74.4s tests; 74.9s command |
+| Project-local verification            | Result                                             |                   Duration |
+| ------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                   | 36/36 passed; 0 failed, cancelled, skipped or todo |                 147.6986ms |
+| `npm run test:auth-forms`             | 37/37 passed; 0 failed, cancelled, skipped or todo |                 105.3533ms |
+| `npm run test:auth-recovery`          | 55/55 passed; 0 failed, cancelled, skipped or todo |                 151.6235ms |
+| `npm run lint`                        | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                    | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production compilation | Successful                                         |                       2.6s |
+| Build TypeScript checking             | Successful                                         |                       4.1s |
+| Page-data collection                  | Successful                                         |                     1666ms |
+| Static generation                     | 16/16                                              |                      930ms |
+| Page optimization                     | Successful                                         |                       15ms |
+| Full backend regression               | 82/82 passed; 0 failed or skipped                  | 74.4s tests; 74.9s command |
 
 Total: 210/210 automated cases across four suites (128 frontend, 82 backend). The 55 new cases cover 30 fragment parser cases, 8 URL cleanup cases, 11 validation/error mapping cases and 6 API workflow/submission guard cases. These frontend tests exercise pure helpers, simulated location/history and mocked Fetch, not mounted React components or actual browser navigation. The isolated fixture results remain historical evidence, not a statement of the developer's local tool versions. The production build lists `/forgot-password`, `/reset-password`, `/confirm-email` and `/resend-confirmation` as static routes; no live HTTP behavior is established by the build alone.
 
@@ -1183,23 +1191,23 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 
 Implementation commit `7d64700b6bac74ea5a0519f89d4873f8c9f6499d` initially omitted seven integration files. Corrective commit `956bda33332f19c5b819d21c1bc189f3175d7d46` supplies the root AuthProvider mount, dashboard header, SettingsPage integration, reset/confirmation session-change callbacks, npm test script and AuthLayout label. It removes the unused dashboard `user` and sidebar `LogOut` imports. Corrective static review confirms these integrations are present. No backend implementation change or new dependency is required.
 
-| Developer-local verification | Result | Recorded duration |
-| --- | --- | --- |
-| Auth API | 36/36 | 157.963 ms |
-| Auth form helpers | 37/37 | 102.6518 ms |
-| Auth recovery | 55/55 | 144.4944 ms |
-| Auth session controller | 39/39 | 175.4994 ms |
-| Frontend total | 167/167; no failures, cancellations or skips | Not separately measured |
-| ESLint, initial run | 0 errors, 2 warnings | Not supplied |
+| Developer-local verification | Result                                                   | Recorded duration             |
+| ---------------------------- | -------------------------------------------------------- | ----------------------------- |
+| Auth API                     | 36/36                                                    | 157.963 ms                    |
+| Auth form helpers            | 37/37                                                    | 102.6518 ms                   |
+| Auth recovery                | 55/55                                                    | 144.4944 ms                   |
+| Auth session controller      | 39/39                                                    | 175.4994 ms                   |
+| Frontend total               | 167/167; no failures, cancellations or skips             | Not separately measured       |
+| ESLint, initial run          | 0 errors, 2 warnings                                     | Not supplied                  |
 | ESLint, corrective follow-up | Both unused imports removed; developer reports checks OK | Fresh transcript not supplied |
-| TypeScript | Successful | Not supplied |
-| Next.js 16.3.7 compilation | Successful | 3.5 s |
-| Build TypeScript phase | Successful | 4.3 s |
-| Page data collection | Successful | 2.1 s |
-| Static generation | 16/16 | 732 ms |
-| Page optimization | Successful | 24 ms |
-| Backend regression | Developer reports OK; previous baseline 82/82 | Fresh log not supplied |
-| Manual browser checks | Developer reports OK | No per-case evidence supplied |
+| TypeScript                   | Successful                                               | Not supplied                  |
+| Next.js 16.3.7 compilation   | Successful                                               | 3.5 s                         |
+| Build TypeScript phase       | Successful                                               | 4.3 s                         |
+| Page data collection         | Successful                                               | 2.1 s                         |
+| Static generation            | 16/16                                                    | 732 ms                        |
+| Page optimization            | Successful                                               | 24 ms                         |
+| Backend regression           | Developer reports OK; previous baseline 82/82            | Fresh log not supplied        |
+| Manual browser checks        | Developer reports OK                                     | No per-case evidence supplied |
 
 The combined suite contains 249 cases (167 frontend and 82 backend baseline); this is not a newly supplied detailed 249/249 run. The 39 session tests exercise injected APIs and simulated notification callbacks, not mounted React or real browser tabs. Independent CI is unconfirmed (no combined status entries or workflow runs were returned). No fresh dependency audit or independent visual verification was supplied.
 
@@ -1213,27 +1221,27 @@ The combined suite contains 249 cases (167 frontend and 82 backend baseline); th
 
 **Reviewed revision:** `7df909bf495d4e59be64d793a5e5cd15ab93afb1` (`feature/authentication`). The branch was 34 commits ahead and 0 behind `main` at review time. Integrated static review is accepted within the local development scope. The developer declared Task #24 complete; that declaration does not independently establish individual test outcomes.
 
-| Automated suite | Cases | Latest available evidence |
-| --- | ---: | --- |
-| Frontend auth API | 36 | 36/36 in isolated #24.18 fixture |
-| Frontend auth form helpers | 37 | 37/37 in isolated #24.18 fixture |
-| Frontend recovery helpers | 55 | 55/55 in isolated #24.18 fixture |
-| Frontend session controller | 39 | 39/39 in isolated #24.18 fixture |
-| Frontend protected-route helpers | 53 | 53/53 in isolated #24.18 fixture |
-| Backend regression | 82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
-| Combined expected suite | 302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result** |
+| Automated suite                  | Cases | Latest available evidence                                                                                                         |
+| -------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend auth API                |    36 | 36/36 in isolated #24.18 fixture                                                                                                  |
+| Frontend auth form helpers       |    37 | 37/37 in isolated #24.18 fixture                                                                                                  |
+| Frontend recovery helpers        |    55 | 55/55 in isolated #24.18 fixture                                                                                                  |
+| Frontend session controller      |    39 | 39/39 in isolated #24.18 fixture                                                                                                  |
+| Frontend protected-route helpers |    53 | 53/53 in isolated #24.18 fixture                                                                                                  |
+| Backend regression               |    82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
+| Combined expected suite          |   302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result**                                                               |
 
 The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with supplied source and mocked Fetch. It does not establish the developer's installed tool versions, integrated build success or real browser behavior. Historical verification remains in the preceding records.
 
-| Final gate for the reviewed revision | Recorded result |
-| --- | --- |
-| Project-local five frontend test scripts | Pending — fresh output not supplied |
-| Backend build and full regression | Pending — fresh output not supplied |
-| ESLint / TypeScript / Next.js production build | Pending — fresh output not supplied |
-| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied |
-| Manual browser and Mailpit regression | Pending — no #24.18 per-check outcome supplied |
-| Dependency advisory audit | Pending — no fresh audit supplied |
-| Independent CI | No GitHub check runs returned for reviewed commit |
+| Final gate for the reviewed revision                 | Recorded result                                   |
+| ---------------------------------------------------- | ------------------------------------------------- |
+| Project-local five frontend test scripts             | Pending — fresh output not supplied               |
+| Backend build and full regression                    | Pending — fresh output not supplied               |
+| ESLint / TypeScript / Next.js production build       | Pending — fresh output not supplied               |
+| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied            |
+| Manual browser and Mailpit regression                | Pending — no #24.18 per-check outcome supplied    |
+| Dependency advisory audit                            | Pending — no fresh audit supplied                 |
+| Independent CI                                       | No GitHub check runs returned for reviewed commit |
 
 **Decision:** Static code review approved for local development; final merge remains conditional on successful local verification and recording its evidence. No production security certification, full browser sign-off or successful deployment is claimed. Task #25 may use the authentication implementation as its development baseline, but do not merge Task #24 before satisfying the final local gate. Record actual counts, failures, skips, warnings, execution date and tested commit; do not replace pending results with assumed passes.
 
@@ -1241,13 +1249,13 @@ The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with suppli
 
 No new public authentication endpoints or authentication DTOs are introduced by #24.18. Existing `/api/v1/auth/me` remains authoritative for current-user resolution.
 
-| Server verification result | Navigation / handling |
-| --- | --- |
-| No valid ticket or upstream 401 | Fixed `/login` destination |
-| 200 application/json with validated user DTO and nonempty identity | Permit protected route; bind server payload to verified user ID |
-| Network error, unexpected status/DTO, redirect or deadline exceeded | Fixed `/session-unavailable` destination; fail closed |
-| Client session no longer authenticated | Withhold protected content and navigate to `/login` |
-| Client identity differs from verified server identity | Withhold previous identity's content and reload |
+| Server verification result                                          | Navigation / handling                                           |
+| ------------------------------------------------------------------- | --------------------------------------------------------------- |
+| No valid ticket or upstream 401                                     | Fixed `/login` destination                                      |
+| 200 application/json with validated user DTO and nonempty identity  | Permit protected route; bind server payload to verified user ID |
+| Network error, unexpected status/DTO, redirect or deadline exceeded | Fixed `/session-unavailable` destination; fail closed           |
+| Client session no longer authenticated                              | Withhold protected content and navigate to `/login`             |
+| Client identity differs from verified server identity               | Withhold previous identity's content and reload                 |
 
 The reviewed server helper forwards only allowlisted Identity ticket cookies (including chunked ticket cookies) to the configured `BACKEND_ORIGIN`, uses `cache: "no-store"`, rejects redirects, and applies an eight-second verification deadline. The protected App Router layout and protected pages use server-side verification. The client gate revalidates session state and does not replace backend authorization. Successful login/logout navigate to fixed internal routes; untrusted return URLs are not used.
 
@@ -1441,7 +1449,7 @@ Successful response: HTTP 200.
 Response body:
 
 {
-  "hasWorkspace": true
+"hasWorkspace": true
 }
 
 hasWorkspace is true when the authenticated user
@@ -1460,3 +1468,125 @@ membership lists or information about other users.
 This endpoint is intended for onboarding only.
 It does not replace the paginated workspace list
 or tenant-scoped authorization.
+
+## Workspace Listing Contract — Task 25.02.01
+
+### Status
+
+Application-layer DTOs are introduced for the
+planned paginated workspace listing endpoint.
+
+The query service, database pagination and
+HTTP endpoint are not implemented in this task.
+
+### Endpoint
+
+GET /api/v1/workspaces?page=1&pageSize=20
+
+### Authentication and Security
+
+- Identity authentication is required.
+- CSRF is not required for this read-only request.
+- X-Workspace-Id is not required.
+- User identity must be obtained from the
+  authenticated server-side principal.
+- Revoked memberships must be excluded.
+- Disabled workspaces must be excluded.
+- Pagination totals must be scoped to the
+  authenticated user's eligible memberships.
+- Responses must use Cache-Control: no-store.
+
+### Pagination Request
+
+WorkspaceListRequest:
+
+| Field    | Type | Default | Validation  |
+| -------- | ---- | ------- | ----------- |
+| page     | int  | 1       | Minimum 1   |
+| pageSize | int  | 20      | Range 1-100 |
+
+The pagination offset is calculated as:
+
+(page - 1) \* pageSize
+
+The request is invalid when the calculated
+offset exceeds Int32.MaxValue.
+
+Offset validation uses Int64 arithmetic to
+prevent integer overflow during validation.
+
+Malformed integer query parameters must be
+rejected by ASP.NET Core model binding.
+
+### Pagination Response
+
+PagedResponse<WorkspaceResponse> exposes:
+
+- items
+- page
+- pageSize
+- totalItems
+- totalPages
+
+The existing six-field WorkspaceResponse
+contract is reused without modification.
+
+Example:
+
+```json
+{
+  "items": [
+    {
+      "id": "f1b10111-98af-4a30-8629-9ed99c2ea111",
+      "name": "Creator Studio",
+      "timeZone": "Europe/Istanbul",
+      "currentUserRole": "owner",
+      "version": 1,
+      "createdAtUtc": "2026-12-16T09:00:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+### Sorting
+
+Results must be ordered by:
+
+1. createdAtUtc DESC
+2. id DESC
+
+The secondary ordering provides a deterministic
+tie-breaker for equal creation timestamps.
+
+### Empty Pages
+
+Users without eligible workspaces receive:
+
+```json
+{
+  "items": [],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 0,
+  "totalPages": 0
+}
+```
+
+A valid page beyond the available range
+returns HTTP 200 with an empty items array.
+
+The requested page and pageSize are preserved.
+
+### Expected HTTP Responses
+
+- 200: Paginated workspace response.
+- 400: Invalid pagination parameters.
+- 401: Missing or invalid authenticated identity.
+- 500: Unexpected sanitized server error.
+
+HTTP integration and enforcement are deferred
+to Task 25.02.04.

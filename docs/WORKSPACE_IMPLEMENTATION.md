@@ -879,3 +879,100 @@ Passed — developer-reported local verification and supplied dependency audit o
 - No source-code, migration or dependency changes are introduced by this documentation task.
 
 Final review of the Task 25.01 branch remains Task 25.01.16. The next feature milestone is Task 25.02 (paginated workspace listing).
+
+## Task 25.02.01 — Listing API Contract & DTOs
+
+### Baseline
+
+- Main commit: b3bfafc.
+- Workspace foundation PR #19 merged.
+- Feature branch: feature/workspace-listing.
+
+### Objective
+
+Define the application-layer contracts required
+for authenticated paginated workspace listing.
+
+### Application Contracts
+
+New DTOs:
+
+- WorkspaceListRequest
+- PagedResponse<T>
+
+The existing WorkspaceResponse is reused
+without modification.
+
+### Validation Rules
+
+- Default page: 1.
+- Default page size: 20.
+- Minimum page: 1.
+- Page size range: 1-100.
+- Pagination offset must not exceed Int32.MaxValue.
+- Offset validation uses Int64 arithmetic.
+- Response metadata must contain positive
+  page and pageSize values.
+- TotalItems must be non-negative.
+- Items must not be null.
+
+### Pagination Metadata
+
+TotalPages is calculated automatically
+from TotalItems and PageSize.
+
+Empty result sets use TotalPages = 0.
+
+Valid out-of-range pages preserve the requested
+page number and return an empty items collection.
+
+PagedResponse<T> is reusable across application
+modules.
+
+### Security Design
+
+Future query execution must scope workspace
+visibility and pagination totals to the
+authenticated user's active memberships.
+
+Revoked memberships and disabled workspaces
+must be excluded.
+
+No database authorization or HTTP enforcement
+is introduced by this DTO-only task.
+
+### Automated Tests
+
+WorkspaceListDtoTests defines 33 test cases
+covering:
+
+- Default pagination.
+- Valid and invalid page values.
+- Valid and invalid page sizes.
+- Pagination offset overflow.
+- Total page calculations.
+- Empty result sets.
+- Invalid response metadata.
+- Null item collections.
+- JSON serialization contract.
+
+### Verification
+
+- Application build: Passed.
+- WorkspaceListDtoTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- EF Core configurations.
+- Database migrations.
+- Authentication.
+- Existing workspace creation contracts.
+- Frontend.
+
+Workspace query implementation is deferred
+to Task 25.02.02.
