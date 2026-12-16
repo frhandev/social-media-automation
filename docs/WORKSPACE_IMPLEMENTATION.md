@@ -1588,15 +1588,23 @@ verification.
 
 ### Project-local Verification
 
-- Workspace API tests: Pending local verification.
-- Workspace regression: Pending local verification.
-- Authentication regression: Pending local verification.
-- ESLint: Pending local verification.
-- TypeScript type-check: Pending local verification.
-- Next.js production build: Pending local verification.
+- Workspace API tests: Passed.
+- Workspace regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript type-check: Passed.
+- Next.js production build: Passed.
+
+Verification date: 2026-12-16.
+
+All project-local verification and acceptance
+criteria were reported successful by the developer.
 
 Expected workspace API test count: 45.
 Expected workspace frontend regression count: 98.
+
+Independent GitHub Actions verification
+was not available.
 
 ### Scope
 
