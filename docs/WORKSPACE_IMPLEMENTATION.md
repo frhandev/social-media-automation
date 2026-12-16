@@ -1620,3 +1620,197 @@ No changes to:
 - Dependencies.
 
 Workspace Listing UI is deferred to Task 25.02.06.
+
+## Task 25.02.06 — Workspace Listing UI
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: ce09085.
+- Task 25.02.05 approved.
+- Typed workspace listing API client implemented.
+
+### Objective
+
+Implement the workspace listing presentation
+without introducing live listing API integration.
+
+### Route
+
+Added /workspaces outside the main application
+layout.
+
+The page requires authentication through
+requireSession and ProtectedSessionGate.
+
+An existing workspace is not required.
+
+Existing onboarding behavior remains unchanged.
+
+### Components
+
+Introduced:
+
+- WorkspaceCard.
+- WorkspaceListingView.
+- WorkspaceListingPreview.
+
+WorkspaceListingView is controlled through
+response data and pagination callbacks.
+
+WorkspaceListingPreview owns temporary
+pagination state and local fixture data.
+
+WorkspaceCard is a reusable presentation
+component.
+
+### Presentation Helpers
+
+Added workspace-listing.ts.
+
+The module defines:
+
+- Workspace role presentation.
+- Supported page size options.
+- UTC creation-date formatting.
+- Pagination control availability.
+- Pagination summary formatting.
+
+### Preview Fixtures
+
+Added workspace-listing-preview.ts.
+
+The temporary fixture contains eight workspaces
+using the existing WorkspaceResponse contract.
+
+The preview paginator reuses existing
+pagination request normalization.
+
+The preview defaults to six items per page.
+
+The backend default page size remains twenty.
+
+### Design
+
+Existing shared components and semantic
+design tokens are reused.
+
+The listing supports responsive one-, two-
+and three-column card layouts.
+
+Workspace names, roles, time zones and
+creation dates are displayed.
+
+Preview data is clearly identified as sample
+data.
+
+### Security and Integration Boundary
+
+The route is protected by existing
+authentication infrastructure.
+
+Workspace role badges are informational.
+
+No workspace selection, switching or tenant
+context is introduced.
+
+The listing endpoint is not called.
+
+The existing create workspace route remains
+available.
+
+No backend or authentication configuration
+changes are introduced.
+
+### Automated Tests
+
+Added workspace-listing-ui.test.mjs.
+
+The suite contains 16 logic test cases covering:
+
+- Fixture integrity.
+- Default pagination.
+- First and final pages.
+- Page-size changes.
+- Empty fixtures.
+- Out-of-range pages.
+- Invalid pagination.
+- Original fixture preservation.
+- Role presentation.
+- UTC date formatting.
+- Pagination control availability.
+- Count and item summary differences.
+
+Added tsconfig.workspace-listing-ui-tests.json.
+
+The test:workspace-listing-ui command is
+included in test:workspace-unit.
+
+### Isolated Verification
+
+An isolated TypeScript compilation and logic
+test execution was performed using recreated
+copies of the proposed helpers, fixtures and
+the existing pagination normalization logic.
+
+- TypeScript compilation: Passed.
+- New logic tests: 16/16 passed.
+- Failed: 0.
+- Skipped: 0.
+
+Environment:
+
+- Node.js 22.16.0.
+- TypeScript 5.8.3.
+
+This isolated verification does not establish
+successful React rendering, a full Next.js
+build or project-local regression results.
+
+### Project-local Verification
+
+- Listing UI logic tests: Pending.
+- Workspace API regression: Pending.
+- Workspace unit regression: Pending.
+- Authentication regression: Pending.
+- ESLint: Pending.
+- TypeScript type-check: Pending.
+- Next.js production build: Pending.
+
+Expected new logic tests: 16.
+Expected workspace frontend suite: 114.
+
+### Manual Acceptance
+
+| ID        | Scenario                  | Result  |
+| --------- | ------------------------- | ------- |
+| WL-UI-M01 | Authenticated route       | Pending |
+| WL-UI-M02 | Anonymous access          | Pending |
+| WL-UI-M03 | Initial fixture rendering | Pending |
+| WL-UI-M04 | Role badges               | Pending |
+| WL-UI-M05 | Workspace metadata        | Pending |
+| WL-UI-M06 | Next page                 | Pending |
+| WL-UI-M07 | Previous page             | Pending |
+| WL-UI-M08 | Page-size change          | Pending |
+| WL-UI-M09 | Responsive layout         | Pending |
+| WL-UI-M10 | Keyboard accessibility    | Pending |
+| WL-UI-M11 | Create workspace link     | Pending |
+| WL-UI-M12 | No live listing requests  | Pending |
+
+### Scope
+
+No changes to:
+
+- Backend.
+- Database.
+- Workspace listing API client.
+- Authentication configuration.
+- Existing onboarding gate.
+- Global stylesheet.
+- Shared component implementations.
+- Sidebar navigation.
+- Dependencies or lockfile.
+- Workspace selection and switching.
+
+Live data and server-side pagination integration
+remain deferred to Task 25.02.07.

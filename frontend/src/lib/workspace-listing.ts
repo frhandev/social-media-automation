@@ -1,0 +1,49 @@
+import type {
+  WorkspaceListResponse,
+  WorkspaceRole,
+} from "./api/workspace-types";
+
+export const WORKSPACE_PAGE_SIZES = [6, 12, 20, 50, 100] as const;
+
+export const WORKSPACE_ROLE_PRESENTATION = {
+  owner: {
+    label: "Owner",
+    variant: "ink",
+  },
+  admin: {
+    label: "Admin",
+    variant: "info",
+  },
+  member: {
+    label: "Member",
+    variant: "outline",
+  },
+} as const satisfies Record<
+  WorkspaceRole,
+  {
+    label: string;
+    variant: "ink" | "info" | "outline";
+  }
+>;
+
+const createdAtFormatter = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatWorkspaceCreatedAt(value: string): string {
+  return createdAtFormatter.format(new Date(value));
+}
+
+export function getWorkspacePaginationState(response: WorkspaceListResponse) {
+  const { items, page, totalItems, totalPages } = response;
+
+  return {
+    canGoPrevious: page > 1,
+    canGoNext: page < totalPages,
+    pageLabel: totalPages === 0 ? "No pages" : `Page ${page} of ${totalPages}`,
+    summary: `${items.length} shown · ${totalItems} total`,
+  };
+}

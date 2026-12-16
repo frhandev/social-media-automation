@@ -7,6 +7,16 @@ Authentication, workspace creation and onboarding are integrated with the real A
 As of Task 25.02.05, the authenticated workspace
 listing endpoint has a typed frontend API client.
 
+As of Task 25.02.06, the protected /workspaces
+route and workspace listing presentation are
+implemented using local preview data.
+
+The page requires an authenticated session
+without requiring an existing workspace.
+
+Live workspace listing API integration remains
+deferred to Task 25.02.07.
+
 The listing page, UI states and live React
 integration remain pending. The existing
 workspace switcher remains demonstrative.
@@ -1262,3 +1272,163 @@ npm run test:workspace-unit
 
 The existing test:workspaces command includes
 both creation and listing API tests.
+
+## Workspace Listing UI — Task 25.02.06
+
+### Route
+
+/workspaces
+
+The route is located outside the main (app)
+layout.
+
+It uses requireSession and ProtectedSessionGate.
+
+An existing workspace membership is not required
+to access workspace management.
+
+Existing application onboarding and membership
+requirements remain unchanged.
+
+### Component Architecture
+
+```mermaid
+flowchart TD
+    A[WorkspacesPage] --> B[ProtectedSessionGate]
+    B --> C[WorkspaceListingPreview]
+    C --> D[Local workspace fixture]
+    C --> E[WorkspaceListingView]
+    E --> F[WorkspaceCard]
+    E --> G[Pagination controls]
+```
+
+### Presentation Components
+
+WorkspaceListingView is a controlled
+presentation component.
+
+It receives:
+
+- WorkspaceListResponse.
+- Page change callback.
+- Page size change callback.
+- Preview indicator.
+
+WorkspaceCard displays:
+
+- Workspace name.
+- Current user role.
+- Workspace time zone.
+- Creation date in UTC.
+
+Workspace roles reuse existing badge variants.
+
+No role-based authorization decisions are
+performed by presentation components.
+
+### Design System
+
+The existing SocialFlow AI design system is
+preserved.
+
+Shared components include:
+
+- Page.
+- PageHeader.
+- Card.
+- Badge.
+- Button.
+- Select.
+- EmptyState.
+
+Existing semantic color tokens, typography
+and Lucide icons are reused.
+
+No global stylesheet or dependency changes
+are introduced.
+
+### Responsive Layout
+
+Workspace cards use:
+
+- One column on mobile.
+- Two columns at the small breakpoint.
+- Three columns at the large breakpoint.
+
+Pagination controls adapt to available width.
+
+### Preview Data
+
+The temporary fixture contains eight workspaces.
+
+The preview page size is six, allowing
+pagination interaction to be demonstrated.
+
+The backend default page size remains twenty.
+
+Preview records use the existing
+WorkspaceResponse contract.
+
+The page explicitly identifies records as
+sample data rather than actual memberships.
+
+### Pagination
+
+Page and page size are controlled by the
+preview container.
+
+Changing page size resets the current page
+to one.
+
+Previous and Next availability are calculated
+from pagination metadata.
+
+The existing backend ordering convention is
+preserved by the ordered preview fixture.
+
+### Accessibility
+
+The page uses semantic headings, a workspace
+list, accessible pagination labels and native
+disabled button behavior.
+
+Changes to pagination metadata are announced
+using polite live regions.
+
+Creation dates use semantic time elements.
+
+### Existing Navigation
+
+Create workspace links to the existing
+/workspaces/new route.
+
+The sidebar and main navigation remain unchanged.
+
+Workspace details, selection and switching
+are not implemented by this task.
+
+### Integration Boundary
+
+getWorkspaces is not called by the listing page.
+
+Listing data is derived from local fixtures.
+
+Existing authentication verification remains real.
+
+Live listing integration begins in Task 25.02.07.
+
+### Verification
+
+Run from frontend:
+
+```powershell
+npm run test:workspace-listing-ui
+npm run test:workspace-unit
+```
+
+Logic tests cover fixture pagination, role
+presentation, date formatting and pagination
+control states.
+
+Browser rendering and responsive behavior
+require separate manual verification.
