@@ -35,18 +35,18 @@ Next.js uses `requireSession` followed by `requireWorkspace` in the application 
 
 The first end-to-end MVP is **YouTube**: Register/Login → create workspace → upload video → connect YouTube → create post/content → approve → schedule → background publish → track status. This follows `PROJECT_REQUIREMENTS.md` §6. The existing Next.js screens still use mock data.
 
-| ADR | Decision | Why |
-|---|---|---|
-| A01 | Modular monolith: single ASP.NET Core API and PostgreSQL, with Hangfire | Simple deployment and clear module boundaries; not microservices |
-| A02 | Controllers → Application Services → Domain policies → Infrastructure | Business rules never belong in controllers or UI |
-| A03 | ASP.NET Core Identity + HttpOnly cookie through same-origin `/api` reverse proxy | No bearer token storage in browser; CSRF protection mandatory |
-| A04 | Every tenant record is scoped by `workspace_id`; authorize each read and write | Workspace URL/headers alone cannot grant membership |
-| A05 | Post ≠ Publication ≠ PublicationAttempt | One post may succeed on YouTube and fail on another platform |
-| A06 | PostgreSQL/EF Core domain tables; Hangfire PostgreSQL storage separately | Atomic domain transactions plus persistent job queue |
-| A07 | Media bytes in private object storage, metadata in PostgreSQL | No video blobs in DB by default |
-| A08 | All instants stored UTC; workspace timezone defaults to `Europe/Istanbul` | Explicit consistent scheduling/display |
-| A09 | HTTP idempotency + DB leases + reconciliation | Prevent duplicate commands; cannot guarantee exactly-once YouTube uploads |
-| A10 | `needs_review` for ambiguous external success | Do not blindly retry an uncertain upload |
+| ADR | Decision                                                                         | Why                                                                       |
+| --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| A01 | Modular monolith: single ASP.NET Core API and PostgreSQL, with Hangfire          | Simple deployment and clear module boundaries; not microservices          |
+| A02 | Controllers → Application Services → Domain policies → Infrastructure            | Business rules never belong in controllers or UI                          |
+| A03 | ASP.NET Core Identity + HttpOnly cookie through same-origin `/api` reverse proxy | No bearer token storage in browser; CSRF protection mandatory             |
+| A04 | Every tenant record is scoped by `workspace_id`; authorize each read and write   | Workspace URL/headers alone cannot grant membership                       |
+| A05 | Post ≠ Publication ≠ PublicationAttempt                                          | One post may succeed on YouTube and fail on another platform              |
+| A06 | PostgreSQL/EF Core domain tables; Hangfire PostgreSQL storage separately         | Atomic domain transactions plus persistent job queue                      |
+| A07 | Media bytes in private object storage, metadata in PostgreSQL                    | No video blobs in DB by default                                           |
+| A08 | All instants stored UTC; workspace timezone defaults to `Europe/Istanbul`        | Explicit consistent scheduling/display                                    |
+| A09 | HTTP idempotency + DB leases + reconciliation                                    | Prevent duplicate commands; cannot guarantee exactly-once YouTube uploads |
+| A10 | `needs_review` for ambiguous external success                                    | Do not blindly retry an uncertain upload                                  |
 
 ```mermaid
 flowchart TB
@@ -66,16 +66,16 @@ flowchart TB
 
 ## 2. Modules and responsibility boundaries
 
-| Module | Owns | Application use cases |
-|---|---|---|
-| Identity | Identity users + sessions | Register, login, logout, current user, password reset |
-| Workspaces | Workspaces, WorkspaceMembers | Create/list/select workspace; owner/admin/member permissions |
-| Media | MediaAssets and storage abstraction | Stream, validate, store, inspect media; access control |
-| Posts | Posts and PostPlatformContents | Drafts, per-platform content, review/approval, version checks |
-| SocialAccounts | SocialAccounts, OAuthStates, TokenCredentials | Connect/disconnect, callbacks, token refresh |
-| Publishing | Publications, PublicationAttempts, IdempotencyKeys | Schedule/now/cancel/retry, job dispatch, reconciliation |
-| Analytics | AnalyticsDailyRecords | Tenant-scoped reads/aggregation; deferred ingestion |
-| Infrastructure | EF Core, Identity adapter, Hangfire, YouTube client, object store, logging | Technical adapters only, no domain rules |
+| Module         | Owns                                                                       | Application use cases                                         |
+| -------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Identity       | Identity users + sessions                                                  | Register, login, logout, current user, password reset         |
+| Workspaces     | Workspaces, WorkspaceMembers                                               | Create/list/select workspace; owner/admin/member permissions  |
+| Media          | MediaAssets and storage abstraction                                        | Stream, validate, store, inspect media; access control        |
+| Posts          | Posts and PostPlatformContents                                             | Drafts, per-platform content, review/approval, version checks |
+| SocialAccounts | SocialAccounts, OAuthStates, TokenCredentials                              | Connect/disconnect, callbacks, token refresh                  |
+| Publishing     | Publications, PublicationAttempts, IdempotencyKeys                         | Schedule/now/cancel/retry, job dispatch, reconciliation       |
+| Analytics      | AnalyticsDailyRecords                                                      | Tenant-scoped reads/aggregation; deferred ingestion           |
+| Infrastructure | EF Core, Identity adapter, Hangfire, YouTube client, object store, logging | Technical adapters only, no domain rules                      |
 
 **Per-request path:** controller validates DTO/HTTP → application service loads `ActorContext(userId, authorizedWorkspaceId, role)` → domain enforces invariants → EF Core and external adapters. Workers invoke application services directly, not controllers. The `X-Workspace-Id` header chooses an already-authorized workspace; it is never sufficient proof of access.
 
@@ -177,16 +177,16 @@ Sources: [YouTube videos.insert](https://developers.google.com/youtube/data/refe
 
 ## 6. MVP boundary vs later work
 
-| Area | YouTube MVP required | Later, after vertical proof |
-|---|---|---|
-| Accounts | Secure register/login/logout, owner workspace | Invitations and advanced roles |
-| Media | Video stream upload, validation and private storage | Bulk uploads and advanced conversions |
-| Connections | Single selected YouTube account, OAuth and refresh | TikTok/Instagram OAuth |
-| Posts | Draft + YouTube-specific title/description/tags, approval | Cross-platform content and automatic adaptation |
-| Publishing | Due worker, now/schedule, attempts, status, retry/ambiguity | Native YouTube `publishAt` scheduling and other providers |
-| Analytics | Publish status/history only; API contract reserved | Platform metrics ingestion / multi-platform analytics |
-| AI | No dependency | Transcript-based suggestions, always human-approved |
-| Reliability | Tenant security, leases, idempotency, integration tests | Advanced operations/analytics |
+| Area        | YouTube MVP required                                        | Later, after vertical proof                               |
+| ----------- | ----------------------------------------------------------- | --------------------------------------------------------- |
+| Accounts    | Secure register/login/logout, owner workspace               | Invitations and advanced roles                            |
+| Media       | Video stream upload, validation and private storage         | Bulk uploads and advanced conversions                     |
+| Connections | Single selected YouTube account, OAuth and refresh          | TikTok/Instagram OAuth                                    |
+| Posts       | Draft + YouTube-specific title/description/tags, approval   | Cross-platform content and automatic adaptation           |
+| Publishing  | Due worker, now/schedule, attempts, status, retry/ambiguity | Native YouTube `publishAt` scheduling and other providers |
+| Analytics   | Publish status/history only; API contract reserved          | Platform metrics ingestion / multi-platform analytics     |
+| AI          | No dependency                                               | Transcript-based suggestions, always human-approved       |
+| Reliability | Tenant security, leases, idempotency, integration tests     | Advanced operations/analytics                             |
 
 ## 7. Implementation sequence and verification gates (future tasks)
 
@@ -267,3 +267,103 @@ isolated PostgreSQL Testcontainers.
 The backend creation phase requires passing
 integration and regression tests before
 frontend integration begins.
+
+## Workspace Listing Query — Task 25.02.02
+
+### Architecture
+
+The workspace listing query is implemented
+inside the Infrastructure layer.
+
+WorkspaceService introduces two internal
+query-building methods:
+
+- QueryActiveMemberships
+- ProjectWorkspaces
+
+IQueryable is not exposed through the
+IWorkspaceService application interface.
+
+### Query Pipeline
+
+```mermaid
+flowchart TD
+    A[Server-verified user ID] --> B[WorkspaceMembers]
+    B --> C[AsNoTracking]
+    C --> D[Filter by UserId]
+    D --> E[Exclude revoked memberships]
+    E --> F[Exclude disabled workspaces]
+    F --> G[Filtered IQueryable]
+    G --> H[WorkspaceResponse projection]
+```
+
+### Authorization Boundary
+
+Workspace visibility is determined by the
+current user's active membership rather than
+the workspace creator identifier.
+
+The internal query excludes:
+
+- Memberships belonging to other users.
+- Revoked memberships.
+- Disabled workspaces.
+- Empty user identifiers.
+
+The projection must receive the filtered
+membership query.
+
+Authentication and identity existence
+verification remain responsibilities of
+the future public listing operation.
+
+### Projection
+
+The existing WorkspaceResponse DTO is reused.
+
+The current user's membership role is mapped
+to the API contract:
+
+- Owner -> owner
+- Admin -> admin
+- Member -> member
+
+Role mapping uses conditional expressions
+compatible with relational query translation.
+
+The query does not require Include when
+projecting directly into WorkspaceResponse.
+
+### Deferred Execution
+
+The query-building methods do not materialize
+database results.
+
+The filtered IQueryable can be composed with
+counting, ordering and pagination before
+asynchronous materialization.
+
+### Dependency Boundaries
+
+The Application layer does not reference
+Infrastructure or EF Core query builders.
+
+InternalsVisibleTo grants SocialFlow.Tests
+access to internal Infrastructure members
+for integration testing.
+
+No additional dependencies or database
+migrations are introduced.
+
+### Deferred Features
+
+Task 25.02.03 will introduce:
+
+- Paginated application service operation.
+- Filtered total count.
+- Deterministic ordering.
+- Skip and Take.
+- PagedResponse construction.
+
+Task 25.02.04 will introduce the HTTP endpoint
+and authentication enforcement.

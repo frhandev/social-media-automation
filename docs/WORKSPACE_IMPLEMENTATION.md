@@ -818,11 +818,11 @@ Branch: feature/workspace-management
 
 Audit date: 2026-12-15. Local console results supplied by the developer.
 
-| Audit | Before remediation | After remediation |
-|---|---|---|
-| NuGet direct and transitive, all five projects | 0 reported | 0 reported; backend dependencies unchanged in Security Fix V1 |
-| npm audit (full) | 23 (14 moderate, 7 high, 2 critical) | 0 reported |
-| npm audit --omit=dev | 17 (8 moderate, 7 high, 2 critical) | 0 reported |
+| Audit                                          | Before remediation                   | After remediation                                             |
+| ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| NuGet direct and transitive, all five projects | 0 reported                           | 0 reported; backend dependencies unchanged in Security Fix V1 |
+| npm audit (full)                               | 23 (14 moderate, 7 high, 2 critical) | 0 reported                                                    |
+| npm audit --omit=dev                           | 17 (8 moderate, 7 high, 2 critical)  | 0 reported                                                    |
 
 NuGet source: `https://api.nuget.org/v3/index.json`. The supplied command completed restore in 1.3 s and build in 1.5 s; no vulnerable packages were reported for API, Application, Domain, Infrastructure or Tests. Both supplied post-fix npm commands printed `found 0 vulnerabilities`.
 
@@ -976,3 +976,118 @@ No changes to:
 
 Workspace query implementation is deferred
 to Task 25.02.02.
+
+## Task 25.02.02 — Workspace Query Service
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 593b1d1.
+- Task 25.02.01 completed.
+
+### Objective
+
+Implement the reusable database query foundation
+for authenticated workspace listing.
+
+### Implementation
+
+WorkspaceService introduces:
+
+- QueryActiveMemberships(Guid userId)
+- ProjectWorkspaces(IQueryable<WorkspaceMember>)
+
+The query uses:
+
+- IQueryable.
+- AsNoTracking.
+- LINQ Where.
+- LINQ Select.
+- Navigation property projection.
+- Deferred execution.
+
+The existing WorkspaceResponse DTO is reused.
+
+### Membership Filtering
+
+A workspace is eligible only when:
+
+- The supplied user ID is not empty.
+- The membership belongs to that user.
+- RevokedAtUtc is null.
+- Workspace.DisabledAtUtc is null.
+
+Workspace creation ownership does not grant
+visibility without an active membership.
+
+The internal query returns no results for
+unknown users and users without memberships.
+
+Public identity verification and HTTP 401
+handling are deferred to the listing service
+and controller integration tasks.
+
+### Role Mapping
+
+Membership roles are projected to:
+
+- owner
+- admin
+- member
+
+The role is obtained from the matching
+WorkspaceMember record, not from the
+workspace creator or request parameters.
+
+The existing PostgreSQL role constraint
+restricts persisted roles to these values.
+
+### Query Design
+
+Filtering is applied before materialization.
+
+The query can be composed with future counting,
+sorting and pagination operations.
+
+No unpaginated public listing operation
+is introduced.
+
+### Automated Integration Tests
+
+WorkspaceQueryTests introduces 8 cases:
+
+- Active membership filtering.
+- Role and DTO projection.
+- User isolation and scoped counts.
+- Existing user without memberships.
+- Unknown user.
+- Empty user ID.
+- Read-only query tracking behavior.
+- Deferred execution.
+
+Tests use isolated PostgreSQL 18 containers
+and the existing database migrations.
+
+### Verification
+
+- Backend build: Passed.
+- WorkspaceQueryTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+Expected workspace regression count: 126.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- Database schema or migrations.
+- Existing workspace creation behavior.
+- Existing workspace status behavior.
+- Public application service contracts.
+- HTTP endpoints.
+- Frontend.
+
+Pagination and sorting are deferred to
+Task 25.02.03.

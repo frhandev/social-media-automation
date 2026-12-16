@@ -123,8 +123,8 @@ public sealed class WorkspaceService(
     }
 
     public Task<WorkspaceStatusResponse?> GetStatusAsync(
-    Guid userId,
-    CancellationToken cancellationToken = default)
+        Guid userId,
+        CancellationToken cancellationToken = default)
     {
         return db.Users
             .AsNoTracking()
@@ -136,5 +136,36 @@ public sealed class WorkspaceService(
                     member.Workspace.DisabledAtUtc == null)
             ))
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    // Build a read-only query scoped to the current user.
+    internal IQueryable<WorkspaceMember> QueryActiveMemberships(
+        Guid userId)
+    {
+        return db.WorkspaceMembers
+            .AsNoTracking()
+            .Where(member =>
+                userId != Guid.Empty &&
+                member.UserId == userId &&
+                member.RevokedAtUtc == null &&
+                member.Workspace.DisabledAtUtc == null);
+    }
+
+    // Project eligible memberships into workspace response DTOs.
+    internal static IQueryable<WorkspaceResponse> ProjectWorkspaces(
+        IQueryable<WorkspaceMember> memberships)
+    {
+        return memberships.Select(member =>
+            new WorkspaceResponse(
+                member.Workspace.Id,
+                member.Workspace.Name,
+                member.Workspace.TimeZone,
+                member.Role == WorkspaceRole.Owner
+                    ? "owner"
+                    : member.Role == WorkspaceRole.Admin
+                        ? "admin"
+                        : "member",
+                member.Workspace.Version,
+                member.Workspace.CreatedAtUtc));
     }
 }
