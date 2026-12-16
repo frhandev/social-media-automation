@@ -1,38 +1,59 @@
 # SocialFlow AI — REST API Contracts v1
 
-## Current contract status — Task 25.01 (2026-12-15)
+## Current contract status — Task 25.02.04 (2026-12-16)
 
-The authoritative implemented workspace surface is `POST /api/v1/workspaces` and `GET /api/v1/workspaces/status`. The former requires Identity authentication and antiforgery; the latter requires authentication only. Neither accepts or requires an active `X-Workspace-Id` context. Authentication endpoints remain implemented. The other workspace and business endpoints in this document are design targets unless marked implemented.
+The implemented workspace API surface includes:
 
-Creation returns `201` with the six-field `WorkspaceResponse`, `ETag: "rev-1"` and `Cache-Control: no-store`. There is no `Location` header until the details route exists. Invalid DTO or antiforgery requests return `400`, missing/invalid/nonexistent identity returns `401`, and unexpected persistence failures return sanitized `500` responses. Unknown JSON fields cannot set server-controlled identity, role or version. Multiple creations are allowed; no server-side idempotency is implemented.
+- POST /api/v1/workspaces
+- GET /api/v1/workspaces/status
+- GET /api/v1/workspaces
 
-Status returns `200` with `{ "hasWorkspace": true }` or `{ "hasWorkspace": false }`. It checks for a non-revoked membership in a non-disabled workspace belonging to the authenticated user. Nonexistent or anonymous identity returns `401`. It exposes no workspace identifiers. All workspace responses are non-cacheable.
+All three operations require Identity authentication.
 
-The paginated list, workspace details, selected workspace context, settings concurrency and reusable tenant-scoped authorization remain pending. The role matrix, pagination conventions and mutation preconditions below describe those future contracts, not existing endpoint enforcement. Historical #24/#25.01 records are retained as snapshots; current verification is in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+Workspace creation requires a valid antiforgery
+token. Workspace status and workspace listing are
+read-only operations and do not require CSRF tokens.
 
-**Task:** #22 design baseline · Current through #25.01.14 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
+None of these operations requires an active
+X-Workspace-Id context.
 
-**Historical status (2026-12-04):** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
+Creation returns HTTP 201 with the six-field
+WorkspaceResponse, ETag "rev-1" and
+Cache-Control: no-store.
 
-Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
+The Location header remains deferred until
+the workspace details endpoint is implemented.
 
-Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
+Workspace status returns HTTP 200 with a
+boolean hasWorkspace property.
 
-Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
+Workspace listing returns HTTP 200 with
+items, page, pageSize, totalItems and totalPages.
 
-Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
+Listing results and pagination totals are
+restricted to active memberships in non-disabled
+workspaces belonging to the authenticated user.
 
-Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
+Invalid pagination returns HTTP 400.
 
-Task #24.12 (Forgot Password & Reset Password APIs) passed final static code/security review within its scope at `ad29287146aaba88aac4a81ad72a8fb757468026`. The initial review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified the per-email Retry-After header and worker exception-handling issues. Corrective local verification recorded 3/3 new cases, 20/20 recovery cases, 61/61 full backend cases and no vulnerable packages reported by the configured NuGet sources. Independent CI was not confirmed.
+Missing, invalid or nonexistent authenticated
+identity returns HTTP 401 for otherwise valid requests.
 
-Task #24.11 (Email Service & Mailpit Integration) passed final static review at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c`. The original implementation is at `bbdf14be79f180b2f851c4728437d97b4178fcaa`; linked caller cancellation and its regression test were reviewed at `1905296a25c70cfd8e56a03165cca75895266789`. Local evidence includes 7/7 email tests and two consecutive 41/41 regression runs. The readiness correction and its documentation were approved within the milestone scope.
+Unexpected failures return sanitized HTTP 500
+ProblemDetails responses.
 
-Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
+All workspace responses are non-cacheable.
 
-Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
+Workspace selection, workspace switching, details,
+settings concurrency and reusable resource-level
+tenant authorization remain pending.
 
-**Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
+Historical task records are retained below.
+
+See WORKSPACE_IMPLEMENTATION.md for verification
+results and known limitations.
+
+**Task:** #22 design baseline · Current through #25.02.04 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
 
 ## 1. Wire protocol and invariants
 
@@ -41,7 +62,7 @@ Task #24.09 (Current User API) is complete. The developer reported local verific
 - **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. Obtain a fresh request token after successful login or logout because antiforgery validation depends on the authenticated identity. OAuth callback uses one-time validated state.
 - **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user. No caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. The reviewed cookie challenge and forbid handlers return `401` and `403`, respectively, without a `Location` header.
 - **Authentication abuse controls (#24.08):** Identity account lockout and separate fixed-window request quotas for login and registration. A rejected request returns `429 RATE_LIMITED`, with `Retry-After` in seconds when available and `Cache-Control: no-store`. Limits are local to a single API instance and keyed by the observed connection address, not a verified end-user IP behind a proxy. See §5 and [Security](SECURITY_DESIGN.md).
-- **Tenancy (planned resource-level policy)**: future workspace-scoped endpoints require `X-Workspace-Id: <uuid>` and server-verified active membership/role. Auth, `POST /workspaces`, `GET /workspaces/status` and the planned `GET /workspaces` do not require this header. Future routes with a workspace ID in the URL must also validate the selected header workspace. The current status endpoint is an existence check, not tenant authorization.
+- **Tenancy (planned resource-level policy)**: future workspace-scoped endpoints require `X-Workspace-Id: <uuid>` and server-verified active membership/role. Auth, `POST /workspaces`, `GET /workspaces/status` and `GET /workspaces` do not require this header. Future routes with a workspace ID in the URL must also validate the selected header workspace. The current status endpoint is an existence check, not tenant authorization.
 - **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
 - **Pagination**: `page` starts at 1, `pageSize` defaults to 20 and max 100; stable sort by `createdAtUtc DESC,id DESC`; return `{items,page,pageSize,totalItems,totalPages}`. Validate query enums, integer bounds, and date ordering.
 - **Authorization roles**: Owner/Admin can manage workspace accounts and credentials, Member can create/update own or workspace content and schedule when granted **publisher** permission. For initial MVP, `owner` alone can connect/publish; advanced permission grants deferred. This avoids allowing every member to upload to the owner's channel by default.
@@ -65,7 +86,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204 No Content                                   | MVP (developer-reported implemented; local tests passed) |
 | POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204 No Content                                   | MVP (implemented #24.13; static review approved)         |
 | POST   | `/auth/resend-confirmation`         | Public + CSRF        | `ResendConfirmationRequest`                        | 202 generic acknowledgment                       | MVP (implemented #24.13; static review approved)         |
-| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | Planned (#25.02)                                         |
+| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | Implemented (#25.02.04)                                  |
 | POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
 | GET    | `/workspaces/status`                | User                 | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
 | GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | Planned                                                  |
@@ -1590,3 +1611,118 @@ The requested page and pageSize are preserved.
 
 HTTP integration and enforcement are deferred
 to Task 25.02.04.
+
+## Workspace Listing Endpoint — Task 25.02.04
+
+### Endpoint
+
+GET /api/v1/workspaces
+
+### Query Parameters
+
+| Parameter | Type | Default | Validation  |
+| --------- | ---- | ------- | ----------- |
+| page      | int  | 1       | Minimum 1   |
+| pageSize  | int  | 20      | Range 1-100 |
+
+The calculated offset must not exceed
+Int32.MaxValue.
+
+Malformed integer parameters are rejected
+by ASP.NET Core model binding.
+
+### Authentication
+
+- Valid Identity authentication is required.
+- X-CSRF-TOKEN is not required.
+- X-Workspace-Id is not required.
+
+User identity is obtained exclusively from
+the authenticated server-side principal.
+
+Caller-supplied user identifiers, roles and
+workspace context headers do not determine
+workspace listing visibility.
+
+### Successful Response
+
+HTTP 200 OK
+
+```json
+{
+  "items": [
+    {
+      "id": "f1b10111-98af-4a30-8629-9ed99c2ea111",
+      "name": "Creator Studio",
+      "timeZone": "Europe/Istanbul",
+      "currentUserRole": "owner",
+      "version": 1,
+      "createdAtUtc": "2026-12-16T09:00:00Z"
+    }
+  ],
+  "page": 1,
+  "pageSize": 20,
+  "totalItems": 1,
+  "totalPages": 1
+}
+```
+
+The application-level WorkspaceListResult
+wrapper is not exposed in the HTTP response.
+
+### Visibility Rules
+
+Only active memberships in non-disabled
+workspaces are included.
+
+The current user's role is obtained from
+the matching WorkspaceMember record.
+
+TotalItems is calculated from the same
+membership-scoped query as the returned items.
+
+### Ordering
+
+- createdAtUtc DESC.
+- id DESC.
+
+### Empty Results
+
+An existing user without eligible memberships
+receives HTTP 200 with an empty items array,
+totalItems = 0 and totalPages = 0.
+
+Valid out-of-range pages preserve the requested
+page and pageSize and return an empty items array.
+
+### Errors
+
+- 400: VALIDATION_FAILED.
+- 401: UNAUTHORIZED.
+- 500: INTERNAL_ERROR.
+
+Errors use the existing ProblemDetails contract.
+
+Authentication middleware rejects anonymous
+requests before controller model validation.
+
+### Headers
+
+Cache-Control: no-store
+
+No listing-specific ETag or Location header
+is introduced.
+
+### Consistency
+
+Count and page queries are executed separately.
+Concurrent changes may temporarily affect
+pagination metadata consistency.
+
+### Status
+
+The HTTP listing endpoint is implemented.
+
+Frontend integration begins in Task 25.02.05.
+Workspace selection and switching remain deferred
+to Task 25.03.

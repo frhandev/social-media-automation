@@ -272,17 +272,12 @@ frontend integration begins.
 
 ### Architecture
 
-The workspace listing query is implemented
-inside the Infrastructure layer.
+Workspace listing is implemented through the authenticated
+GET /api/v1/workspaces endpoint as of Task 25.02.04.
 
-WorkspaceService introduces two internal
-query-building methods:
-
-- QueryActiveMemberships
-- ProjectWorkspaces
-
-IQueryable is not exposed through the
-IWorkspaceService application interface.
+Workspace selection, current workspace context,
+settings/If-Match handling and reusable resource-level
+tenant authorization remain pending.
 
 ### Query Pipeline
 
@@ -487,3 +482,79 @@ HTTP endpoint registration, query string
 binding, authentication enforcement and
 HTTP response mapping remain deferred
 to Task 25.02.04.
+
+## Workspace Listing HTTP Integration — Task 25.02.04
+
+### Controller
+
+WorkspacesController introduces a GET action
+for /api/v1/workspaces.
+
+The controller binds WorkspaceListRequest
+from query string parameters using FromQuery.
+
+ApiController provides automatic model
+binding and validation error handling.
+
+### Request Pipeline
+
+```mermaid
+flowchart TD
+    A[HTTP GET Workspaces] --> B[Identity Authentication]
+    B --> C[Authorization]
+    C --> D[Query Model Binding]
+    D --> E[WorkspacesController.List]
+    E --> F[IWorkspaceService.ListAsync]
+    F --> G[WorkspaceService]
+    G --> H[PostgreSQL]
+    H --> I[WorkspaceListResult]
+    I --> J[HTTP Response Mapping]
+```
+
+### Identity and Authorization
+
+The controller obtains the user identifier
+from ClaimTypes.NameIdentifier.
+
+Empty and invalid identifiers are rejected.
+
+The application service verifies user existence
+and scopes the database query to eligible memberships.
+
+No caller-provided tenant context is trusted
+to determine listing visibility.
+
+### Response Mapping
+
+- Successful WorkspaceListResult -> HTTP 200.
+- VALIDATION_FAILED -> HTTP 400.
+- UNAUTHORIZED -> HTTP 401.
+- Unexpected failures -> global exception handler.
+
+Successful responses expose PagedResponse
+without the application-level result wrapper.
+
+### Security Infrastructure
+
+Existing Identity authentication, authorization,
+antiforgery configuration, ProblemDetails
+and no-store middleware are reused.
+
+GET listing does not require antiforgery tokens.
+
+POST workspace creation retains its existing
+antiforgery protection.
+
+### Testing
+
+Controller unit tests validate result mapping
+and identity handling.
+
+HTTP integration tests use WebApplicationFactory,
+Identity authentication and PostgreSQL Testcontainers.
+
+An isolated failure injection test verifies
+sanitized HTTP 500 handling.
+
+No changes to dependency injection registration,
+database schema or frontend architecture are introduced.

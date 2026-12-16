@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using SocialFlow.Application.Common.DTOs;
 using SocialFlow.Application.Workspaces;
 using SocialFlow.Application.Workspaces.DTOs;
 
@@ -16,15 +17,71 @@ public sealed class WorkspacesController(
     IWorkspaceService workspaceService
 ) : ControllerBase
 {
+    [HttpGet]
+    [ProducesResponseType(
+        typeof(PagedResponse<WorkspaceResponse>),
+        StatusCodes.Status200OK)]
+    [ProducesResponseType(
+        typeof(ValidationProblemDetails),
+        StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(
+        typeof(ProblemDetails),
+        StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<PagedResponse<WorkspaceResponse>>>
+        List(
+            [FromQuery] WorkspaceListRequest request,
+            CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirst(
+            ClaimTypes.NameIdentifier)?.Value;
+
+        if (User.Identity?.IsAuthenticated != true ||
+            !Guid.TryParse(userIdClaim, out var userId) ||
+            userId == Guid.Empty)
+        {
+            return Unauthorized();
+        }
+
+        var result = await workspaceService.ListAsync(
+            userId,
+            request,
+            cancellationToken);
+
+        if (result.Succeeded)
+        {
+            return Ok(result.Response!);
+        }
+
+        if (result.ErrorCode == "UNAUTHORIZED")
+        {
+            return Unauthorized();
+        }
+
+        if (result.ErrorCode == "VALIDATION_FAILED")
+        {
+            AddValidationErrors(
+                result.Errors,
+                "Invalid pagination parameters.");
+
+            return ValidationProblem(ModelState);
+        }
+
+        throw new InvalidOperationException(
+            "Unexpected workspace listing result.");
+    }
+
     [HttpGet("status")]
     [ProducesResponseType(
-    typeof(WorkspaceStatusResponse),
-    StatusCodes.Status200OK)]
+        typeof(WorkspaceStatusResponse),
+        StatusCodes.Status200OK)]
     [ProducesResponseType(
-    typeof(ProblemDetails),
-    StatusCodes.Status401Unauthorized)]
+        typeof(ProblemDetails),
+        StatusCodes.Status401Unauthorized)]
     public async Task<ActionResult<WorkspaceStatusResponse>> GetStatus(
-    CancellationToken cancellationToken)
+        CancellationToken cancellationToken)
     {
         var userIdClaim = User.FindFirst(
             ClaimTypes.NameIdentifier)?.Value;
@@ -97,30 +154,39 @@ public sealed class WorkspacesController(
 
         if (result.ErrorCode == "VALIDATION_FAILED")
         {
-            if (result.Errors is not null)
-            {
-                foreach (var field in result.Errors)
-                {
-                    foreach (var error in field.Value)
-                    {
-                        ModelState.AddModelError(
-                            field.Key,
-                            error);
-                    }
-                }
-            }
-
-            if (ModelState.IsValid)
-            {
-                ModelState.AddModelError(
-                    "request",
-                    "Invalid workspace data.");
-            }
+            AddValidationErrors(
+                result.Errors,
+                "Invalid workspace data.");
 
             return ValidationProblem(ModelState);
         }
 
         throw new InvalidOperationException(
             "Unexpected workspace creation result.");
+    }
+
+    private void AddValidationErrors(
+        IReadOnlyDictionary<string, string[]>? errors,
+        string fallbackMessage)
+    {
+        if (errors is not null)
+        {
+            foreach (var field in errors)
+            {
+                foreach (var error in field.Value)
+                {
+                    ModelState.AddModelError(
+                        field.Key,
+                        error);
+                }
+            }
+        }
+
+        if (ModelState.IsValid)
+        {
+            ModelState.AddModelError(
+                "request",
+                fallbackMessage);
+        }
     }
 }

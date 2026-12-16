@@ -1235,3 +1235,135 @@ No changes to:
 
 Controller and HTTP integration are
 deferred to Task 25.02.04.
+
+## Task 25.02.04 — Controller & API Integration
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 42f91bc.
+- Task 25.02.03 completed.
+
+### Objective
+
+Expose the authenticated paginated workspace
+listing operation through ASP.NET Core Web API.
+
+### Endpoint
+
+GET /api/v1/workspaces
+
+### Implementation
+
+WorkspacesController introduces List.
+
+The controller:
+
+- Binds pagination parameters from the query string.
+- Extracts the authenticated user identifier.
+- Calls IWorkspaceService.ListAsync.
+- Propagates CancellationToken.
+- Maps application results to HTTP responses.
+- Returns only PagedResponse on success.
+- Reuses existing ProblemDetails handling.
+
+Validation error mapping is shared between
+workspace creation and listing controller actions.
+
+### Authentication and Security
+
+Identity authentication is required.
+
+CSRF and X-Workspace-Id are not required
+for the read-only listing endpoint.
+
+Caller-controlled identifiers and roles do not
+override authenticated user identity.
+
+Membership isolation is applied to items
+and pagination totals.
+
+All workspace responses use Cache-Control: no-store.
+
+Existing workspace creation CSRF protection
+is preserved.
+
+### Automated Tests
+
+WorkspaceListingControllerTests introduces
+9 unit test cases.
+
+WorkspaceListingApiTests introduces
+23 HTTP integration test cases.
+
+Total new automated cases: 32.
+
+Coverage includes:
+
+- Successful HTTP response contract.
+- Default and explicit pagination.
+- Deterministic ordering.
+- Empty and out-of-range pages.
+- Invalid query parameters.
+- Offset overflow.
+- User and membership isolation.
+- Anonymous requests.
+- Invalid authentication cookies.
+- Deleted users.
+- Logout regression.
+- CSRF behavior.
+- Sanitized server error responses.
+
+Normal integration tests use real Identity
+authentication and PostgreSQL 18 Testcontainers.
+
+The HTTP 500 test uses isolated service failure
+injection.
+
+### Automated Verification
+
+- Backend build: Pending local verification.
+- Controller unit tests: Pending local verification.
+- HTTP integration tests: Pending local verification.
+- Workspace regression: Pending local verification.
+- Full backend regression: Pending local verification.
+
+Expected new tests: 32.
+Expected workspace regression count: 174.
+
+### Manual Acceptance
+
+| ID     | Scenario              | Expected     | Result  |
+| ------ | --------------------- | ------------ | ------- |
+| WL-M01 | Anonymous request     | 401          | Passed  |
+| WL-M02 | Authenticated listing | 200          | Passed  |
+| WL-M03 | Pagination            | 200          | Passed  |
+| WL-M04 | Out-of-range page     | 200, empty   | Passed  |
+| WL-M05 | Malformed query       | 400          | Passed  |
+| WL-M06 | Invalid page size     | 400          | Passed  |
+| WL-M07 | Offset overflow       | 400          | Passed  |
+| WL-M08 | Cross-user isolation  | Scoped 200   | Passed  |
+| WL-M09 | Empty workspace list  | 200, empty   | Passed  |
+| WL-M10 | GET with invalid CSRF | 200          | Passed  |
+| WL-M11 | POST without CSRF     | 400          | Passed  |
+| WL-M12 | Logout and listing    | 204 then 401 | Passed  |
+
+### Scope
+
+No changes to:
+
+- WorkspaceService implementation.
+- Application service contracts.
+- Domain entities.
+- Database migrations.
+- NuGet dependencies.
+- Authentication configuration.
+- Frontend.
+
+### Phase Status
+
+Phase A is ready for final acceptance after
+successful local verification and GitHub review.
+
+Frontend integration remains deferred to
+Task 25.02.05.
