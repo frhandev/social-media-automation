@@ -50,10 +50,55 @@ tenant authorization remain pending.
 
 Historical task records are retained below.
 
+Workspace creation continues to reject invalid
+DTO and antiforgery requests with HTTP 400.
+Unknown JSON fields cannot override server-controlled
+identity, roles or workspace versions.
+Multiple workspace creations are allowed;
+server-side creation idempotency is not implemented.
+
+Workspace status checks for a non-revoked
+membership in a non-disabled workspace.
+It exposes no workspace identifiers.
+
+The task-specific contract sections below
+describe implementation snapshots. The
+Task 25.02.04 endpoint contract represents
+the current workspace listing behavior.
+
 See WORKSPACE_IMPLEMENTATION.md for verification
 results and known limitations.
 
 **Task:** #22 design baseline · Current through #25.02.04 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
+
+## Historical authentication verification - Task 24
+
+The following records are retained as historical
+verification snapshots. Their test totals and
+approval states refer to the revisions reviewed
+at the time, not the current workspace milestone.
+
+**Historical status (2026-12-04):** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
+
+Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
+
+Task #24.16 (Recovery & Confirmation UI Integration) passed static review within scope at `9c4518ecf512962ba056710190a2eed612a76565`. Developer-reported local verification on 2026-12-04: 36/36 auth API, 37/37 form-helper, 55/55 recovery and 82/82 backend regression cases passed (210/210 automated cases). Frontend lint, TypeScript and Next.js production build succeeded; the developer reported the entire manual browser/Mailpit checklist successful. Independent CI and per-case manual evidence remain unconfirmed. AuthContext and route protection remain #24.17–#24.18.
+
+Task #24.15 (Login & Register Forms Integration) passed static code review within scope at `0f68d55d839bf3b01aca96b35089bf0496a11553`. Developer-reported local verification on 2026-12-04: 36/36 API tests, 37/37 form-helper tests and 82/82 backend regression tests passed (155/155 total). Frontend lint, TypeScript, Next.js production build and the manual browser checklist were reported successful. Independent CI and detailed manual evidence are not confirmed. Recovery/confirmation UI, AuthContext and route protection remain #24.16–#24.18.
+
+Task #24.14 (Frontend Auth API Service) passed final static review within scope at `2e4db94ccb4455329e328a171898071147099c62`. Developer-reported project-local verification on 2026-12-04: 36/36 frontend auth tests, 82/82 backend regression tests, lint, TypeScript and Next.js production build succeeded. A supplied browser-console capture shows all six expected status codes through the same-origin proxy. Independent CI is not confirmed. Real forms, AuthContext and server-side route protection remain planned for #24.15–#24.18.
+
+Task #24.13 passed final static code/security review within its scope at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The developer reported 4/4 corrective cases, 21/21 confirmation cases, 20/20 recovery cases and 82/82 backend cases, plus frontend checks, manual verification and no vulnerable packages reported by NuGet against its configured sources. Independent CI was not confirmed.
+
+Task #24.12 (Forgot Password & Reset Password APIs) passed final static code/security review within its scope at `ad29287146aaba88aac4a81ad72a8fb757468026`. The initial review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` identified the per-email Retry-After header and worker exception-handling issues. Corrective local verification recorded 3/3 new cases, 20/20 recovery cases, 61/61 full backend cases and no vulnerable packages reported by the configured NuGet sources. Independent CI was not confirmed.
+
+Task #24.11 (Email Service & Mailpit Integration) passed final static review at `823dd7a1e4a88bde721fffb85a2f837b20a9ba0c`. The original implementation is at `bbdf14be79f180b2f851c4728437d97b4178fcaa`; linked caller cancellation and its regression test were reviewed at `1905296a25c70cfd8e56a03165cca75895266789`. Local evidence includes 7/7 email tests and two consecutive 41/41 regression runs. The readiness correction and its documentation were approved within the milestone scope.
+
+Task #24.10 (Logout API) is complete. Static code and security reviews passed within the task scope for the implementation at `0190b9175e9c2a6e4febfbb21bf96e13623e40d0`, tests and documentation at `af03e6a4df9361cd5f3782f88745d651af608258`, and corrective commit `ba724a58a9d3e1e050f4aa65021579218040d296`. Local verification on 2026-12-02 recorded 7/7 logout tests and 34/34 full regression tests.
+
+Task #24.09 (Current User API) is complete. The developer reported local verification on 2026-12-02 with 27/27 post-fix regression tests passing. GitHub static code review and security review within the task scope were approved for commit `ca1f55c091570d68c13b1e0820ab7466eb59ed21` on `feature/authentication`. CSRF, registration, login and request rate limiting were reviewed through #24.08 (`076427a`). Other authentication and business endpoints remain planned unless separately implemented.
+
+**Related:** [Architecture](BACKEND_ARCHITECTURE.md) · [Database](DATABASE_DESIGN.md) · [Security](SECURITY_DESIGN.md) · [Frontend flow](FRONTEND_FLOW.md)
 
 ## 1. Wire protocol and invariants
 
@@ -1491,6 +1536,12 @@ It does not replace the paginated workspace list
 or tenant-scoped authorization.
 
 ## Workspace Listing Contract — Task 25.02.01
+
+This section records the DTO-only implementation
+snapshot from Task 25.02.01.
+
+The current implemented HTTP contract is documented
+in Workspace Listing Endpoint, Task 25.02.04.
 
 ### Status
 

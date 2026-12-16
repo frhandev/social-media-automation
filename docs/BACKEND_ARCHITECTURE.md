@@ -1,8 +1,8 @@
 # SocialFlow AI — Backend Architecture
 
-## Implemented architecture — Task 25.01
+## Implemented architecture - Task 25.02.04
 
-As of 2026-12-15, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
+As of 2026-12-16, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
 
 ```mermaid
 flowchart TD
@@ -25,10 +25,12 @@ flowchart TD
 
 `CreateAsync` validates input and existing user, creates the workspace and initial owner graph, and commits both through a single `SaveChangesAsync`. `GetStatusAsync` projects one boolean existence result for the authenticated user's active memberships; deleted users return no result. Neither method trusts caller-provided workspace roles. `IWorkspaceService` is registered as scoped. Application does not reference Infrastructure.
 
-Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation route requires authentication only. Workspace list, current workspace context, settings/If-Match handling and reusable tenant authorization are not yet implemented. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+`ListAsync` verifies the user, filters eligible memberships, calculates scoped pagination totals and returns a deterministically ordered `PagedResponse<WorkspaceResponse>`. The `WorkspacesController.List` action exposes this response through the authenticated GET endpoint. The existing authentication, antiforgery, ProblemDetails and no-store infrastructure is reused.
+
+Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation route requires authentication only. Authenticated workspace listing is implemented through GET /api/v1/workspaces as of Task 25.02.04. Frontend listing integration, workspace selection, current workspace context, settings/If-Match handling and reusable resource-level tenant authorization remain pending. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
 
 **Task:** #22 (documentation only) · **Baseline:** `main` `a89903237de5`, inspected 2026-11-11  
-**Status:** Identity, workspace foundation and creation implemented; remaining business modules are design targets.  
+**Status:** Identity, workspace foundation, creation and the authenticated paginated listing API are implemented. Frontend listing integration and remaining business modules are pending.  
 **Companion documents:** [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md) · [Security](SECURITY_DESIGN.md) · [Requirements](PROJECT_REQUIREMENTS.md)
 
 ## 1. Scope and decisions
@@ -272,12 +274,17 @@ frontend integration begins.
 
 ### Architecture
 
-Workspace listing is implemented through the authenticated
-GET /api/v1/workspaces endpoint as of Task 25.02.04.
+The workspace listing query is implemented
+inside the Infrastructure layer.
 
-Workspace selection, current workspace context,
-settings/If-Match handling and reusable resource-level
-tenant authorization remain pending.
+WorkspaceService introduces two internal
+query-building methods:
+
+- QueryActiveMemberships
+- ProjectWorkspaces
+
+IQueryable is not exposed through the
+IWorkspaceService application interface.
 
 ### Query Pipeline
 
