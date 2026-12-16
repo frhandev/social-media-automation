@@ -4,6 +4,16 @@
 
 Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
 
+As of Task 25.02.05, the authenticated workspace
+listing endpoint has a typed frontend API client.
+
+The listing page, UI states and live React
+integration remain pending. The existing
+workspace switcher remains demonstrative.
+
+Workspace selection and current workspace context
+are not introduced by the API client task.
+
 The application layout executes `requireSession()` then `requireWorkspace()`. The server fetches `/auth/me` and `/workspaces/status` with selected Identity cookies and `cache: no-store`. Verified membership allows the existing application layout. Verified absence routes to `/workspaces/new`; anonymous identity to `/login`; network, malformed response or unexpected status to `/session-unavailable`. A failed check must not be treated as empty membership. Client navigation may reuse an existing layout, so this is not continuous membership authorization.
 
 `/workspaces/new` sits outside the `(app)` group and requires only a session. The form uses real CSRF-protected creation; success uses fresh Dashboard navigation to recheck membership. No local storage workspace ID or active workspace context is introduced. Unknown creation outcomes lock that form instance, with no automatic POST retry; access verification does not identify the last created workspace.
@@ -1094,3 +1104,161 @@ npm run test:workspace-e2e
 
 Browser tests require explicit permission to
 write disposable test data.
+
+## Workspace Listing API Client — Task 25.02.05
+
+### Objective
+
+Introduce the frontend data-access layer for the
+authenticated paginated workspace listing endpoint.
+
+No page, component or layout integration is
+introduced by this task.
+
+### Types
+
+The workspace API module exports:
+
+- WorkspaceListRequest.
+- WorkspaceListResponse.
+- PagedResponse<T>.
+- WorkspaceResponse.
+- WorkspaceRole.
+
+Existing workspace creation types are preserved.
+
+### API Function
+
+getWorkspaces accepts optional pagination parameters
+and an optional AbortSignal.
+
+```typescript
+const result = await getWorkspaces(
+  {
+    page: 1,
+    pageSize: 20,
+  },
+  signal,
+);
+```
+
+### Request Pipeline
+
+```mermaid
+flowchart TD
+    A[Future listing component] --> B[getWorkspaces]
+    B --> C[Normalize pagination]
+    C --> D[URLSearchParams]
+    D --> E[Shared apiClient]
+    E --> F[Same-origin API proxy]
+    F --> G[ASP.NET Core API]
+    G --> H[Runtime response validation]
+    H --> I[Typed WorkspaceListResponse]
+```
+
+### Request Contract
+
+GET /api/v1/workspaces?page=1&pageSize=20
+
+- Default page: 1.
+- Default page size: 20.
+- Maximum page size: 100.
+- Page and offset must remain within the backend
+  Int32 pagination contract.
+
+Invalid local pagination is rejected with
+RangeError before issuing an HTTP request.
+
+The backend remains responsible for authoritative
+request validation and authorization.
+
+Only page and pageSize are included in the query
+string.
+
+### Shared HTTP Infrastructure
+
+The existing apiClient is reused.
+
+It provides:
+
+- Same-origin authentication cookies.
+- No-store request caching.
+- Redirect rejection.
+- ProblemDetails parsing.
+- ApiError mapping.
+- Network error handling.
+- AbortSignal forwarding.
+
+The listing operation requires HTTP 200.
+
+No CSRF token request, request body or
+X-Workspace-Id header is introduced.
+
+### Runtime Response Validation
+
+Responses are received as unknown.
+
+parseWorkspaceListResponse validates:
+
+- Response object shape.
+- Items array.
+- Pagination metadata.
+- Int32 numeric boundaries.
+- TotalPages calculation.
+- Maximum returned page size.
+- Empty out-of-range responses.
+- Duplicate workspace identifiers.
+
+Each workspace item is validated using the
+existing parseWorkspaceResponse function.
+
+Unknown response properties are discarded.
+
+Response page and pageSize must match the
+original normalized request.
+
+### Concurrent Changes
+
+The backend count and page queries execute
+separately.
+
+The frontend parser therefore does not require
+the returned item count to exactly match the
+count-derived expected page length.
+
+Backend ordering is preserved without
+client-side reordering.
+
+### Cancellation
+
+The AbortSignal is checked before the request
+and after the HTTP response is read.
+
+Cancelled operations do not produce successful
+listing results.
+
+Abort errors are not converted into ordinary
+network ApiError instances.
+
+### Scope
+
+The following remain deferred:
+
+- Workspace listing page.
+- Loading and empty UI states.
+- Pagination controls.
+- React state integration.
+- Navigation.
+- Workspace selection and switching.
+
+### Testing
+
+Run:
+
+```powershell
+npm run test:workspaces
+npm run test:workspace-unit
+```
+
+The existing test:workspaces command includes
+both creation and listing API tests.

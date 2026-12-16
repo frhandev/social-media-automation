@@ -3,13 +3,20 @@ import { apiClient } from "./client";
 import { getCsrfToken } from "./csrf";
 
 import {
+  normalizeWorkspaceListRequest,
+  parseWorkspaceListResponse,
   parseWorkspaceResponse,
   type CreateWorkspaceRequest,
+  type WorkspaceListRequest,
+  type WorkspaceListResponse,
   type WorkspaceResponse,
 } from "./workspace-types";
 
 export type {
   CreateWorkspaceRequest,
+  PagedResponse,
+  WorkspaceListRequest,
+  WorkspaceListResponse,
   WorkspaceResponse,
   WorkspaceRole,
 } from "./workspace-types";
@@ -53,4 +60,37 @@ export async function createWorkspace(
   }
 
   return workspace;
+}
+
+export async function getWorkspaces(
+  request: WorkspaceListRequest = {},
+  signal?: AbortSignal,
+): Promise<WorkspaceListResponse> {
+  signal?.throwIfAborted();
+
+  const { page, pageSize } = normalizeWorkspaceListRequest(request);
+
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+
+  const response = await apiClient<unknown>(
+    `/workspaces?${query.toString()}`,
+    {
+      method: "GET",
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const result = parseWorkspaceListResponse(response, 200);
+
+  if (result.page !== page || result.pageSize !== pageSize) {
+    throw new ApiError("Unexpected workspace pagination response.", 200);
+  }
+
+  return result;
 }

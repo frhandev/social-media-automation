@@ -24,9 +24,15 @@ The reviewed implementation commit is:
 Independent GitHub Actions verification was not
 available for the reviewed commit.
 
-Phase A implementation is approved. Final
-documentation closure requires review of the
-documentation-only correction.
+Phase A implementation and documentation are approved.
+
+The corrective documentation commit is:
+
+45ffcd487fc4e3dfe035c75d04f35cf09ec6623b
+
+Final static review confirmed restoration of the
+historical records, preservation of all manual
+acceptance results and zero source-code changes.
 
 Frontend integration remains pending.
 
@@ -1378,20 +1384,20 @@ Expected workspace regression count: 174.
 
 ### Manual Acceptance
 
-| ID     | Scenario              | Expected     | Result  |
-| ------ | --------------------- | ------------ | ------- |
-| WL-M01 | Anonymous request     | 401          | Passed  |
-| WL-M02 | Authenticated listing | 200          | Passed  |
-| WL-M03 | Pagination            | 200          | Passed  |
-| WL-M04 | Out-of-range page     | 200, empty   | Passed  |
-| WL-M05 | Malformed query       | 400          | Passed  |
-| WL-M06 | Invalid page size     | 400          | Passed  |
-| WL-M07 | Offset overflow       | 400          | Passed  |
-| WL-M08 | Cross-user isolation  | Scoped 200   | Passed  |
-| WL-M09 | Empty workspace list  | 200, empty   | Passed  |
-| WL-M10 | GET with invalid CSRF | 200          | Passed  |
-| WL-M11 | POST without CSRF     | 400          | Passed  |
-| WL-M12 | Logout and listing    | 204 then 401 | Passed  |
+| ID     | Scenario              | Expected     | Result |
+| ------ | --------------------- | ------------ | ------ |
+| WL-M01 | Anonymous request     | 401          | Passed |
+| WL-M02 | Authenticated listing | 200          | Passed |
+| WL-M03 | Pagination            | 200          | Passed |
+| WL-M04 | Out-of-range page     | 200, empty   | Passed |
+| WL-M05 | Malformed query       | 400          | Passed |
+| WL-M06 | Invalid page size     | 400          | Passed |
+| WL-M07 | Offset overflow       | 400          | Passed |
+| WL-M08 | Cross-user isolation  | Scoped 200   | Passed |
+| WL-M09 | Empty workspace list  | 200, empty   | Passed |
+| WL-M10 | GET with invalid CSRF | 200          | Passed |
+| WL-M11 | POST without CSRF     | 400          | Passed |
+| WL-M12 | Logout and listing    | 204 then 401 | Passed |
 
 ### Scope
 
@@ -1420,8 +1426,189 @@ within the scope of Task 25.02.04.
 The remaining documentation findings are addressed
 by this documentation-only correction.
 
-Final Phase A documentation closure remains
-subject to review of the corrective commit.
+Final Phase A documentation review passed at
+commit 45ffcd4.
+
+Phase A is closed within the local development
+scope.
 
 Frontend integration remains deferred to
 Task 25.02.05.
+
+## Task 25.02.05 — Frontend Types & API Client
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 45ffcd4.
+- Phase A completed and approved.
+- Backend workspace listing endpoint implemented.
+
+### Objective
+
+Introduce typed frontend access to the
+authenticated paginated workspace listing API.
+
+### TypeScript Contracts
+
+Introduced:
+
+- WorkspaceListRequest.
+- PagedResponse<T>.
+- WorkspaceListResponse.
+
+The existing WorkspaceResponse type and
+workspace creation types are preserved.
+
+### Request Normalization
+
+normalizeWorkspaceListRequest applies:
+
+- Default page: 1.
+- Default page size: 20.
+- Minimum page: 1.
+- Page size range: 1-100.
+- Safe integer validation.
+- Int32 offset validation.
+
+Invalid local pagination throws RangeError
+without issuing an HTTP request.
+
+### API Client
+
+getWorkspaces implements:
+
+- HTTP GET.
+- URLSearchParams construction.
+- Pagination parameter allowlisting.
+- Shared apiClient reuse.
+- Expected HTTP 200.
+- AbortSignal forwarding.
+- Runtime response validation.
+- Request-response pagination matching.
+
+The endpoint is:
+
+GET /api/v1/workspaces?page=1&pageSize=20
+
+No CSRF token request, request body or
+workspace context header is required.
+
+### Runtime Response Validation
+
+parseWorkspaceListResponse validates the
+pagination wrapper and each workspace item.
+
+The existing parseWorkspaceResponse function
+is reused.
+
+Invalid metadata, invalid workspace items
+and duplicate identifiers are rejected.
+
+Unknown properties are discarded.
+
+Empty membership results and valid out-of-range
+pages are supported.
+
+### Error Handling
+
+Backend HTTP and network failures reuse
+the existing ApiError contract.
+
+ProblemDetails codes, trace identifiers,
+field errors and Retry-After values are preserved
+by the shared API client.
+
+Invalid local pagination uses RangeError.
+
+Aborted requests preserve cancellation semantics.
+
+No automatic retry is introduced.
+
+### Concurrency Considerations
+
+The backend count and page statements are
+executed separately.
+
+The frontend tolerates valid count/item
+differences caused by concurrent changes.
+
+The parser does not enforce an exact
+count-derived page length.
+
+The original server ordering is preserved.
+
+### Automated Tests
+
+Added workspace-listing-api.test.mjs.
+
+The suite defines 25 test cases covering:
+
+- Default and explicit pagination.
+- Optional pagination parameters.
+- Request and response field allowlisting.
+- Empty and out-of-range results.
+- Concurrent count tolerance.
+- Invalid local requests.
+- Request cancellation.
+- Backend validation errors.
+- HTTP and network errors.
+- Unexpected response status.
+- Invalid JSON and response formats.
+- Pagination response mismatch.
+- Invalid response metadata.
+- Invalid workspace items.
+- Duplicate workspace IDs.
+
+Existing workspace creation tests are retained
+without modification.
+
+The test:workspaces script executes both suites.
+
+### Isolated Verification
+
+An isolated TypeScript and Node.js test run
+was executed using the proposed implementation
+and copies of the existing shared API modules.
+
+- TypeScript compilation: Passed.
+- New listing tests: 25/25 passed.
+- Failed: 0.
+- Skipped: 0.
+
+Environment:
+
+- Node.js 22.16.0.
+- TypeScript 5.8.3.
+- Mocked Fetch API.
+
+This isolated verification does not replace
+project-local regression and production build
+verification.
+
+### Project-local Verification
+
+- Workspace API tests: Pending local verification.
+- Workspace regression: Pending local verification.
+- Authentication regression: Pending local verification.
+- ESLint: Pending local verification.
+- TypeScript type-check: Pending local verification.
+- Next.js production build: Pending local verification.
+
+Expected workspace API test count: 45.
+Expected workspace frontend regression count: 98.
+
+### Scope
+
+No changes to:
+
+- Backend source code.
+- Database schema.
+- Shared API client implementation.
+- Authentication infrastructure.
+- Workspace creation behavior.
+- Pages or React components.
+- Workspace selection or switching.
+- Dependencies.
+
+Workspace Listing UI is deferred to Task 25.02.06.
