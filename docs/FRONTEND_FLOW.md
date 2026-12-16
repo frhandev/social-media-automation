@@ -1,5 +1,15 @@
 # Frontend Sitemap & User Flow
 
+## Current routing and integration — Task 25.01
+
+Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
+
+The application layout executes `requireSession()` then `requireWorkspace()`. The server fetches `/auth/me` and `/workspaces/status` with selected Identity cookies and `cache: no-store`. Verified membership allows the existing application layout. Verified absence routes to `/workspaces/new`; anonymous identity to `/login`; network, malformed response or unexpected status to `/session-unavailable`. A failed check must not be treated as empty membership. Client navigation may reuse an existing layout, so this is not continuous membership authorization.
+
+`/workspaces/new` sits outside the `(app)` group and requires only a session. The form uses real CSRF-protected creation; success uses fresh Dashboard navigation to recheck membership. No local storage workspace ID or active workspace context is introduced. Unknown creation outcomes lock that form instance, with no automatic POST retry; access verification does not identify the last created workspace.
+
+Current and historical verification evidence: [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+
 ## 1. Purpose
 
 This document defines the initial frontend structure, application routes, navigation model, and primary user flows for the AI-Assisted Multi-Platform Social Media Content Management and Automation System.
@@ -928,37 +938,32 @@ The frontend should follow these principles:
 
 ---
 
-# 23. Initial Route Map
+# 23. Current Route Map
 
 ```text
-/
-│
+/ (public landing)
 ├── login
-│
 ├── register
-│
-└── authenticated application
-    │
+├── forgot-password
+├── reset-password
+├── confirm-email
+├── resend-confirmation
+├── session-unavailable
+├── workspaces/new          (session only; independent layout)
+└── (app)                   (session + active membership)
     ├── dashboard
-    │
     ├── media
-    │
     ├── posts
-    │   │
     │   ├── new
-    │   │
     │   └── [id]
-    │
     ├── calendar
-    │
     ├── social-accounts
-    │
     ├── publishing
-    │
     ├── analytics
-    │
     └── settings
 ```
+
+Route groups do not add URL segments. The initial workspace form is intentionally outside `(app)` to avoid an onboarding redirect loop.
 
 ---
 
@@ -987,7 +992,7 @@ The frontend must not become responsible for critical business rules such as:
 - Duplicate publication prevention
 - Calculating authoritative analytics
 
-Those responsibilities belong to the future ASP.NET Core backend.
+Those responsibilities belong to ASP.NET Core; authentication and workspace foundation are implemented, while the remaining business-module rules are planned.
 
 ---
 
@@ -1005,3 +1010,87 @@ The frontend foundation will be considered correctly designed when:
 - The first frontend MVP is clearly smaller than the final application.
 - The design does not require the backend to exist before UI development begins.
 - The UI structure can later be connected to ASP.NET Core without redesigning the entire application.
+
+## Workspace Creation Flow — Task 25.01.11
+
+Protected route:
+
+/workspaces/new
+
+Flow:
+
+1. Verify the server-side session.
+2. Verify the client-side session.
+3. Display the workspace creation form.
+4. Validate and normalize submitted values.
+5. Obtain a fresh CSRF token.
+6. Submit POST /api/v1/workspaces.
+7. Validate the creation response.
+8. Display the created workspace.
+9. Allow navigation to the dashboard.
+
+The workspace creation page reuses AuthLayout
+and the existing design system.
+
+Uncertain mutation outcomes disable further
+submission within the current form instance.
+
+The application does not yet automatically
+determine whether the authenticated user has
+an existing workspace.
+
+Onboarding and layout integration are deferred
+to Task 25.01.12.
+
+## Workspace Onboarding Flow — Task 25.01.12
+
+After authentication, the application checks
+workspace membership before rendering the
+dashboard layout.
+
+Authenticated user
+-> Workspace status verification
+-> Active membership: Dashboard
+-> No active membership: Workspace creation
+-> Verification failure: Access unavailable
+
+The workspace creation page remains outside
+the application layout and requires authentication
+without requiring an existing workspace.
+
+After successful creation, a fresh dashboard
+navigation triggers server-side verification.
+
+The gate is not a substitute for authorization
+on individual backend endpoints.
+
+Client navigation may reuse existing layouts.
+Membership revocation and resource-level access
+must be enforced independently by the backend.
+
+## Workspace Browser Testing — Task 25.01.13
+
+Workspace browser tests are implemented using
+Playwright and Chromium.
+
+The suite verifies actual form interaction,
+error rendering, submission locking, cooldown,
+request timeout and onboarding navigation.
+
+The real onboarding test verifies workspace
+creation through the backend and subsequent
+dashboard access.
+
+Failure scenarios use controlled network
+interception without creating extra workspaces.
+
+Run existing workspace tests:
+
+npm run test:workspace-unit
+
+Run browser tests against the local stack:
+
+npm run test:workspace-e2e
+
+Browser tests require explicit permission to
+write disposable test data.

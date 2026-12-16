@@ -2,125 +2,59 @@
 
 ## AI-Assisted Multi-Platform Social Media Content Management and Automation System
 
-A Computer Engineering graduation project designed
-to manage, schedule, publish, and analyze social
-media content across multiple platforms.
+A Computer Engineering graduation project for managing, scheduling, publishing and analyzing social media content across multiple platforms.
 
-## Project Status
+## Project status
 
 **Phase 2 — Backend Development & Frontend Integration**
 
-The project has progressed from requirements analysis
-and frontend prototyping to backend development.
+Documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 final GitHub review is still pending. Production deployment is not approved by this record.
 
-The ASP.NET Core backend foundation has been implemented
-and integrated with the Next.js frontend.
+| Capability | Current status |
+|---|---|
+| Identity, registration, login, logout and current user | Implemented |
+| Password recovery and email confirmation | Implemented with local Mailpit verification |
+| Workspace creation, owner membership and PostgreSQL persistence | Implemented |
+| Workspace status and first-workspace onboarding | Implemented |
+| Workspace list, selection, settings and reusable tenant authorization | Planned |
+| Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
+| YouTube, TikTok, Instagram OAuth and publishing | Planned |
+| AI generation, background publishing and real analytics | Planned |
 
-## Implemented Features
+The first planned publishing integration is YouTube. No live social platform integration is claimed at this milestone.
 
-### Frontend
+## Technology stack
 
-- Landing page
-- Authentication interfaces
-- Dashboard
-- Post management interface
-- Post creation wizard
-- Media library interface
-- Content calendar
-- Social accounts interface
-- Publishing interface
-- Analytics interface
-- Responsive application layout
+| Layer | Technologies |
+|---|---|
+| Frontend | Next.js 16.5.1, React 19.2.8, TypeScript |
+| Styling | Tailwind CSS v4, shadcn/ui components, Lucide |
+| Backend | ASP.NET Core Web API, .NET 10, C# |
+| Persistence | Entity Framework Core 10, PostgreSQL 18 |
+| Identity | ASP.NET Core Identity, cookie authentication, antiforgery |
+| Local infrastructure | Docker Compose, PostgreSQL, Mailpit |
+| Tests | xUnit, WebApplicationFactory, PostgreSQL Testcontainers, Node test runner, Playwright Chromium |
 
-Business-facing frontend modules currently use
-mock data.
+The shadcn CLI and Playwright test runner are development dependencies. Hangfire, OpenAI API, FFmpeg/ffprobe and automated CI are planned, not implemented production capabilities.
 
-### Backend Foundation
+## System architecture
 
-- ASP.NET Core Web API (.NET 10)
-- Modular Monolith architecture
-- Clean Architecture project structure
-- PostgreSQL 18 with Docker Compose
-- Entity Framework Core
-- ASP.NET Core Identity infrastructure
-- Database migrations
-- Dependency Injection
-- Options validation
-- Global exception handling
-- ProblemDetails error responses
-- Liveness and readiness health checks
-
-### Frontend–Backend Integration
-
-- Next.js same-origin API proxy
-- Typed API client
-- Centralized HTTP error handling
-- Network error handling
-- Development-only backend connectivity indicator
-
-### Testing
-
-- xUnit integration tests
-- WebApplicationFactory
-- PostgreSQL Testcontainers
-- Database migration verification
-- Health check verification
-- Safe error response verification
-- Manual frontend integration testing
-
-## Target Platforms
-
-- YouTube — First planned integration
-- TikTok — Planned
-- Instagram — Planned
-
-Platform OAuth and publishing integrations are not
-implemented yet.
-
-## Technology Stack
-
-| Layer          | Technologies                                 |
-| -------------- | -------------------------------------------- |
-| Frontend       | Next.js 16, React, TypeScript                |
-| Styling        | Tailwind CSS, shadcn/ui                      |
-| Backend        | ASP.NET Core 10, C#                          |
-| ORM            | Entity Framework Core 10                     |
-| Database       | PostgreSQL 18                                |
-| Identity       | ASP.NET Core Identity                        |
-| Testing        | xUnit, WebApplicationFactory, Testcontainers |
-| Infrastructure | Docker, Docker Compose                       |
-
-### Planned Technologies
-
-- Hangfire
-- OpenAI API
-- FFmpeg
-- ffprobe
-- GitHub Actions
-
-## System Architecture
-
-```text
-Browser
-   |
-   v
-Next.js Frontend
-   |
-   v
-Same-Origin API Proxy
-   |
-   v
-ASP.NET Core Web API
-   |
-   +--> Application
-   +--> Domain
-   +--> Infrastructure
-             |
-             v
-         PostgreSQL
+```mermaid
+flowchart TD
+    Browser[Browser / React] --> Next[Next.js App Router]
+    Next -->|Same-origin API rewrite and server checks| API[ASP.NET Core API]
+    API --> App[Application contracts and DTOs]
+    API --> Infra[Infrastructure services]
+    Infra --> App
+    Infra --> Domain[Domain entities and roles]
+    App --> Domain
+    Infra --> DB[(PostgreSQL)]
+    Infra --> Mail[Local Mailpit SMTP]
 ```
 
-## Repository Structure
+The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. The server-side onboarding gate checks membership existence; it does not establish an active tenant context or replace resource-level authorization.
+
+## Repository structure
 
 ```text
 social-media-automation/
@@ -133,132 +67,59 @@ social-media-automation/
 │   ├── SocialFlow.slnx
 │   └── compose.yml
 ├── frontend/
+│   ├── src/
+│   ├── tests/
+│   └── scripts/
 ├── docs/
 └── README.md
 ```
 
-## Getting Started
+## Getting started
 
-### Prerequisites
+Install .NET 10 SDK, EF Core CLI 10.x, Node.js 22 or 24 LTS, npm, Docker Desktop and Git. Follow [Backend Setup](docs/BACKEND_SETUP.md) to configure a local database, User Secrets, SMTP capture and `frontend/.env.local`. Never commit credentials or overwrite existing environment files.
 
-- .NET 10 SDK
-- EF Core CLI 10.x
-- Node.js
-- npm
-- Docker Desktop
-- Git
-
-Follow the complete setup guide before running
-the application:
-
-[Backend Setup Guide](docs/BACKEND_SETUP.md)
-
-### Run the Backend
+From `backend`, after configuration:
 
 ```powershell
-cd backend
-docker compose up -d
+docker compose --profile mail up -d
+dotnet restore SocialFlow.slnx
+dotnet ef database update --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
 dotnet run --project SocialFlow.API --launch-profile http
 ```
 
-### Run the Frontend
-
-In a separate terminal from the repository root:
+In another terminal, from `frontend`:
 
 ```powershell
-cd frontend
+npm ci
 npm run dev
 ```
 
-### Verify Integration
+Open <http://localhost:3000>. The backend is at <http://localhost:5233>; Mailpit is at <http://localhost:8025>. PostgreSQL is bound to loopback on port 5433 by default.
 
 ```powershell
 curl.exe -i http://localhost:3000/api/v1/health/live
 ```
 
-Expected response:
+## Testing and verification
 
-```text
-HTTP 200 OK
-Healthy
-```
+Run `dotnet test SocialFlow.slnx` from `backend` with Docker running. See [Frontend README](frontend/README.md) for frontend commands and [Backend Setup](docs/BACKEND_SETUP.md) for the full regression procedure.
 
-## Testing
-
-### Backend
-
-From the backend directory:
-
-```powershell
-dotnet test SocialFlow.slnx
-```
-
-Docker must be running for PostgreSQL integration tests.
-
-### Frontend
-
-From the frontend directory:
-
-```powershell
-npm run test:auth
-npm run test:auth-forms
-npm run test:auth-recovery
-npm run test:auth-session
-npm run test:auth-routes
-npm run lint
-npx tsc --noEmit
-npm run build
-```
+The [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) document is the authoritative milestone test and audit record. It distinguishes developer-reported local results, static code review and unresolved limitations. Independent CI verification and line/branch coverage are not claimed.
 
 ## Documentation
 
-| Document                                             | Description                             |
-| ---------------------------------------------------- | --------------------------------------- |
-| [Backend Setup](docs/BACKEND_SETUP.md)               | Local development and integration setup |
-| [Project Requirements](docs/PROJECT_REQUIREMENTS.md) | System requirements                     |
-| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md) | Backend architecture and design         |
-| [Database Design](docs/DATABASE_DESIGN.md)           | Database schema and relationships       |
-| [API Contracts](docs/API_CONTRACTS.md)               | API contracts and conventions           |
-| [Security Design](docs/SECURITY_DESIGN.md)           | Security architecture                   |
-| [Frontend Flow](docs/FRONTEND_FLOW.md)               | Frontend application workflows          |
-| [Frontend Audit](docs/FRONTEND_AUDIT.md)             | Frontend audit and preparation          |
+| Document | Purpose |
+|---|---|
+| [Project Requirements](docs/PROJECT_REQUIREMENTS.md) | Target scope and acceptance criteria |
+| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md) | Implemented architecture and future design |
+| [Backend Setup](docs/BACKEND_SETUP.md) | Configuration, migrations and verification |
+| [Database Design](docs/DATABASE_DESIGN.md) | Implemented schema and planned entities |
+| [API Contracts](docs/API_CONTRACTS.md) | Current and planned API contracts |
+| [Security Design](docs/SECURITY_DESIGN.md) | Security controls and remaining gates |
+| [Frontend Flow](docs/FRONTEND_FLOW.md) | Route protection and application workflows |
+| [Frontend Audit](docs/FRONTEND_AUDIT.md) | Historical frontend refinement review |
+| [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) | Workspace task history and verification evidence |
 
-## Development Strategy
+## Development strategy and security
 
-The project follows a frontend-first development
-strategy with incremental backend implementation.
-
-Each backend module is integrated with its corresponding
-frontend functionality and tested before progressing
-to the next module.
-
-## Authentication Milestone — Implemented; Final Local Verification Pending
-
-Authentication backend and frontend integration (#24.01–#24.18) is implemented and passed static source review within the local development scope on 2026-12-04 at `7df909bf495d4e59be64d793a5e5cd15ab93afb1`.
-
-- ASP.NET Core Identity, unique normalized email and password policy
-- User registration, login, current-user lookup and logout
-- HttpOnly cookie authentication, CSRF protection, lockout and rate limiting
-- Local SMTP/Mailpit, password recovery and email confirmation
-- Typed authentication API service and integrated forms
-- AuthContext, cross-tab session revalidation and real account display
-- Server-side protected routes and fail-closed client session gate
-
-The expected automated suite contains 302 cases (220 frontend and 82 backend). The earlier isolated frontend fixture passed 220/220, and the last detailed backend regression baseline was 82/82. A fresh integrated 302/302 run is not claimed. Final project-local test, lint, type-check, build, HTTP smoke, browser and dependency audit evidence must be recorded before merging. Independent CI execution is not confirmed.
-
-Business modules still use demo data. Task #25 — Workspace Management & Multi-Tenant Authorization — is the next planned implementation phase. Production session revocation, key persistence, real email delivery, trusted proxy settings and deployment hardening remain outstanding.
-
-See [API Contracts](docs/API_CONTRACTS.md), [Security Design](docs/SECURITY_DESIGN.md) and [Backend Setup](docs/BACKEND_SETUP.md) for implementation details, evidence and remaining gates.
-
-## Security
-
-Actual environment files, database credentials,
-authentication secrets, and access tokens must
-never be committed to version control.
-
-Production deployment and operational hardening
-remain future milestones.
-
-<!-- task-24.18-protected-routes -->
-
-<!-- task-24.18-final-verification -->
+Frontend-first development, incremental backend implementation and real frontend/backend integration per module. Review and test each milestone before moving to the next. Keep credentials, cookies, email tokens and environment files out of Git. Production data protection key persistence, distributed session revocation and rate limiting, trusted proxies, real mail delivery, tenant-scoped resource authorization and deployment hardening remain future work. A clean dependency advisory audit is not proof that the application is vulnerability-free.

@@ -1,13 +1,14 @@
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using SocialFlow.Application.Authentication;
+using SocialFlow.Application.Workspaces;
 using SocialFlow.Infrastructure.Configuration;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
+using SocialFlow.Infrastructure.Workspaces;
 
 namespace SocialFlow.Infrastructure.DependencyInjection;
 
@@ -27,17 +28,26 @@ public static class DependencyInjection
                 "DefaultConnection is required.")
             .ValidateOnStart();
 
-        services.AddDbContext<ApplicationDbContext>((ServiceProvider, options) =>
-        {
-            var databaseOptions = ServiceProvider.GetRequiredService<IOptions<DatabaseOptions>>().Value;
+        services.AddDbContext<ApplicationDbContext>(
+            (serviceProvider, options) =>
+            {
+                var databaseOptions = serviceProvider
+                    .GetRequiredService<IOptions<DatabaseOptions>>()
+                    .Value;
 
-            options.UseNpgsql(databaseOptions.DefaultConnection);
-        });
-
+                options.UseNpgsql(
+                    databaseOptions.DefaultConnection);
+            });
 
         services.AddSocialFlowIdentity(isDevelopment);
 
-        services.AddScoped<IAuthenticationService, AuthenticationService>();
+        services.AddScoped<
+            IAuthenticationService,
+            AuthenticationService>();
+
+        services.AddScoped<
+            IWorkspaceService,
+            WorkspaceService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

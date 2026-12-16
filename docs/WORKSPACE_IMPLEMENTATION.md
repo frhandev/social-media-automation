@@ -1,0 +1,881 @@
+# SocialFlow AI — Workspace Implementation
+
+## Current milestone — Task 25.01 (2026-12-15)
+
+Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation is Task 25.01.15; final GitHub review is Task 25.01.16. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
+
+The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the latest evidence, use the regression and audit sections of Task 25.01.14. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
+
+## Task 25.01.01 — Domain Entities & Roles
+
+### Objective
+
+Introduce the domain models required for
+workspace management and multi-tenancy.
+
+### Domain Models
+
+- Workspace
+- WorkspaceMember
+- WorkspaceRole
+
+### Design Decisions
+
+- UUID identifiers.
+- Workspace-scoped roles: Owner, Admin, Member.
+- Explicit workspace membership entity.
+- Default timezone: Europe/Istanbul.
+- Initial workspace version: 1.
+- Nullable membership revocation timestamp.
+- Nullable workspace disabling timestamp.
+- UTC timestamps.
+- No dependency from Domain to Infrastructure.
+
+### Testing
+
+- Build: Passed.
+- WorkspaceDomainTests: 5/5 passed.
+- Code review: Approved.
+
+### Scope
+
+EF Core mappings, database constraints,
+migrations, services and API endpoints
+are deferred to subsequent tasks.
+
+## Task 25.01.02 — EF Core Configurations & Relationships
+
+### Objective
+
+Configure relational mappings for the Workspace
+and WorkspaceMember domain entities.
+
+### Implemented Configurations
+
+- WorkspaceConfiguration
+- WorkspaceMemberConfiguration
+
+### Database Design
+
+- UUID primary key for Workspaces.
+- Composite primary key for WorkspaceMembers.
+- Required foreign keys with RESTRICT delete behavior.
+- Maximum workspace name length: 120.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+- Initial workspace version: 1.
+- Version configured as a concurrency token.
+- Application-managed version values.
+- Lowercase string storage for workspace roles.
+- Check constraints for names, time zones,
+  versions and membership roles.
+- Composite indexes for workspace ownership
+  and membership queries.
+
+### Testing
+
+- WorkspaceConfigurationTests: 8 test cases.
+- WorkspaceDomainTests: 5 existing test cases.
+- Build: passed.
+- Combined unit tests: passed.
+
+### Security Maintenance
+
+- Updated ASP.NET Core Identity packages
+  to version 10.0.16.
+- Aligned EF Core packages with version 10.0.16.
+- Addressed GHSA-47j5-f64q-w7xc
+  and GHSA-fq9x-gv3c-8fxr.
+- Corrected the workspace time zone constraint.
+- Corrected the membership role constraint.
+- Standardized the workspace_id column name.
+
+### Scope
+
+Configurations are validated using an isolated
+test DbContext with the Npgsql provider.
+
+Production DbContext registration, database
+migration and PostgreSQL constraint enforcement
+are deferred to subsequent tasks.
+
+## Task 25.01.03 — DbContext & Database Migration
+
+### Objective
+
+Integrate workspace entities into the production
+ApplicationDbContext and introduce the workspace
+database schema.
+
+### Implementation
+
+- Registered Workspaces and WorkspaceMembers DbSets.
+- Registered both EF Core entity configurations.
+- Preserved existing ASP.NET Core Identity mappings.
+- Generated AddWorkspaceFoundation migration.
+- Updated the ApplicationDbContext model snapshot.
+- Retained existing Identity migrations.
+
+### Database Integrity
+
+- Workspace and membership primary keys.
+- Required foreign keys.
+- Restricted deletion behavior.
+- Workspace name and timezone constraints.
+- Positive version constraint.
+- Allowed membership role constraint.
+- Duplicate membership prevention.
+
+### Testing
+
+- WorkspaceDomainTests: 5/5 passed.
+- WorkspaceConfigurationTests: 8/8 passed.
+- WorkspaceMigrationTests: 2/2 passed.
+- Combined workspace tests: 15/15 passed.
+- Full backend regression: Passed.
+- Local database migration: Applied successfully.
+- Code review: Approved.
+- NuGet vulnerability audit: Passed.
+
+### Fix V1
+
+- Corrected PostgreSQL 18 RESTRICT violation assertions.
+- Expected SQLSTATE: 23001.
+- No database schema changes required.
+
+### Scope
+
+Workspace API endpoints, business validation,
+owner creation transactions and tenant
+authorization are deferred to subsequent tasks.
+
+## Task 25.01.04 — Request & Response DTOs
+
+### Objective
+
+Define workspace creation request and response
+contracts in the Application layer.
+
+### Implemented DTOs
+
+- CreateWorkspaceRequest
+- WorkspaceResponse
+
+### Validation Rules
+
+- Required workspace name.
+- Workspace name length: 1–120.
+- Workspace name normalization using Trim.
+- Reject null characters in workspace names.
+- Optional time zone.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+- Supported IANA time zone validation.
+- Explicit empty or invalid time zones are rejected.
+- Time zone validation requires ICU support
+  for IANA-to-Windows conversion.
+
+### Security
+
+- Request DTO exposes only name and timeZone.
+- User IDs, roles and version are server-controlled.
+- Response DTO exposes only documented API fields.
+- Domain entities are not exposed directly.
+
+### Testing
+
+- WorkspaceDtoTests: 22 test cases.
+- Combined workspace unit tests: 35 test cases.
+- Combined workspace tests: 37 test cases.
+- Build: Passed.
+- Unit tests: Passed.
+- Integration regression: Passed.
+
+### Scope
+
+Workspace services, transactions, HTTP endpoints
+and frontend integration remain unimplemented.
+
+## Task 25.01.05 — Workspace Service & Transaction
+
+### Objective
+
+Implement the workspace creation use case
+and persist workspace and owner membership
+atomically.
+
+### Application Layer
+
+- IWorkspaceService
+- WorkspaceCreationResult
+
+### Infrastructure Layer
+
+- WorkspaceService
+
+### Business Rules
+
+- Reject empty and nonexistent user identifiers.
+- Validate requests before persistence.
+- Normalize workspace names and time zones.
+- Generate workspace identifiers on the server.
+- Assign the creator as the initial owner.
+- Initialize workspace version to 1.
+- Use UTC timestamps.
+- Allow multiple workspaces per user.
+
+### Transaction Strategy
+
+Workspace and owner membership are tracked
+as a single related entity graph.
+
+A single SaveChangesAsync call persists
+both entities using EF Core's default
+transaction behavior.
+
+If membership insertion fails, workspace
+creation must be rolled back.
+
+### Error Handling
+
+- VALIDATION_FAILED for invalid requests.
+- UNAUTHORIZED for invalid user identifiers.
+- Unexpected persistence errors propagate
+  to the caller.
+- CancellationToken is supported.
+
+### Testing
+
+- WorkspaceServiceTests: 8 test cases.
+- Combined workspace tests: 45 test cases.
+- Build: Passed.
+- Service tests: Passed.
+- Workspace regression: Passed.
+- Atomic rollback: Passed.
+
+### Scope
+
+Dependency injection, controller registration,
+HTTP authentication, CSRF verification and
+frontend integration remain unimplemented.
+
+The service requires a trusted user identifier.
+User existence checks are not authentication.
+
+## Task 25.01.06 — Dependency Injection & Controller
+
+### Objective
+
+Expose the workspace creation use case
+through an authenticated HTTP endpoint.
+
+### Implementation
+
+- Registered IWorkspaceService as scoped.
+- Implemented WorkspacesController.
+- Added POST /api/v1/workspaces.
+- Extracted the user identifier from
+  authenticated claims.
+- Returned 201 Created with WorkspaceResponse.
+- Included the workspace revision ETag.
+- Integrated existing ProblemDetails handling.
+- Extended no-store middleware to workspace routes.
+
+### Security
+
+- Authentication is required.
+- Existing global antiforgery validation applies.
+- Client-supplied ownership is not trusted.
+- Workspace creation does not require a
+  selected workspace header.
+
+### Testing
+
+- WorkspaceControllerTests: 9 test cases.
+- Combined workspace tests: 54 test cases.
+- Build: Passed.
+- Controller and DI tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+### Scope
+
+The workspace creation controller is implemented.
+
+Full HTTP authentication, CSRF, overposting
+and persistence verification remain pending.
+
+Frontend integration is not implemented.
+
+## Task 25.01.07 — Authentication, CSRF & API Verification
+
+### Objective
+
+Verify workspace creation through the real
+HTTP authentication and antiforgery pipeline.
+
+### Automated Security Tests
+
+- Anonymous requests are rejected.
+- Invalid authentication cookies are rejected.
+- Missing CSRF tokens are rejected.
+- Invalid CSRF tokens are rejected.
+- Anonymous tokens are rejected after login.
+- Tokens from other sessions are rejected.
+- Authenticated creation returns 201.
+- Overposting cannot override ownership,
+  workspace identifiers, roles or versions.
+
+### Verification
+
+- Authentication uses real Identity sessions.
+- CSRF tokens are refreshed after login.
+- Tests use isolated PostgreSQL containers.
+- Rejected requests do not persist workspace data.
+- Successful requests create an owner membership.
+- Responses are marked Cache-Control: no-store.
+- Successful creation returns ETag "rev-1".
+
+### Testing
+
+- WorkspaceSecurityTests: 8 test cases.
+- Combined workspace tests: 62 test cases.
+- Build: Passed.
+- Security tests: Passed.
+- Workspace regression: Passed.
+
+### Manual Verification
+
+- Request without CSRF: Passed.
+- Authenticated creation: Passed.
+- PostgreSQL persistence: Passed.
+
+### Scope
+
+Detailed HTTP validation and persistence
+failure regression tests are deferred to
+Task 25.01.08.
+
+Tenant-scoped authorization and frontend
+workspace integration remain unimplemented.
+
+## Task 25.01.08 — Backend Integration Tests
+
+### Objective
+
+Complete the HTTP integration and regression
+verification of workspace creation.
+
+### Implemented Tests
+
+- Invalid request validation: 8 cases.
+- Malformed JSON: 1 case.
+- Default timezone: 2 cases.
+- Multiple workspace creation: 1 case.
+- Deleted user rejection: 1 case.
+- Post-logout rejection: 1 case.
+- Transaction rollback and recovery: 1 case.
+
+### API Contract Verification
+
+- HTTP status codes.
+- ProblemDetails error codes.
+- Validation error fields.
+- Trace identifiers.
+- Exact response property names.
+- UTC timestamps.
+- ETag revision header.
+- Cache-Control: no-store.
+
+### Database Verification
+
+- Rejected requests create no workspace records.
+- Successful requests create owner memberships.
+- Multiple workspaces have distinct identifiers.
+- Failed membership insertion rolls back creation.
+- New requests succeed after the failure is resolved.
+
+### Testing
+
+- WorkspaceApiIntegrationTests: 15 test cases.
+- Combined workspace tests: 77 test cases.
+- Build: Passed.
+- API integration tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+- NuGet vulnerability audit: Passed.
+- Migration consistency: Passed.
+
+### Backend Scope
+
+Workspace creation is implemented.
+
+Backend workspace creation phase approved.
+
+- Workspace tests: 77/77 passed.
+- Full backend regression: Passed.
+- Security audit: Passed.
+- Migration consistency: Passed.
+- Code review: Approved.
+
+Workspace listing, switching, settings, membership
+management and tenant-scoped authorization are
+deferred to their respective tasks.
+
+Frontend integration is the next phase.
+
+## Task 25.01.09 — Workspace Types & API Client
+
+### Objective
+
+Introduce the frontend workspace creation API
+contract and client implementation.
+
+### Implemented Files
+
+- workspace-types.ts
+- workspaces.ts
+- workspace-api.test.mjs
+- tsconfig.workspace-tests.json
+
+### API Integration
+
+- POST /api/v1/workspaces.
+- Fresh CSRF token before each creation.
+- Same-origin cookie authentication.
+- Existing shared API client reused.
+- HTTP 201 required.
+- AbortSignal supported.
+- No automatic mutation retries.
+
+### Runtime Validation
+
+- Non-empty UUID identifiers.
+- Valid workspace names and timezone strings.
+- Supported workspace roles.
+- Positive safe integer versions.
+- Valid UTC timestamps.
+- New workspaces must return owner role
+  and version 1.
+
+### Security
+
+- Only name and timeZone are submitted.
+- Unknown response fields are discarded.
+- CSRF tokens are not stored persistently.
+- Backend validation remains authoritative.
+
+### Testing
+
+- Workspace API tests: 20 test cases.
+- Workspace API tests: Passed.
+- Authentication regression: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+Workspace form validation, creation UI,
+onboarding and layout integration are deferred.
+
+Workspace listing and status endpoints are
+not implemented by this task.
+
+## Task 25.01.10 — Form Validation
+
+### Objective
+
+Implement workspace creation form validation
+and safe request preparation.
+
+### Implemented Files
+
+- workspace-form.ts
+- workspace-form.test.mjs
+- tsconfig.workspace-form-tests.json
+
+### Form Validation
+
+- Workspace name is required.
+- Maximum workspace name length: 120.
+- Reject whitespace-only names.
+- Reject null characters.
+- Validate raw length before normalization.
+- Normalize names and time zones with trim.
+- Maximum time zone length: 64.
+- Default time zone: Europe/Istanbul.
+
+### Time Zone Options
+
+The MVP form offers:
+
+- Europe/Istanbul
+- Europe/Berlin
+- Europe/London
+- Asia/Riyadh
+- Asia/Dubai
+- America/New_York
+- UTC
+
+The frontend uses a limited option list.
+Backend time zone validation remains authoritative.
+
+### Request Preparation
+
+A discriminated union represents valid
+and invalid form results.
+
+Only name and timeZone are included in
+the prepared creation request.
+
+### Error Handling
+
+- Case-insensitive mapping of backend field errors.
+- Safe user-facing messages.
+- Unknown fields and raw diagnostic messages ignored.
+- Authentication and permission error handling.
+- Retry-After metadata preserved when available.
+- Rejected and uncertain outcomes distinguished.
+
+Uncertain mutation outcomes must not trigger
+automatic workspace creation retries.
+
+### Testing
+
+- Workspace form tests: 28 test cases.
+- Combined workspace frontend tests: 48 test cases.
+- Isolated form tests: 28/28 passed.
+- Local project tests: Passed.
+- Authentication regression: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+The form UI, submission lifecycle and onboarding
+integration are deferred to subsequent tasks.
+
+No backend changes or new dependencies.
+
+## Task 25.01.11 — Workspace Creation Form UI
+
+### Objective
+
+Implement a protected workspace creation page
+connected to the real backend API.
+
+### Implemented Files
+
+- WorkspaceCreationForm.tsx
+- workspace-submission.ts
+- app/workspaces/new/page.tsx
+- workspace-submission.test.mjs
+
+### User Interface
+
+- Reused the existing AuthLayout.
+- Preserved the existing semantic design tokens.
+- Workspace name input and character counter.
+- Time zone selector.
+- Inline validation errors.
+- Loading, success and failure states.
+- Responsive layout and accessible form labels.
+
+### API Integration
+
+- Reused createWorkspace.
+- Fresh CSRF token per submission.
+- Real authenticated HTTP POST.
+- Runtime-validated WorkspaceResponse.
+- No mock workspace creation data.
+
+### Submission Lifecycle
+
+- Synchronous duplicate submission prevention.
+- Request cancellation on component unmount.
+- 20-second request timeout.
+- Retry-After cooldown.
+- 30-second fallback cooldown for HTTP 429.
+- Successful and uncertain submissions locked
+  within the current form instance.
+- No automatic retries.
+
+### Route Protection
+
+The /workspaces/new route uses requireSession
+and ProtectedSessionGate.
+
+The route is independent of the application
+layout to support future onboarding integration.
+
+### Testing
+
+- Workspace submission tests: 10 cases.
+- Combined workspace frontend tests: 58 cases.
+- Automated tests: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+- Manual acceptance: Passed.
+- PostgreSQL persistence: Passed.
+
+### Scope
+
+Workspace creation UI is implemented.
+
+Automatic onboarding, workspace listing and
+active workspace selection remain pending.
+
+Dashboard business data remains demo data.
+
+Duplicate submission prevention is client-side
+and does not provide server-side idempotency.
+
+### Fix V1 — Creation route and test configuration
+
+Corrective commit: `cbee56d7006bbef00a64579d01e7c9b18a946c19`.
+
+- Moved `/workspaces/new` outside the `(app)` layout to avoid a future onboarding redirect loop.
+- Restored the independent API test compilation and corrected the form/submission test compilation paths.
+- Removed stale build artifacts before rerunning tests; 58/58 workspace frontend tests, lint and build were reported passed.
+- Static corrective review passed. No server-side idempotency was added.
+
+## Task 25.01.12 — Onboarding Gate & Layout Integration
+
+### Objective
+
+Require an active workspace membership before
+entering the main application layout.
+
+### Backend
+
+- Added GET /api/v1/workspaces/status.
+- Added WorkspaceStatusResponse.
+- Added GetStatusAsync to IWorkspaceService.
+- Implemented an active membership existence query.
+- Reject anonymous and nonexistent users.
+- Exclude revoked memberships and disabled workspaces.
+- No database migration required.
+
+### Frontend
+
+- Added server-side workspace status verification.
+- Reused authenticated cookie forwarding.
+- Added requireWorkspace onboarding gate.
+- Integrated the gate into the application layout.
+- Preserved the existing dashboard design.
+- Preserved the independent workspace creation route.
+- Use fresh navigation after successful creation.
+- Reused the existing access unavailable page.
+
+### Routing
+
+- Active membership: allow dashboard access.
+- No active membership: redirect to /workspaces/new.
+- Anonymous user: redirect to /login.
+- Failed verification: redirect to /session-unavailable.
+
+### Testing
+
+- New backend status tests: 8 cases.
+- Combined backend workspace tests: 85 cases.
+- New frontend onboarding tests: 15 cases.
+- Combined frontend workspace tests: 73 cases.
+- Backend regression: Passed.
+- Frontend regression: Passed.
+- Frontend lint and build: Passed.
+- Manual acceptance: Passed.
+- Authentication HTTP smoke: Passed.
+
+### Security and Scope
+
+The onboarding gate verifies membership existence
+when the application layout is rendered.
+
+The gate does not establish an active workspace
+context or replace resource-level authorization.
+
+Workspace listing, switching, settings and
+tenant-scoped authorization remain deferred.
+
+Dashboard business data remains demo data.
+
+### Fix V1 — Authentication smoke order
+
+Corrective commit: `21f57bd0bca8ff54f8d98e5d8ea46242f05cd035`.
+
+- Fixed the smoke script's premature status request before login.
+- Anonymous and post-logout status checks require `401`.
+- Authenticated status checks run after login; branch by actual membership.
+- Guest and both authenticated flows are included in the final regression record below (22 and 51 checks respectively).
+
+## Task 25.01.13 — Frontend Automated Tests
+
+### Objective
+
+Extend workspace testing to the real browser
+without duplicating existing unit and API tests.
+
+### Testing Infrastructure
+
+- Playwright with Chromium.
+- Single worker to reduce resource consumption.
+- Fresh browser context for each test.
+- Real backend authentication.
+- Authentication cookies kept in memory.
+- Automatic retries disabled.
+- Explicit opt-in for database writes.
+
+### Browser Test Cases
+
+- E2E-01: Real workspace creation and onboarding.
+- E2E-02: Mobile form validation and accessibility.
+- E2E-03: Pending UI and duplicate submission prevention.
+- E2E-04: Safe backend field error rendering.
+- E2E-05: Rate limit cooldown behavior.
+- E2E-06: Uncertain server failure handling.
+- E2E-07: Actual request timeout handling.
+
+### Integration Strategy
+
+E2E-01 uses the real ASP.NET Core API
+and PostgreSQL database.
+
+Other tests intercept workspace creation requests
+to reproduce controlled UI states and failures.
+
+Authentication remains connected to the real
+backend throughout the browser suite.
+
+### Test Data
+
+Each test run registers a disposable account.
+
+The real creation test persists one workspace
+and its owner membership.
+
+Test data is not deleted automatically.
+
+Use an isolated local development database
+and a local email testing service.
+
+### Results
+
+- Existing frontend workspace tests: 73.
+- New browser E2E tests: 7.
+- Total frontend workspace tests: 80.
+- Existing backend workspace tests: 85.
+- Total workspace automated tests: 165.
+
+- Frontend regression: Passed.
+- Browser E2E: Passed.
+- Frontend lint: Passed.
+- Frontend build: Passed.
+
+### Scope
+
+No production UI or backend changes.
+
+No line or branch coverage percentage is claimed.
+
+No additional workspace features are introduced.
+
+## Task 25.01.14 — Manual & Regression Testing
+
+### Objective
+
+Verify the complete workspace foundation and
+creation flow before final documentation and review.
+
+### Reviewed Baseline
+
+Commit: 6e094e2
+Branch: feature/workspace-management
+
+### Dependency Cleanup
+
+- Removed redundant direct playwright dependency.
+- Retained @playwright/test as a development dependency.
+- Updated package-lock.json.
+- No intentional production feature changes.
+
+### Regression Verification
+
+| Verification                     | Expected | Actual  |
+| -------------------------------- | -------- | ------- |
+| Backend clean build              | Pass     | Passed  |
+| Full backend regression          | Pass     | Passed  |
+| Backend workspace suite size     | 85       | 85/85   |
+| Frontend authentication          | 220      | 220/220 |
+| Frontend workspace logic and API | 73       | 73/73   |
+| Playwright browser tests         | 7        | 7/7     |
+| Frontend lint                    | Pass     | Passed  |
+| Frontend production build        | Pass     | Passed  |
+| Guest HTTP smoke                 | 22       | 22/22   |
+| Existing workspace HTTP smoke    | 51       | 51/51   |
+| New account HTTP smoke           | 51       | 51/51   |
+
+### Dependency Advisory Audit
+
+Audit date: 2026-12-15. Local console results supplied by the developer.
+
+| Audit | Before remediation | After remediation |
+|---|---|---|
+| NuGet direct and transitive, all five projects | 0 reported | 0 reported; backend dependencies unchanged in Security Fix V1 |
+| npm audit (full) | 23 (14 moderate, 7 high, 2 critical) | 0 reported |
+| npm audit --omit=dev | 17 (8 moderate, 7 high, 2 critical) | 0 reported |
+
+NuGet source: `https://api.nuget.org/v3/index.json`. The supplied command completed restore in 1.3 s and build in 1.5 s; no vulnerable packages were reported for API, Application, Domain, Infrastructure or Tests. Both supplied post-fix npm commands printed `found 0 vulnerabilities`.
+
+### Security Fix V1
+
+Commit: `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06`.
+
+- Updated `next` and `eslint-config-next`: 16.3.7 → 16.5.1.
+- Updated `shadcn`: ^4.21.0 → ^4.24.1 and moved it from production dependencies to development dependencies.
+- Updated the lockfile and transitive dependencies. The redundant direct `playwright` dependency had already been removed in `50284d7`; `@playwright/test` remains.
+- Developer-reported regression results are recorded in the preceding table. Audit findings were resolved according to the supplied post-fix console output. A clean advisory audit is not proof of application security or exploit reachability; independent CI and a penetration test are not claimed.
+
+### Database Verification
+
+- Existing migrations verified: Passed.
+- Pending model changes check: Passed.
+- Workspace persistence verified: Passed.
+- Creator owner membership verified: Passed.
+- Initial workspace version verified: Passed.
+
+### Manual Acceptance
+
+| Test                                 | Result |
+| ------------------------------------ | ------ |
+| REG-M01 Cross-account isolation      | Passed |
+| REG-M02 Cross-tab logout             | Passed |
+| REG-M03 Browser history              | Passed |
+| REG-M04 Responsive visual inspection | Passed |
+| REG-M05 Theme consistency            | Passed |
+| REG-M06 Existing module regression   | Passed |
+| REG-M07 Console inspection           | Passed |
+| REG-M08 Database integrity           | Passed |
+
+### Known Limitations
+
+- Workspace listing and switching remain pending.
+- Resource-level tenant authorization is not complete.
+- Workspace creation is not server-side idempotent.
+- Dashboard business data remains demo data.
+- E2E test records are not deleted automatically.
+- Independent CI verification is not established.
+- No line or branch coverage percentage is claimed.
+
+### Final Regression Status
+
+Passed — developer-reported local verification and supplied dependency audit output. The workspace suite contains 85 backend cases, 73 frontend logic/API cases and 7 browser cases (165 total); the separate frontend authentication suite contains 220 cases (300 frontend cases including E2E). HTTP smoke (22 + 51 + 51 = 124 checks) and 8 final manual acceptance checks are recorded separately, not added to automated unit/integration test totals. Full backend regression was reported successful, but a fresh total backend test count was not supplied. No skipped-test count or coverage percentage is inferred.
+
+## Task 25.01.15 — Documentation
+
+- Synchronized the two README files, API contracts, current backend architecture, setup procedure, database design, frontend routing and security scope.
+- Preserved the historical task records and planned business-module design.
+- Recorded corrective commits for Tasks 25.01.11 and 25.01.12, final regression results and the Security Fix V1 audit evidence.
+- Requirements and the historical frontend audit remain unchanged.
+- No source-code, migration or dependency changes are introduced by this documentation task.
+
+Final review of the Task 25.01 branch remains Task 25.01.16. The next feature milestone is Task 25.02 (paginated workspace listing).

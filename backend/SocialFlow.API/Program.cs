@@ -112,7 +112,8 @@ app.UseRouting();
 
 app.Use(async (context, next) =>
 {
-    if (context.Request.Path.StartsWithSegments("/api/v1/auth"))
+    if (context.Request.Path.StartsWithSegments("/api/v1/auth")
+        || context.Request.Path.StartsWithSegments("/api/v1/workspaces"))
     {
         context.Response.OnStarting(() =>
         {

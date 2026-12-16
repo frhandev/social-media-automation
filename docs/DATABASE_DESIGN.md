@@ -1,11 +1,41 @@
 # SocialFlow AI — PostgreSQL / EF Core Database Design
 
-**Task:** #22 (design only) · **Baseline:** `main` `a89903237de5` · **Status:** conceptual schema, no migrations applied.  
+## Implemented physical schema — Task 25.01
+
+The running development database uses PostgreSQL 18. Identity and the following two workspace tables are implemented; later logical entities in this document are not migrated yet.
+
+```mermaid
+erDiagram
+    AspNetUsers ||--o{ Workspaces : creates
+    AspNetUsers ||--o{ WorkspaceMembers : joins
+    Workspaces ||--o{ WorkspaceMembers : contains
+```
+
+| Migration | Purpose |
+|---|---|
+| `20261120081645_InitialIdentity` | Identity foundation |
+| `20261201171830_UpdateIdentityUser` | Identity profile changes |
+| `20261213122105_AddWorkspaceFoundation` | Workspace and membership schema |
+
+`AspNetUsers` is managed by ASP.NET Core Identity; `FullName` is required with max length 120 and the normalized email index is unique. Foreign keys reference `AspNetUsers.Id`. The physical names in the new tables are quoted `"Workspaces"` and `"WorkspaceMembers"` with snake_case columns.
+
+| Table | Implemented columns |
+|---|---|
+| `Workspaces` | `id` uuid PK, `created_by_user_id` uuid FK, `name` varchar(120), `timezone` varchar(64), `version` bigint, `created_at` and `updated_at` UTC instants, nullable `disabled_at` |
+| `WorkspaceMembers` | `workspace_id` uuid FK, `user_id` uuid FK, `role` varchar(16), `joined_at` UTC instant, nullable `revoked_at`; composite PK (`workspace_id`, `user_id`) |
+
+Constraints: nonblank workspace name/timezone, version >= 1, role in `owner/admin/member`, all workspace and user FKs use `RESTRICT`. Indexes include `(created_by_user_id, created_at)` and `(user_id, revoked_at)`. Version is an EF Core concurrency token; creation sets it to 1. Updates/If-Match are not implemented. The timezone default is `Europe/Istanbul`.
+
+Creation persists the workspace and owner membership atomically. Status uses `revoked_at IS NULL AND disabled_at IS NULL` for the authenticated user. No database constraint guarantees a perpetual active owner; initial ownership is enforced by the creation service and future role-management policies must preserve that invariant. No global tenant query filter or tenant-owned business schema is claimed.
+
+Migration consistency and creation/membership integrity were reported verified locally during Task 25.01.14. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for evidence. The rest of this file retains the original logical design for future implementation.
+
+**Task:** #22 logical design baseline · **Status:** Identity and Workspace foundation implemented through Task 25.01; remaining schema is planned.  
 **Companions:** [Architecture](BACKEND_ARCHITECTURE.md) · [API](API_CONTRACTS.md) · [Security](SECURITY_DESIGN.md)
 
 ## 1. Design conventions
 
-- PostgreSQL 16+ compatible model (actual supported version to be chosen at implementation); `uuid` identifiers for domain entities, `timestamptz` UTC instants, `date` for Istanbul-local analytics buckets, `bigint` for counts and row `version`, `jsonb` for small structured snapshots.
+- PostgreSQL 18 in development (the original logical design targeted PostgreSQL 16+); `uuid` identifiers for domain entities, `timestamptz` UTC instants, `date` for Istanbul-local analytics buckets, `bigint` for counts and row `version`, `jsonb` for small structured snapshots.
 - `Users` denotes **ASP.NET Core Identity `AspNetUsers`**, including Identity password hashes and security stamps. Related Identity tables (`AspNetUserClaims`, `AspNetUserLogins`, `AspNetUserTokens`, optionally `AspNetRoles` etc.) are managed by Identity, **not reimplemented** in this diagram.
 - Every tenant-owned table includes non-null `workspace_id` and receives `(workspace_id, id)` unique key when referenced by children; cross-workspace parent references use **composite foreign keys**.
 - User identity is global, workspace membership is per workspace. Revoking a member blocks new access, but historical `created_by_user_id` references remain.
@@ -156,7 +186,7 @@ Do not design independent `Users.password` or put a password hash in WorkspaceMe
 
 | Required | Optional | Constraints / indexes / delete |
 |---|---|---|
-| `workspace_id uuid`, `user_id uuid`, `role varchar(16)` (`owner/admin/member`), `joined_at` | `revoked_at` | Composite `PK(workspace_id,user_id)`; FKs Workspace/Users **RESTRICT**; index `(user_id,revoked_at)`; `CHECK role IN (...)`. At least one active owner enforced by **transactional application policy**, not simple CHECK. |
+| `workspace_id uuid`, `user_id uuid`, `role varchar(16)` (`owner/admin/member`), `joined_at` | `revoked_at` | Composite `PK(workspace_id,user_id)`; FKs Workspace/Users **RESTRICT**; index `(user_id,revoked_at)`; `CHECK role IN (...)`. Initial owner is created atomically by the service; enforcing at least one active owner during future membership changes is a planned transactional application policy, not a database CHECK. |
 
 ### 3.4 SocialAccounts
 

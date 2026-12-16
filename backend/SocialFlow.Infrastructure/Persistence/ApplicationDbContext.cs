@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using SocialFlow.Domain.Workspaces;
 using SocialFlow.Infrastructure.Identity;
+using SocialFlow.Infrastructure.Persistence.Configurations;
 
 namespace SocialFlow.Infrastructure.Persistence;
 
@@ -9,6 +11,10 @@ public class ApplicationDbContext(
     DbContextOptions<ApplicationDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
 {
+    public DbSet<Workspace> Workspaces => Set<Workspace>();
+
+    public DbSet<WorkspaceMember> WorkspaceMembers => Set<WorkspaceMember>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -23,5 +29,9 @@ public class ApplicationDbContext(
                 .IsUnique()
                 .HasDatabaseName("EmailIndex");
         });
+
+        modelBuilder.ApplyConfiguration(new WorkspaceConfiguration());
+
+        modelBuilder.ApplyConfiguration(new WorkspaceMemberConfiguration());
     }
 }

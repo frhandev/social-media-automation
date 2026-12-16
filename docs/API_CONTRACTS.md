@@ -1,8 +1,18 @@
 # SocialFlow AI — REST API Contracts v1
 
-**Task:** #22 design baseline · Updated through #24.18 (Protected Routes & Final Testing) · **Base path:** `/api/v1` · **Baseline:** `main` `a89903237de5`
+## Current contract status — Task 25.01 (2026-12-15)
 
-**Status:** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
+The authoritative implemented workspace surface is `POST /api/v1/workspaces` and `GET /api/v1/workspaces/status`. The former requires Identity authentication and antiforgery; the latter requires authentication only. Neither accepts or requires an active `X-Workspace-Id` context. Authentication endpoints remain implemented. The other workspace and business endpoints in this document are design targets unless marked implemented.
+
+Creation returns `201` with the six-field `WorkspaceResponse`, `ETag: "rev-1"` and `Cache-Control: no-store`. There is no `Location` header until the details route exists. Invalid DTO or antiforgery requests return `400`, missing/invalid/nonexistent identity returns `401`, and unexpected persistence failures return sanitized `500` responses. Unknown JSON fields cannot set server-controlled identity, role or version. Multiple creations are allowed; no server-side idempotency is implemented.
+
+Status returns `200` with `{ "hasWorkspace": true }` or `{ "hasWorkspace": false }`. It checks for a non-revoked membership in a non-disabled workspace belonging to the authenticated user. Nonexistent or anonymous identity returns `401`. It exposes no workspace identifiers. All workspace responses are non-cacheable.
+
+The paginated list, workspace details, selected workspace context, settings concurrency and reusable tenant-scoped authorization remain pending. The role matrix, pagination conventions and mutation preconditions below describe those future contracts, not existing endpoint enforcement. Historical #24/#25.01 records are retained as snapshots; current verification is in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+
+**Task:** #22 design baseline · Current through #25.01.14 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
+
+**Historical status (2026-12-04):** Task #24.18 (Protected Routes & Final Testing) passed integrated static source review within the local development scope at `7df909bf495d4e59be64d793a5e5cd15ab93afb1` on 2026-12-04. The developer marked Task #24 complete. Earlier isolated frontend verification passed 220/220 cases (including 53/53 route-helper cases); the last detailed backend baseline was 82/82. The expected combined suite contains 302 cases. Fresh project-local regression, lint/type/build, live HTTP smoke, browser checks and dependency audit results for the reviewed revision have not been supplied. GitHub returned zero check runs. Merge approval remains conditional on recording successful final local verification; production deployment is not approved.
 
 Task #24.17 (AuthContext & Session Management) passed corrective static review within scope at `956bda33332f19c5b819d21c1bc189f3175d7d46`. The supplied developer-local log records 167/167 frontend tests and successful TypeScript and Next.js production build on 2026-12-04. The initial lint run had two unused-import warnings, both corrected in source. The developer reports subsequent checks, backend and manual verification successful. Fresh detailed backend and clean-lint transcripts were not supplied; previous backend baseline is 82/82. Independent CI remains unconfirmed. Route protection remains #24.18.
 
@@ -26,16 +36,16 @@ Task #24.09 (Current User API) is complete. The developer reported local verific
 
 ## 1. Wire protocol and invariants
 
-- All API calls from Next.js use same-origin `https://<app-host>/api/v1/*` routed by a trusted proxy to ASP.NET Core. JSON: `Content-Type: application/json`; media upload: `multipart/form-data` with streaming.
+- Browser API calls use the same-origin `/api/v1/*` proxy to ASP.NET Core (local HTTP, intended production HTTPS). Server-side session and onboarding checks use the validated backend origin and forward selected Identity cookies. JSON: `Content-Type: application/json`; future media upload uses streaming `multipart/form-data`.
 - **Identity**: ASP.NET Core Identity cookie authentication with an opaque, Data Protection-protected authentication ticket (`HttpOnly`, Secure in production), sent automatically via same origin. No JWT in browser local storage. Login issues a non-persistent browser session cookie. `GET /auth/me` resolves the authenticated user ID from the protected identity and returns current database-backed profile data, not secrets. Server-side session tracking/revocation and an absolute session lifetime are not yet implemented.
 - **CSRF**: obtain `GET /auth/csrf` and attach `X-CSRF-TOKEN` to unsafe methods (`POST`, `PATCH`, `PUT`, `DELETE`) including login/register/logout. Obtain a fresh request token after successful login or logout because antiforgery validation depends on the authenticated identity. OAuth callback uses one-time validated state.
 - **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user. No caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. The reviewed cookie challenge and forbid handlers return `401` and `403`, respectively, without a `Location` header.
 - **Authentication abuse controls (#24.08):** Identity account lockout and separate fixed-window request quotas for login and registration. A rejected request returns `429 RATE_LIMITED`, with `Retry-After` in seconds when available and `Cache-Control: no-store`. Limits are local to a single API instance and keyed by the observed connection address, not a verified end-user IP behind a proxy. See §5 and [Security](SECURITY_DESIGN.md).
-- **Tenancy**: authenticated workspace-scoped endpoints require `X-Workspace-Id: <uuid>`. API validates an **active membership** and required role. No trust in a workspace ID merely because a user provided it. Auth and `GET /workspaces` do not require the header. For endpoints containing a workspace ID in the URL, it must equal the selected header workspace and pass membership authorization.
+- **Tenancy (planned resource-level policy)**: future workspace-scoped endpoints require `X-Workspace-Id: <uuid>` and server-verified active membership/role. Auth, `POST /workspaces`, `GET /workspaces/status` and the planned `GET /workspaces` do not require this header. Future routes with a workspace ID in the URL must also validate the selected header workspace. The current status endpoint is an existence check, not tenant authorization.
 - **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
 - **Pagination**: `page` starts at 1, `pageSize` defaults to 20 and max 100; stable sort by `createdAtUtc DESC,id DESC`; return `{items,page,pageSize,totalItems,totalPages}`. Validate query enums, integer bounds, and date ordering.
 - **Authorization roles**: Owner/Admin can manage workspace accounts and credentials, Member can create/update own or workspace content and schedule when granted **publisher** permission. For initial MVP, `owner` alone can connect/publish; advanced permission grants deferred. This avoids allowing every member to upload to the owner's channel by default.
-- **Optimistic concurrency**: write endpoints that mutate posts, workspace or publication scheduling require `If-Match: "rev-N"` obtained from `ETag`/DTO `version`; missing precondition → `428`, stale version → `412`.
+- **Optimistic concurrency (planned update endpoints)**: future workspace/settings, post and scheduling mutations use `If-Match: "rev-N"` from `ETag`/DTO `version`; missing precondition → `428`, stale version → `412`. Workspace creation does not require `If-Match`; it returns the initial version and ETag.
 - **Idempotency**: schedule, publish-now and retry require `Idempotency-Key: <random opaque value>`; same key/payload returns previous result, key reused with different payload → `409`. It does not guarantee exactly-once remote upload.
 - Every response containing a protected resource is filtered by authorized workspace, and all secret/session/token fields are **omitted**. Unauthenticated → `401`; not a member of requested workspace → `403`; a resource ID outside the authorized workspace → `404` to avoid revealing existence.
 - **MVP column** in the catalog means the endpoint is planned for the first YouTube vertical slice; **later** means contract reserved, not offered until implemented.
@@ -55,9 +65,10 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | POST | `/auth/reset-password` | Public + CSRF | `ResetPasswordRequest` | 204 No Content | MVP (developer-reported implemented; local tests passed) |
 | POST | `/auth/confirm-email` | Public + CSRF | `ConfirmEmailRequest` | 204 No Content | MVP (implemented #24.13; static review approved) |
 | POST | `/auth/resend-confirmation` | Public + CSRF | `ResendConfirmationRequest` | 202 generic acknowledgment | MVP (implemented #24.13; static review approved) |
-| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | MVP                              |
-| POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse`                          | MVP                              |
-| GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | MVP                              |
+| GET | `/workspaces` | User | page/pageSize | 200 `Paged<WorkspaceResponse>` | Planned (#25.02) |
+| POST | `/workspaces` | User + CSRF | `CreateWorkspaceRequest` | 201 `WorkspaceResponse` + ETag | Implemented (#25.01) |
+| GET | `/workspaces/status` | User | Active membership existence | 200 `WorkspaceStatusResponse` | Implemented (#25.01.12) |
+| GET | `/workspaces/{id}` | User, member | workspace ID | 200 `WorkspaceResponse` | Planned |
 | PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS     | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Later                            |
 | GET    | `/workspaces/{id}/members`          | Owner, WS            | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                            |
 | POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS     | invitation/role DTO                                | 202                                              | Later                            |
@@ -105,8 +116,9 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | `ResetPasswordRequest` | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets |
 | `ConfirmEmailRequest` | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token |
 | `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission |
-| `CreateWorkspaceRequest` | `name` 1–120; optional `timeZone` valid IANA ID, defaults Europe/Istanbul                                                                                                                                                                                                                                                                      |
-| `WorkspaceResponse`      | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`                                                                                                                                                                                                                                                                         |
+| `CreateWorkspaceRequest` | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming. |
+| `WorkspaceResponse` | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`. |
+| `WorkspaceStatusResponse` | `hasWorkspace: boolean`; no identifiers or membership list. |
 | `UpdateWorkspaceRequest` | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
 | `MemberResponse`         | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
@@ -504,7 +516,7 @@ Cookie: __Host-socialflow=<opaque-cookie>
 }
 ```
 
-Response `201 Created`, `Location: /api/v1/workspaces/{id}`. Use `X-Workspace-Id` on subsequent workspace-scoped API calls.
+Current response: `201 Created`, `ETag: "rev-1"`, `Cache-Control: no-store`; no `Location` header. No `X-Workspace-Id` or `If-Match` is needed to create a workspace. Future tenant-scoped endpoints will use the selected workspace header after authorization is implemented.
 
 ### 4.2 Media upload
 
@@ -1242,3 +1254,209 @@ The reviewed server helper forwards only allowlisted Identity ticket cookies (in
 The ten protected paths covered by the HTTP smoke script are `/dashboard`, `/media`, `/posts`, `/posts/new`, `/posts/p1`, `/calendar`, `/social-accounts`, `/publishing`, `/analytics`, and `/settings`. `/posts/p1` is a representative detail route, not a separate API resource. Business data remains demonstrative; membership, selected workspace authorization and resource isolation are Task #25 responsibilities. No claims of actual tenant isolation are made at this stage.
 
 <!-- task-24.18-final-verification -->
+
+## Workspace Creation DTOs — Task 25.01.04
+
+The CreateWorkspaceRequest and WorkspaceResponse
+DTOs are defined in SocialFlow.Application.
+
+CreateWorkspaceRequest accepts only name and
+optional timeZone.
+
+Names are required and limited to 120 characters.
+Time zones are limited to 64 characters and must
+be supported IANA identifiers or UTC.
+
+Missing or null timeZone defaults to Europe/Istanbul.
+Explicit blank or invalid time zones are rejected.
+Names and time zones are trimmed before persistence.
+
+WorkspaceResponse exposes id, name, timeZone,
+currentUserRole, version and createdAtUtc.
+
+User identity, membership role, identifiers and
+version must be assigned by the server.
+
+DTO definitions are implemented. The POST
+/api/v1/workspaces endpoint is not yet implemented.
+
+## Workspace Creation Endpoint — Task 25.01.06
+
+POST /api/v1/workspaces
+
+### Authentication
+
+- Valid Identity authentication cookie.
+- Valid X-CSRF-TOKEN header.
+- No X-Workspace-Id header required.
+
+### Request
+
+CreateWorkspaceRequest accepts name and
+optional timeZone.
+
+### Responses
+
+- 201: WorkspaceResponse.
+- 400: Invalid request or antiforgery token.
+- 401: Missing or invalid authenticated identity.
+- 500: Unexpected server error.
+
+### Response Headers
+
+- Cache-Control: no-store
+- ETag: "rev-1" on successful creation.
+
+The Location header is deferred until the
+workspace details endpoint is implemented.
+
+The endpoint implementation is complete.
+Full HTTP integration verification is pending.
+
+## Workspace Creation Security Verification — Task 25.01.07
+
+The workspace creation authentication flow is:
+
+1. GET /api/v1/auth/csrf
+2. POST /api/v1/auth/login
+3. GET /api/v1/auth/csrf
+4. POST /api/v1/workspaces
+
+The final request requires the authenticated
+session cookie and the refreshed X-CSRF-TOKEN.
+
+Missing or invalid authentication returns 401.
+Authenticated requests with invalid antiforgery
+tokens return 400.
+
+Unknown request properties cannot override
+server-controlled workspace values.
+
+Successful creation returns 201, WorkspaceResponse
+and ETag "rev-1".
+
+HTTP security verification results are recorded
+in WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Creation Integration — Task 25.01.08
+
+The workspace creation API is covered by
+HTTP integration tests for:
+
+- Request validation and malformed JSON.
+- Default timezone behavior.
+- Multiple workspace creation.
+- Deleted user and post-logout rejection.
+- Atomic persistence and failure recovery.
+- ProblemDetails response contracts.
+- Exact successful response fields.
+- ETag and no-store response headers.
+
+Unexpected persistence failures return
+HTTP 500 with INTERNAL_ERROR and a generic
+error description.
+
+Database exception details must not be exposed
+to the client.
+
+Verification results are recorded in
+WORKSPACE_IMPLEMENTATION.md.
+
+The workspace creation endpoint does not
+implement full multi-tenant authorization.
+
+## Workspace Frontend Client — Task 25.01.09
+
+The frontend workspace client is implemented in
+src/lib/api/workspaces.ts.
+
+The client obtains a fresh antiforgery token
+before submitting workspace creation requests.
+
+CreateWorkspaceRequest contains:
+
+- name: string
+- timeZone?: string | null
+
+WorkspaceResponse contains:
+
+- id
+- name
+- timeZone
+- currentUserRole
+- version
+- createdAtUtc
+
+Successful creation requires HTTP 201,
+owner role and version 1.
+
+Responses are validated at runtime before
+being returned to frontend components.
+
+The client reuses ApiError and ProblemDetails
+handling without automatically retrying POST.
+
+Response header extraction is not implemented.
+The response body version is retained for
+future concurrency handling.
+
+At Task 25.01.09 the creation UI was not yet implemented. It was completed in #25.01.11 and integrated with onboarding in #25.01.12.
+
+## Workspace Form Validation — Task 25.01.10
+
+The workspace creation form prepares a typed
+CreateWorkspaceRequest only after validation.
+
+The form uses Europe/Istanbul by default
+and offers a limited selection of IANA zones.
+
+Backend validation remains authoritative.
+The frontend does not implement the complete
+server-supported time zone catalog.
+
+Backend validation errors are mapped to
+name and timeZone case-insensitively.
+
+Raw diagnostic messages are not displayed.
+
+Network failures, aborted requests and invalid
+success responses may represent uncertain
+workspace creation outcomes.
+
+The frontend must not automatically retry
+an uncertain creation request.
+
+## Workspace Onboarding Status — Task 25.01.12
+
+GET /api/v1/workspaces/status
+
+Authentication: Required.
+
+CSRF: Not required for this read-only request.
+
+X-Workspace-Id: Not required.
+
+Successful response: HTTP 200.
+
+Response body:
+
+{
+  "hasWorkspace": true
+}
+
+hasWorkspace is true when the authenticated user
+has at least one non-revoked membership in a
+non-disabled workspace.
+
+Otherwise, hasWorkspace is false.
+
+Anonymous or nonexistent users receive HTTP 401.
+
+Responses use Cache-Control: no-store.
+
+The endpoint returns no workspace identifiers,
+membership lists or information about other users.
+
+This endpoint is intended for onboarding only.
+It does not replace the paginated workspace list
+or tenant-scoped authorization.
