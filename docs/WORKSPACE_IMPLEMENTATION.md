@@ -1769,33 +1769,44 @@ build or project-local regression results.
 
 ### Project-local Verification
 
-- Listing UI logic tests: Pending.
-- Workspace API regression: Pending.
-- Workspace unit regression: Pending.
-- Authentication regression: Pending.
-- ESLint: Pending.
-- TypeScript type-check: Pending.
-- Next.js production build: Pending.
+- Listing UI logic tests: Passed (16/16).
+- Workspace API regression: Passed.
+- Workspace unit regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript type-check: Passed.
+- Next.js production build: Passed.
+
+Verification date: 2026-12-16.
+
+All project-local verification results were
+reported successful by the developer.
 
 Expected new logic tests: 16.
 Expected workspace frontend suite: 114.
 
+Independent GitHub Actions verification
+was not available.
+
 ### Manual Acceptance
 
-| ID        | Scenario                  | Result  |
-| --------- | ------------------------- | ------- |
-| WL-UI-M01 | Authenticated route       | Pending |
-| WL-UI-M02 | Anonymous access          | Pending |
-| WL-UI-M03 | Initial fixture rendering | Pending |
-| WL-UI-M04 | Role badges               | Pending |
-| WL-UI-M05 | Workspace metadata        | Pending |
-| WL-UI-M06 | Next page                 | Pending |
-| WL-UI-M07 | Previous page             | Pending |
-| WL-UI-M08 | Page-size change          | Pending |
-| WL-UI-M09 | Responsive layout         | Pending |
-| WL-UI-M10 | Keyboard accessibility    | Pending |
-| WL-UI-M11 | Create workspace link     | Pending |
-| WL-UI-M12 | No live listing requests  | Pending |
+| ID        | Scenario                  | Result |
+| --------- | ------------------------- | ------ |
+| WL-UI-M01 | Authenticated route       | Passed |
+| WL-UI-M02 | Anonymous access          | Passed |
+| WL-UI-M03 | Initial fixture rendering | Passed |
+| WL-UI-M04 | Role badges               | Passed |
+| WL-UI-M05 | Workspace metadata        | Passed |
+| WL-UI-M06 | Next page                 | Passed |
+| WL-UI-M07 | Previous page             | Passed |
+| WL-UI-M08 | Page-size change          | Passed |
+| WL-UI-M09 | Responsive layout         | Passed |
+| WL-UI-M10 | Keyboard accessibility    | Passed |
+| WL-UI-M11 | Create workspace link     | Passed |
+| WL-UI-M12 | No live listing requests  | Passed |
+
+All 12 manual acceptance checks were reported
+successful by the developer.
 
 ### Scope
 

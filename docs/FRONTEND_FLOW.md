@@ -1,6 +1,6 @@
 # Frontend Sitemap & User Flow
 
-## Current routing and integration — Task 25.01
+## Current routing and integration — Task 25.02.06
 
 Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
 
@@ -17,9 +17,14 @@ without requiring an existing workspace.
 Live workspace listing API integration remains
 deferred to Task 25.02.07.
 
-The listing page, UI states and live React
-integration remain pending. The existing
-workspace switcher remains demonstrative.
+The workspace listing page and preview presentation
+are implemented as of Task 25.02.06.
+
+Live API integration and complete loading,
+error and navigation states remain pending.
+
+The existing workspace switcher remains
+demonstrative.
 
 Workspace selection and current workspace context
 are not introduced by the API client task.
