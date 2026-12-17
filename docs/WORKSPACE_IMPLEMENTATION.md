@@ -2107,3 +2107,118 @@ verify the BroadcastChannel logout notification path.
 
 Independent CI and production deployment approval
 are not claimed.
+
+## Task 25.02.12 - Manual & Regression Testing
+
+Baseline: Task 25.02.11, commit 49c389c.
+
+### Scope
+
+Completed local regression and manual acceptance
+verification of workspace listing and pagination.
+
+Existing authentication, workspace creation,
+onboarding and dashboard navigation were included
+in the regression scope.
+
+No production code, database schema, migrations
+or dependency changes were required.
+
+### Automated regression
+
+| Verification | Result |
+|---|---|
+| Backend build | Passed |
+| Workspace backend regression | Passed (188/188) |
+| Full backend regression | Passed |
+| Workspace frontend regression | Passed (144/144) |
+| Authentication regression | Passed |
+| Authentication route smoke tests | Passed |
+| Full workspace Playwright E2E | Passed (19/19) |
+| ESLint | Passed |
+| TypeScript | Passed |
+| Production build | Passed |
+| Pending EF Core model changes | None |
+
+### Manual acceptance
+
+| ID | Scenario | Result |
+|---|---|---|
+| M01 | Guest protection | Passed |
+| M02 | Authenticated listing | Passed |
+| M03 | Dashboard navigation | Passed |
+| M04 | Creation navigation | Passed |
+| M05 | Persisted workspace data | Passed |
+| M06 | Workspace card details | Passed |
+| M07 | Stable newest-first sorting | Passed |
+| M08 | Page size selection | Passed |
+| M09 | Next and previous pagination | Passed |
+| M10 | Page size reset | Passed |
+| M11 | Loading state | Passed |
+| M12 | Network failure | Passed |
+| M13 | Retry recovery | Passed |
+| M14 | Empty membership state | Passed |
+| M15 | Responsive layout | Passed |
+| M16 | Keyboard accessibility | Passed |
+| M17 | Account isolation | Passed |
+| M18 | Cross-tab logout revalidation | Passed |
+| M19 | Workspace creation regression | Passed |
+| M20 | Onboarding regression | Passed |
+
+Manual acceptance: 20/20 passed.
+
+### Security verification
+
+- HTTP validation and no-store checks: 10/10 passed.
+- Spoofed user and workspace scope: Passed.
+- Anonymous API access rejection: Passed.
+- Account isolation: Passed.
+- Dependency security audits: Reviewed and passed.
+
+### Database integrity
+
+| ID | Verification | Result |
+|---|---|---|
+| DB-01 | Duplicate memberships | Passed |
+| DB-02 | Orphan workspace memberships | Passed |
+| DB-03 | Orphan user memberships | Passed |
+| DB-04 | Invalid workspace roles | Passed |
+| DB-05 | Invalid workspace data | Passed |
+| DB-06 | Orphan workspace creators | Passed |
+| DB-07 | Database and API consistency | Passed |
+| DB-08 | Database constraints | Passed |
+
+Database integrity: 8/8 passed.
+
+Database verification used read-only SQL queries.
+
+### Verification limitations
+
+Execution results were reported by the developer
+after local verification.
+
+The workspace test inventory includes 188 backend,
+144 frontend and 19 Playwright tests.
+
+The combined inventory is 351 tests, excluding
+independent authentication test suites.
+
+Controlled browser network scenarios do not
+independently verify backend failure generation.
+
+Workspace listing authorization does not establish
+resource-level tenant authorization for future modules.
+
+Cross-tab logout revalidation does not establish
+independent BroadcastChannel notification coverage.
+
+Independent CI and production deployment approval
+are not claimed.
+
+### Review status
+
+- Local regression verification: Passed.
+- Manual acceptance verification: Passed.
+- GitHub review: Pending.
+- Final documentation: Task 25.02.13.
+- Final code review: Task 25.02.14.
