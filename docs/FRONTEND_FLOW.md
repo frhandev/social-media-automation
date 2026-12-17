@@ -1,6 +1,6 @@
 # Frontend Sitemap & User Flow
 
-## Current routing and integration — Task 25.02.08
+## Current routing and integration — Task 25.02.13 (2026-12-18)
 
 The authenticated `/workspaces` route uses real server-side pagination. An existing active membership is not required to enter the listing.
 
@@ -8,21 +8,36 @@ Desktop and mobile application navigation share SidebarNav and expose a Workspac
 
 The listing renders a responsive skeleton, sanitized failure with explicit retry or HTTP 401 session revalidation, and actual workspace cards. Valid empty results distinguish no memberships, an out-of-range page (recover to the last available page, or page one), and an empty in-range page (explicit same-page refresh). No automatic recovery loop is introduced.
 
-All requests still use the existing loader, session-reference checks and API client. Workspace selection, switching and active tenant context remain unavailable. The demo workspace label is retained.
+The listing uses the existing typed API client, backend pagination metadata and a session-aware loader. Default page 1 and size 20; size options 6, 12, 20, 50 and 100; selecting a size resets page 1. Replaced and unmounted requests are cancelled, outdated results are ignored, and a 15-second timeout produces an explicit recovery action. The loader associates completed state with the observed session and request; it cannot detect unobserved cookie changes instantaneously. Workspace selection, switching and active tenant context remain unavailable. The demo workspace label is retained.
 
 The application layout executes `requireSession()` then `requireWorkspace()`. The server fetches `/auth/me` and `/workspaces/status` with selected Identity cookies and `cache: no-store`. Verified membership allows the existing application layout. Verified absence routes to `/workspaces/new`; anonymous identity to `/login`; network, malformed response or unexpected status to `/session-unavailable`. A failed check must not be treated as empty membership. Client navigation may reuse an existing layout, so this is not continuous membership authorization.
 
 `/workspaces/new` sits outside the `(app)` group and requires only a session. The form uses real CSRF-protected creation; success uses fresh Dashboard navigation to recheck membership. No local storage workspace ID or active workspace context is introduced. Unknown creation outcomes lock that form instance, with no automatic POST retry; access verification does not identify the last created workspace.
 
-Current and historical verification evidence: [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+```mermaid
+flowchart TD
+    Guest[Guest] --> Login["/login"]
+    Session[Verified session] --> Listing["/workspaces (session only)"]
+    Session --> Check{Active membership?}
+    Check -->|Yes| Dashboard["/dashboard and app routes"]
+    Check -->|No| Creation["/workspaces/new (session only)"]
+    Check -->|Verification failure| Unavailable["/session-unavailable"]
+    Dashboard --> Listing
+    Listing --> Creation
+    Listing --> Dashboard
+    Creation -->|Safe back or successful View workspaces| Listing
+    Creation -->|Successful fresh navigation| Dashboard
+```
+
+Task 25.02.12 reported successful automated, live browser and manual verification, including cross-account isolation, responsive UI and focus-driven logout revalidation. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for counts and limitations. The original design below and earlier task snapshots are retained; this summary and the current route map supersede their preview/pending descriptions.
 
 ## 1. Purpose
 
 This document defines the initial frontend structure, application routes, navigation model, and primary user flows for the AI-Assisted Multi-Platform Social Media Content Management and Automation System.
 
-The frontend will be developed before the backend using mock data and clearly defined data requirements.
+The original frontend-first plan used mock data and clearly defined data requirements. Authentication, workspace creation, onboarding and listing now use real APIs; remaining business-module data stays demonstrative.
 
-The goal is to validate the user experience and application structure before integrating the real ASP.NET Core API.
+The original goal was to validate the user experience and application structure before integrating the real ASP.NET Core API. The current workspace flow is integrated as described above.
 
 ---
 
@@ -713,6 +728,8 @@ Initial navigation:
 ```text
 Dashboard
 
+Workspaces
+
 Media
 
 Posts
@@ -955,6 +972,7 @@ The frontend should follow these principles:
 ├── confirm-email
 ├── resend-confirmation
 ├── session-unavailable
+├── workspaces              (session only; no membership required)
 ├── workspaces/new          (session only; independent layout)
 └── (app)                   (session + active membership)
     ├── dashboard
@@ -969,7 +987,7 @@ The frontend should follow these principles:
     └── settings
 ```
 
-Route groups do not add URL segments. The initial workspace form is intentionally outside `(app)` to avoid an onboarding redirect loop.
+Route groups do not add URL segments. Listing and creation are intentionally outside `(app)` to allow access without a membership and avoid an onboarding redirect loop.
 
 ---
 
@@ -1424,13 +1442,15 @@ require separate manual verification.
 <!-- task-25.02.07 -->
 ## Historical integration - Task 25.02.07
 
-This section supersedes historical preview descriptions below. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
+This historical integration snapshot superseded Task 25.02.06 preview descriptions. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
 
-Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation are deferred to 25.02.08.
+Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation were added in 25.02.08; see current routing summary.
 <!-- /task-25.02.07 -->
 
 
 ### Historical preview baseline — Task 25.02.06
+
+> Preview data and the deferred integration notes below describe 25.02.06 only; real listing integration is now implemented.
 
 Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
 
@@ -1489,8 +1509,7 @@ logic using controlled promises.
 They do not independently verify React effect cleanup,
 actual browser navigation or cross-tab cookie changes.
 
-Those browser-level behaviors remain within the scope
-of Playwright E2E verification.
+Those browser-level behaviors require separate Playwright E2E verification; Task 25.02.11 added the listing suite described below.
 
 The existing npm test commands remain unchanged.
 

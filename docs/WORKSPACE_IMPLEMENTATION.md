@@ -1,6 +1,38 @@
 # SocialFlow AI — Workspace Implementation
 
-## Current milestone - Task 25.02.08
+## Current milestone — Task 25.02.13 (2026-12-18)
+
+Documentation consolidation for Task 25.02 (Workspace Listing). Reviewed GitHub source baseline: `feature/workspace-listing` at [7c2b268124e97f903d7558230cca75b270fe859c](https://github.com/frhandev/social-media-automation/commit/7c2b268124e97f903d7558230cca75b270fe859c). Implementation and verification are complete through Task 25.02.12 within their development scope; individual reviews are approved. This documentation update introduces no production, test, dependency or migration changes. Documentation review after push and final integrated code review (25.02.14) remain pending.
+
+### Implemented scope and boundaries
+
+- Backend: authenticated `GET /api/v1/workspaces`, server-validated page/size/offset, eligible memberships only, scoped totals, deterministic ordering and no-store responses. No selected workspace header or CSRF token for GET.
+- Frontend: real `/workspaces` listing outside the membership-gated layout, typed API client, server-side pagination, loading/empty/error/recovery states and navigation. Old preview fixtures removed; obsolete responses suppressed using cancellation and request/session identity.
+- Creation and first-workspace onboarding continue using their existing APIs. No active workspace selection/switching, details/settings, member management or reusable resource-level tenant authorization is introduced.
+
+### Latest verification — Task 25.02.12
+
+The detailed automated, manual, HTTP security and database evidence is in [Task 25.02.12](#task-250212---manual--regression-testing) below. Those results were reported by the developer after local execution and recorded on GitHub. The 351 workspace tests (188 backend + 144 frontend + 19 E2E) exclude independent authentication and other backend test cases. Manual, HTTP and SQL checks are separate, not additional automated cases. Exact counts of the full backend regression, separate authentication regression and current dependency advisories were not supplied. Historical counts are not current totals.
+
+### Task-level review record
+
+| Task | Review status |
+|---|---|
+| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`) |
+| 25.02.05 | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
+| 25.02.06 | Approved — preview UI and documentation correction (`6f47d88`) |
+| 25.02.07 | Approved — real listing integration (`1d3191f`) |
+| 25.02.08 | Approved — UI states/navigation (`83a0103`) |
+| 25.02.09 | Approved — backend tests (`0ad5011`), reviewed head `0a63151` |
+| 25.02.10 | Approved — frontend tests (`87dc954`) |
+| 25.02.11 | Approved — browser tests (`49c389c`) |
+| 25.02.12 | Approved — regression evidence (`7c2b268`) |
+| 25.02.13 | Documentation prepared; review after push pending |
+| 25.02.14 | Final integrated code review pending |
+
+Approval here means task-level static review and developer-reported local verification within the task scope, not independent CI, final branch merge approval or production deployment approval. The following sections preserve the task history; their older expected inventories, deferred features and test limitations describe the corresponding snapshot.
+
+## Historical milestone - Task 25.02.08
 
 ### UI States & Navigation
 
@@ -25,7 +57,7 @@ Isolated Node.js run of the updated TypeScript helper and adapted presentation s
 
 Local automated verification (2026-12-18): developer-reported passed (36/36 listing tests, 134/134 workspace regression tests; authentication regression, ESLint, TypeScript and production build passed).
 Manual acceptance: 15/15 developer-reported passed.
-GitHub static review: Pending.
+GitHub static review: Passed at `83a01034d8ab16daa8897bc2de2ba6f5208fe076`.
 
 <!-- /task-250208-local-results -->
 
@@ -110,7 +142,7 @@ Final static review confirmed restoration of the
 historical records, preservation of all manual
 acceptance results and zero source-code changes.
 
-Frontend integration remains pending.
+Frontend integration was pending at this historical milestone and was later implemented in 25.02.05–25.02.08.
 
 This milestone does not constitute approval for
 production deployment or the complete Task 25
@@ -118,9 +150,9 @@ multi-tenant authorization phase.
 
 ## Historical milestone - Task 25.01 (2026-12-15)
 
-Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation is Task 25.01.15; final GitHub review is Task 25.01.16. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
+Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation (Task 25.01.15) and final GitHub review (Task 25.01.16) were completed in the prior milestone; GitHub confirms [PR #19](https://github.com/frhandev/social-media-automation/pull/19) merged to main as `b3bfafc49d7b307f6c8ec04830fe780e6698e670`. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
 
-The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the latest evidence, use the regression and audit sections of Task 25.01.14. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
+The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the historical Task 25.01 evidence, use the regression and audit sections of Task 25.01.14; the latest workspace listing results are in Task 25.02.12. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
 
 ## Task 25.01.01 — Domain Entities & Roles
 
@@ -974,7 +1006,7 @@ Commit: `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06`.
 
 ### Known Limitations
 
-- Workspace listing and switching remain pending.
+- At Task 25.01.14, workspace listing and switching remained pending; listing is implemented in Task 25.02, switching remains pending.
 - Resource-level tenant authorization is not complete.
 - Workspace creation is not server-side idempotent.
 - Dashboard business data remains demo data.
@@ -994,7 +1026,7 @@ Passed — developer-reported local verification and supplied dependency audit o
 - Requirements and the historical frontend audit remain unchanged.
 - No source-code, migration or dependency changes are introduced by this documentation task.
 
-Final review of the Task 25.01 branch remains Task 25.01.16. The next feature milestone is Task 25.02 (paginated workspace listing).
+The subsequent Task 25.01.16 final review was completed in the prior milestone. Task 25.02 then implemented paginated workspace listing; see the current milestone above.
 
 ## Task 25.02.01 — Listing API Contract & DTOs
 
@@ -1950,9 +1982,9 @@ schema, frontend or dependencies.
 - Listing API tests: Passed.
 - Workspace regression: Passed.
 - Full backend regression: Passed.
-- GitHub review: Passed.
+- GitHub static review: Passed at `0a631517352eb2a6225ce7c9667278210d9542e0`.
 
-Expected counts are not execution results.
+Expected counts describe the original task inventory. Task 25.02.12 subsequently reported 188/188 workspace backend regression passing. The 14 added cases and 37 listing HTTP cases are subsets, not additional totals. No separate actual listing-only run count was supplied for 25.02.09.
 
 Membership mutations use isolated database fixtures.
 They do not introduce public membership management endpoints.
@@ -2007,9 +2039,9 @@ API contract or dependency changes are introduced.
 - ESLint: Passed.
 - TypeScript: Passed.
 - Production build: Passed.
-- GitHub review: Passed.
+- GitHub static review: Passed at `87dc954654aed545e97065e4624d08158565c5a8`.
 
-Expected counts are not execution results.
+Expected counts describe the original task inventory. Task 25.02.12 subsequently reported 144/144 workspace frontend regression passing, including the listing suites. The 16 presentation and 30 lifecycle cases together form a 46-case subset. No separate actual listing-only run count was supplied for 25.02.10.
 
 The additional tests use controlled asynchronous senders
 and existing production loader and state-selection functions.
@@ -2094,7 +2126,7 @@ during a complete E2E run.
 - ESLint: Passed.
 - TypeScript: Passed.
 - Production build: Passed.
-- GitHub review: Pending.
+- GitHub static review: Passed at `49c389cda9330a22b9256e5e221d88eef3070f6d`.
 
 Execution results were reported by the developer after local verification.
 
@@ -2173,7 +2205,7 @@ Manual acceptance: 20/20 passed.
 - Spoofed user and workspace scope: Passed.
 - Anonymous API access rejection: Passed.
 - Account isolation: Passed.
-- Dependency security audits: Reviewed and passed.
+- Dependency security audits: Reviewed and passed (developer-reported; current command output and numeric advisory counts were not supplied).
 
 ### Database integrity
 
@@ -2219,6 +2251,6 @@ are not claimed.
 
 - Local regression verification: Passed.
 - Manual acceptance verification: Passed.
-- GitHub review: Pending.
-- Final documentation: Task 25.02.13.
-- Final code review: Task 25.02.14.
+- GitHub documentation review: Passed at `7c2b268124e97f903d7558230cca75b270fe859c`.
+- Documentation consolidation: Task 25.02.13 (review after push pending).
+- Final integrated code review: Task 25.02.14 (pending).

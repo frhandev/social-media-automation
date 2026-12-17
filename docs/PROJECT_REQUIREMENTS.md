@@ -65,8 +65,11 @@ Users must be able to:
 
 - Register and authenticate.
 - Create or join a workspace.
+- List accessible workspaces with server-side pagination and clear loading, empty and failure states.
 - Manage basic workspace membership and roles.
 - Access only resources belonging to workspaces they are authorized to use.
+
+**Implementation checkpoint — Task 25.02.13:** authenticated creation, first-workspace onboarding and paginated listing of active memberships in non-disabled workspaces are implemented and locally verified. Selection, switching, invitations, membership/role management and general workspace-resource authorization are still target requirements, not implemented capabilities. The full-system requirements below remain unchanged. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
 
 ### Social Account Connections
 

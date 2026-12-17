@@ -1,11 +1,14 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-<!-- task-25.02.07 -->
-## Listing security - Task 25.02.07
+## Workspace listing security — current through Task 25.02.13
 
-The listing API scopes items and totals to active memberships in non-disabled workspaces. Responses remain non-cacheable. The read-only endpoint requires no CSRF token or selected workspace identifier. Frontend cancellation and request/session identity checks suppress stale results after observed session changes. Errors are sanitized. These checks do not replace backend authorization or guarantee instantaneous detection of unobserved cookie changes. Role badges are informational. Resource-level tenant authorization remains pending.
-<!-- /task-25.02.07 -->
+- Backend authorization derives the user ID from the authenticated Identity principal and verifies the existing user. Active membership and non-disabled workspace predicates scope both items and totals. Caller-supplied user IDs, role or tenant headers cannot change that scope; creator identity alone grants no listing access.
+- GET listing and status are read-only: no CSRF token or selected workspace header is required. POST creation retains CSRF validation. Workspace responses use `Cache-Control: no-store`; invalid pagination is 400, invalid identity is 401 for otherwise valid requests, and unexpected errors are sanitized.
+- Pagination validates positive page, size 1–100 and Int32 offset boundaries before querying. Ordering uses UTC creation timestamp and ID descending. Concurrent membership changes may temporarily alter results or totals because count and page are separate reads.
+- Frontend cancellation, timeout and request/session identity checks prevent outdated results from being selected after observed session changes. HTTP 401 prompts explicit session revalidation; role badges display membership role only. Neither client state nor a listing card authorizes access to resources.
+- Task 25.02.09 extends PostgreSQL-backed HTTP tests with dynamic membership changes, cross-user isolation and boundary validation. Task 25.02.12 reports passing local HTTP/security, database integrity and regression checks. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for counts, source and limitations. Advisory audits were reported passed without fresh numerical output; do not reuse the historical Security Fix V1 counts as current results.
 
+Membership/role management, selected tenant context, reusable authorization for business resources and deployment hardening remain pending. Cross-tab E2E verifies shared-cookie logout and explicit focus revalidation, not independent BroadcastChannel notification delivery or global session revocation.
 
 ## Workspace foundation security scope — Task 25.01 (2026-12-15)
 
@@ -13,7 +16,7 @@ Implemented workspace controls:
 
 - Identity cookie authentication and global antiforgery for unsafe HTTP methods. Create requires a valid authenticated identity and CSRF token; GET status is read-only and does not require CSRF.
 - User identity is taken from authenticated claims and verified against the database. IDs, creator, initial owner role and version are assigned by the server, not accepted from request JSON.
-- Status filters the current user's active memberships and excludes disabled workspaces. It returns one boolean and no other tenant information. Workspace responses use `Cache-Control: no-store`, including failures reaching the workspace-path middleware.
+- Status filters the current user's active memberships and excludes disabled workspaces. Listing uses the same eligibility policy for both items and pagination metadata. It returns one boolean and no other tenant information. Workspace responses use `Cache-Control: no-store`, including failures reaching the workspace-path middleware.
 - Workspace creation validates the DTO, saves both rows atomically and returns sanitized error responses. Existing authentication protections and local rate-limit policies are retained; a dedicated workspace creation quota is not claimed.
 - Server-side onboarding fails closed on verification errors; creation is outside the protected application layout. `ProtectedSessionGate` rechecks client identity and hides/unmounts protected content as appropriate. Cached layouts, browser state and client-side locks do not replace fresh backend resource authorization or server-side idempotency.
 

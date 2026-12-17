@@ -1,11 +1,8 @@
 # SocialFlow AI
 
-<!-- task-25.02.07 -->
-## Current milestone - Task 25.02.08
+## Current milestone — Task 25.02.13 (2026-12-18)
 
-Authenticated workspace listing now uses the real API and backend pagination. Workspace creation and onboarding remain unchanged. Workspace selection, switching, active tenant context and reusable resource authorization remain pending. Task 25.02.07 passed static review and developer-reported local verification. Task 25.02.08 adds listing UI states and navigation; see the Workspace Implementation record for verification status. Production deployment is not approved by this record.
-<!-- /task-25.02.07 -->
-
+Workspace listing is integrated with the authenticated real API, backend-driven pagination and responsive navigation. Local automated, manual, HTTP security and database integrity verification through Task 25.02.12 passed as reported by the developer. Individual task-level GitHub reviews through 25.02.12 are approved. This documentation snapshot is based on `feature/workspace-listing`, commit `7c2b268124e97f903d7558230cca75b270fe859c`; Task 25.02.13 awaits review after application/push and the final integrated review (25.02.14) remains pending. Production deployment is not approved.
 
 ## AI-Assisted Multi-Platform Social Media Content Management and Automation System
 
@@ -15,7 +12,7 @@ A Computer Engineering graduation project for managing, scheduling, publishing a
 
 **Phase 2 — Backend Development & Frontend Integration**
 
-Historical documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 final GitHub review is still pending. Production deployment is not approved by this record.
+Historical documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 was completed in the prior milestone review; the workspace-management branch was merged into main via [PR #19](https://github.com/frhandev/social-media-automation/pull/19) (merge commit `b3bfafc`). Production deployment is not approved by this record.
 
 | Capability | Current status |
 |---|---|
@@ -60,7 +57,7 @@ flowchart TD
     Infra --> Mail[Local Mailpit SMTP]
 ```
 
-The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. The server-side onboarding gate checks membership existence; it does not establish an active tenant context or replace resource-level authorization.
+The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. Listing reads active memberships in non-disabled workspaces, scopes both items and totals to the signed-in user, and returns pages from PostgreSQL rather than client fixtures. The server-side onboarding gate checks membership existence; it does not establish an active tenant context or replace resource-level authorization.
 
 ## Repository structure
 
@@ -111,6 +108,8 @@ curl.exe -i http://localhost:3000/api/v1/health/live
 ## Testing and verification
 
 Run `dotnet test SocialFlow.slnx` from `backend` with Docker running. See [Frontend README](frontend/README.md) for frontend commands and [Backend Setup](docs/BACKEND_SETUP.md) for the full regression procedure.
+
+Latest developer-reported workspace regression (Task 25.02.12): **188/188 backend, 144/144 frontend logic/API and 19/19 Playwright** (351 workspace test cases; full backend and separate authentication totals are not included). Manual acceptance: 20/20; HTTP validation/no-store: 10/10; database integrity: 8/8. Full backend regression, authentication regression/smoke, lint, type-check and build passed. Advisory checks were reported successful, without current detailed counts.
 
 The [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) document is the authoritative milestone test and audit record. It distinguishes developer-reported local results, static code review and unresolved limitations. Independent CI verification and line/branch coverage are not claimed.
 

@@ -1,6 +1,6 @@
 # SocialFlow AI — REST API Contracts v1
 
-## Current contract status — Task 25.02.04 (2026-12-16)
+## Current contract status — Task 25.02.13 (2026-12-18)
 
 The implemented workspace API surface includes:
 
@@ -66,10 +66,11 @@ describe implementation snapshots. The
 Task 25.02.04 endpoint contract represents
 the current workspace listing behavior.
 
-See WORKSPACE_IMPLEMENTATION.md for verification
-results and known limitations.
+The HTTP contract has not changed since Task 25.02.04. The typed frontend client (25.02.05), real listing integration (25.02.07) and UI refinements (25.02.08) consume it; no new API or database migration was introduced by Tasks 25.02.09–25.02.13.
 
-**Task:** #22 design baseline · Current through #25.02.04 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
+Pagination constraints and examples are in [Workspace Listing Endpoint](#workspace-listing-endpoint--task-250204). Counts and items are scoped to active memberships; an out-of-range valid page is an empty 200 response, not a validation error. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for developer-reported regression/security evidence and known limitations.
+
+**Task:** #22 design baseline · Implementation and verification status through #25.02.12; documentation #25.02.13 · **Base path:** `/api/v1` · Original design baseline: `a89903237de5`
 
 ## Historical authentication verification - Task 24
 
@@ -108,12 +109,12 @@ Task #24.09 (Current User API) is complete. The developer reported local verific
 - **Current user (#24.09):** `GET /auth/me` requires a valid authenticated principal and an existing user. No caller-supplied user ID, request body, workspace header or CSRF request token is required. Auth responses reaching the auth-path middleware are marked `Cache-Control: no-store`, including authorization failures. The reviewed cookie challenge and forbid handlers return `401` and `403`, respectively, without a `Location` header.
 - **Authentication abuse controls (#24.08):** Identity account lockout and separate fixed-window request quotas for login and registration. A rejected request returns `429 RATE_LIMITED`, with `Retry-After` in seconds when available and `Cache-Control: no-store`. Limits are local to a single API instance and keyed by the observed connection address, not a verified end-user IP behind a proxy. See §5 and [Security](SECURITY_DESIGN.md).
 - **Tenancy (planned resource-level policy)**: future workspace-scoped endpoints require `X-Workspace-Id: <uuid>` and server-verified active membership/role. Auth, `POST /workspaces`, `GET /workspaces/status` and `GET /workspaces` do not require this header. Future routes with a workspace ID in the URL must also validate the selected header workspace. The current status endpoint is an existence check, not tenant authorization.
-- **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; UI renders in workspace's IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
+- **IDs**: UUID strings; times are UTC RFC 3339 with `Z`, e.g. `2026-11-12T17:00:00Z`; Workspace listing cards render creation dates in UTC. Future workspace-local business views use the workspace IANA timezone (`Europe/Istanbul` default). Local day filters are `YYYY-MM-DD` with `timeZone` resolved by workspace.
 - **Pagination**: `page` starts at 1, `pageSize` defaults to 20 and max 100; stable sort by `createdAtUtc DESC,id DESC`; return `{items,page,pageSize,totalItems,totalPages}`. Validate query enums, integer bounds, and date ordering.
 - **Authorization roles**: Owner/Admin can manage workspace accounts and credentials, Member can create/update own or workspace content and schedule when granted **publisher** permission. For initial MVP, `owner` alone can connect/publish; advanced permission grants deferred. This avoids allowing every member to upload to the owner's channel by default.
 - **Optimistic concurrency (planned update endpoints)**: future workspace/settings, post and scheduling mutations use `If-Match: "rev-N"` from `ETag`/DTO `version`; missing precondition → `428`, stale version → `412`. Workspace creation does not require `If-Match`; it returns the initial version and ETag.
 - **Idempotency**: schedule, publish-now and retry require `Idempotency-Key: <random opaque value>`; same key/payload returns previous result, key reused with different payload → `409`. It does not guarantee exactly-once remote upload.
-- Every response containing a protected resource is filtered by authorized workspace, and all secret/session/token fields are **omitted**. Unauthenticated → `401`; not a member of requested workspace → `403`; a resource ID outside the authorized workspace → `404` to avoid revealing existence.
+- For future tenant-resource endpoints, every response containing a protected resource must be filtered by authorized workspace and all secret/session/token fields must be **omitted**. The implemented workspace listing is membership-scoped; broader resource-level authorization is not yet implemented. Unauthenticated → `401`; not a member of requested workspace → `403`; a resource ID outside the authorized workspace → `404` to avoid revealing existence.
 - **MVP column** in the catalog means the endpoint is planned for the first YouTube vertical slice; **later** means contract reserved, not offered until implemented.
 
 ## 2. Endpoint catalog
@@ -131,7 +132,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204 No Content                                   | MVP (developer-reported implemented; local tests passed) |
 | POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204 No Content                                   | MVP (implemented #24.13; static review approved)         |
 | POST   | `/auth/resend-confirmation`         | Public + CSRF        | `ResendConfirmationRequest`                        | 202 generic acknowledgment                       | MVP (implemented #24.13; static review approved)         |
-| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `Paged<WorkspaceResponse>`                   | Implemented (#25.02.04)                                  |
+| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `PagedResponse<WorkspaceResponse>`           | Implemented (#25.02.04)                                  |
 | POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
 | GET    | `/workspaces/status`                | User                 | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
 | GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | Planned                                                  |
@@ -185,6 +186,8 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | `CreateWorkspaceRequest`    | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
 | `WorkspaceResponse`         | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
 | `WorkspaceStatusResponse`   | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
+| `WorkspaceListRequest` | `page`: integer >= 1 (default 1); `pageSize`: integer 1–100 (default 20); offset must fit Int32. |
+| `PagedResponse<WorkspaceResponse>` | `items`, `page`, `pageSize`, `totalItems`, `totalPages`; the six-field item shape above is reused. |
 | `UpdateWorkspaceRequest`    | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
 | `MemberResponse`            | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
@@ -898,7 +901,8 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 | Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                                                                                                                                       |
 | Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                                                                                                                                                |
 | Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                                                                                                                                                 |
-| Settings                                     | `/auth/me`, `/workspaces`, `/workspaces/{id}`                                      | Current user endpoint implemented; profile UI integration and member management deferred                                                                                                                                                                                                                                                  |
+| Workspaces | `GET /workspaces`, `POST /workspaces` | Live listing with server pagination and creation. Session required; active workspace not required. |
+| Settings | `/auth/me`; planned `/workspaces/{id}` | Read-only identity UI is integrated; workspace settings and member management remain deferred. |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
@@ -1774,6 +1778,4 @@ pagination metadata consistency.
 
 The HTTP listing endpoint is implemented.
 
-Frontend integration begins in Task 25.02.05.
-Workspace selection and switching remain deferred
-to Task 25.03.
+Frontend API client and real listing UI integration are implemented (Tasks 25.02.05–25.02.08). Task 25.02.12 recorded successful local regression and security verification; see [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md). Workspace details, selection, switching, settings and resource-level authorization remain deferred.

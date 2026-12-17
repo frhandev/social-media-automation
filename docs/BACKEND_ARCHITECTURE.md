@@ -1,15 +1,12 @@
 # SocialFlow AI — Backend Architecture
 
-<!-- task-25.02.07 -->
-## Integration status - Task 25.02.07
+## Current integration — Task 25.02.13
 
-The frontend now consumes the existing authenticated GET /api/v1/workspaces endpoint. The backend remains authoritative for membership filtering, ordering and pagination. No API contract or database schema changes are introduced by this integration. Workspace selection and resource-level tenant authorization remain pending.
-<!-- /task-25.02.07 -->
+The authenticated listing is a read-only vertical slice, not a selected-tenant authorization system. Next.js uses the typed client and request/session-aware loader; ASP.NET Core owns validation and identity, EF Core owns membership filtering, count and pagination. No new production code or schema changes are introduced by documentation. Task-level tests and local regression through 25.02.12 are recorded in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md); integrated final review is still pending.
 
+## Implemented architecture — workspace listing
 
-## Implemented architecture - Task 25.02.04
-
-As of 2026-12-16, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
+As of 2026-12-18, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
 
 ```mermaid
 flowchart TD
@@ -25,7 +22,7 @@ flowchart TD
 ```
 
 - API: Identity/antiforgery middleware, ProblemDetails, `WorkspacesController` and scoped DI.
-- Application: `IWorkspaceService`, `WorkspaceCreationResult`, `CreateWorkspaceRequest`, `WorkspaceResponse`, `WorkspaceStatusResponse`.
+- Application: `IWorkspaceService`, `WorkspaceCreationResult`, `CreateWorkspaceRequest`, `WorkspaceResponse`, `WorkspaceStatusResponse`, `WorkspaceListRequest`, `WorkspaceListResult`, `PagedResponse<WorkspaceResponse>`.
 - Domain: `Workspace`, `WorkspaceMember`, `WorkspaceRole`.
 - Infrastructure: `WorkspaceService`, EF configurations, migrations, `ApplicationDbContext`.
 - Tests: xUnit, WebApplicationFactory and isolated PostgreSQL Testcontainers.
@@ -34,7 +31,26 @@ flowchart TD
 
 `ListAsync` verifies the user, filters eligible memberships, calculates scoped pagination totals and returns a deterministically ordered `PagedResponse<WorkspaceResponse>`. The `WorkspacesController.List` action exposes this response through the authenticated GET endpoint. The existing authentication, antiforgery, ProblemDetails and no-store infrastructure is reused.
 
-Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation route requires authentication only. Authenticated workspace listing is implemented through GET /api/v1/workspaces as of Task 25.02.04. Frontend listing integration is implemented in Task 25.02.07, with UI states and navigation refined in Task 25.02.08. Workspace selection, current workspace context, settings/If-Match handling and reusable resource-level tenant authorization remain pending. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
+The list query uses `AsNoTracking` over eligible memberships, counts before paging, and uses creation timestamp descending then workspace ID descending. If the offset is outside the result set, it returns an empty page without materializing rows. Otherwise, `Skip/Take` and DTO projection are translated to SQL. Both statements use the same membership filter but no snapshot transaction; concurrent changes may temporarily make totals and items differ. The cancellation token reaches asynchronous database operations.
+
+```mermaid
+flowchart TD
+    Page["/workspaces: requireSession"] --> Gate[ProtectedSessionGate]
+    Gate --> Listing[WorkspaceListing]
+    Listing --> Loader[WorkspaceListingLoader]
+    Loader --> Client["getWorkspaces / shared API client"]
+    Client --> Controller["GET /api/v1/workspaces"]
+    Controller --> Service["IWorkspaceService.ListAsync"]
+    Service --> Filter["Active membership + enabled workspace"]
+    Filter --> Count[Scoped count]
+    Filter --> Query["Order + Skip/Take + DTO projection"]
+    Count --> Response[PagedResponse]
+    Query --> Response
+    Response --> Loader
+    Loader --> View[WorkspaceListingView / WorkspaceCard]
+```
+
+Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation and listing routes require authentication only (no existing membership). Authenticated workspace listing is implemented through GET /api/v1/workspaces as of Task 25.02.04. Frontend listing integration is implemented in Task 25.02.07, with UI states and navigation refined in Task 25.02.08. Workspace selection, current workspace context, settings/If-Match handling and reusable resource-level tenant authorization remain pending. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
 
 **Task:** #22 (documentation only) · **Baseline:** `main` `a89903237de5`, inspected 2026-11-11  
 **Status:** Identity, workspace foundation, creation and the authenticated paginated listing API are implemented. Frontend listing integration is implemented. Remaining business modules are pending.  
@@ -42,7 +58,7 @@ Next.js uses `requireSession` followed by `requireWorkspace` in the application 
 
 ## 1. Scope and decisions
 
-The first end-to-end MVP is **YouTube**: Register/Login → create workspace → upload video → connect YouTube → create post/content → approve → schedule → background publish → track status. This follows `PROJECT_REQUIREMENTS.md` §6. The existing Next.js screens still use mock data.
+The first end-to-end MVP is **YouTube**: Register/Login → create workspace → upload video → connect YouTube → create post/content → approve → schedule → background publish → track status. This follows `PROJECT_REQUIREMENTS.md` §6. The remaining business-module Next.js screens still use mock data; authentication, workspace onboarding, creation and listing use real data.
 
 | ADR | Decision                                                                         | Why                                                                       |
 | --- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
@@ -276,6 +292,8 @@ isolated PostgreSQL Testcontainers.
 The backend creation phase requires passing
 integration and regression tests before
 frontend integration begins.
+
+> The following task-specific sections are historical implementation snapshots. Their deferred-feature notes describe those tasks, not the current milestone.
 
 ## Workspace Listing Query — Task 25.02.02
 
