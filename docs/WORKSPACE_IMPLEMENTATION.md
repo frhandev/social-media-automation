@@ -1943,11 +1943,11 @@ schema, frontend or dependencies.
 
 ### Verification
 
-- Backend build: Pending.
-- Listing API tests: Pending.
-- Workspace regression: Pending.
-- Full backend regression: Pending.
-- GitHub review: Pending.
+- Backend build: Passed.
+- Listing API tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+- GitHub review: Passed.
 
 Expected counts are not execution results.
 
