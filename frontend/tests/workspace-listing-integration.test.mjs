@@ -515,3 +515,444 @@ test("unexpected errors do not expose exception messages", () => {
 
   assert.ok(!result.message.includes("private stack details"));
 });
+
+// Task 25.02.10 - Additional frontend regression tests.
+
+// FE-01 - Three overlapping requests.
+
+test("three overlapping requests retain only the latest result", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const oldFirst = deferred();
+  const oldSecond = deferred();
+  const latest = deferred();
+
+  const third = {
+    page: 3,
+    pageSize: 20,
+  };
+
+  const signals = [];
+
+  const a = loader.start(first, (_request, signal) => {
+    signals.push(signal);
+    return oldFirst.promise;
+  });
+
+  await Promise.resolve();
+
+  const b = loader.start(second, (_request, signal) => {
+    signals.push(signal);
+    return oldSecond.promise;
+  });
+
+  await Promise.resolve();
+
+  const c = loader.start(third, (_request, signal) => {
+    signals.push(signal);
+    return latest.promise;
+  });
+
+  await Promise.resolve();
+
+  assert.deepEqual(await a, {
+    kind: "cancelled",
+  });
+
+  assert.deepEqual(await b, {
+    kind: "cancelled",
+  });
+
+  assert.equal(signals.length, 3);
+  assert.equal(signals[0].aborted, true);
+  assert.equal(signals[1].aborted, true);
+  assert.equal(signals[2].aborted, false);
+
+  latest.resolve(response(third, {
+    totalItems: 41,
+    totalPages: 3,
+  }));
+
+  assert.deepEqual(await c, {
+    kind: "success",
+    response: response(third, {
+      totalItems: 41,
+      totalPages: 3,
+    }),
+  });
+
+  oldSecond.resolve(response(second));
+  oldFirst.resolve(response(first));
+
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(signals[2].aborted, false);
+});
+
+// FE-02 - Old success while latest request is pending.
+
+test("superseded success cannot finish an active newer request", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const old = deferred();
+  const latest = deferred();
+
+  let latestSettled = false;
+
+  const a = loader.start(first, () => old.promise);
+
+  await Promise.resolve();
+
+  const b = loader.start(second, () => latest.promise);
+
+  void b.then(() => {
+    latestSettled = true;
+  });
+
+  await Promise.resolve();
+
+  assert.deepEqual(await a, {
+    kind: "cancelled",
+  });
+
+  old.resolve(response(first));
+
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(latestSettled, false);
+
+  latest.resolve(response(second));
+
+  assert.deepEqual(await b, {
+    kind: "success",
+    response: response(second),
+  });
+});
+
+// FE-03 - Old failure while latest request is pending.
+
+test("superseded failure cannot finish an active newer request", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const old = deferred();
+  const latest = deferred();
+
+  let latestSettled = false;
+
+  const a = loader.start(first, () => old.promise);
+
+  await Promise.resolve();
+
+  const b = loader.start(second, () => latest.promise);
+
+  void b.then(() => {
+    latestSettled = true;
+  });
+
+  await Promise.resolve();
+
+  assert.deepEqual(await a, {
+    kind: "cancelled",
+  });
+
+  old.reject(new ApiError("old unauthorized response", 401));
+
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(latestSettled, false);
+
+  latest.resolve(response(second));
+
+  assert.deepEqual(await b, {
+    kind: "success",
+    response: response(second),
+  });
+});
+
+// FE-04 - Independent loader instances.
+
+test("cancelling one loader does not cancel another loader", async () => {
+  const loaderA = new WorkspaceListingLoader();
+  const loaderB = new WorkspaceListingLoader();
+
+  const pendingA = deferred();
+  const pendingB = deferred();
+
+  let signalA;
+  let signalB;
+
+  const a = loaderA.start(first, (_request, signal) => {
+    signalA = signal;
+    return pendingA.promise;
+  });
+
+  const b = loaderB.start(second, (_request, signal) => {
+    signalB = signal;
+    return pendingB.promise;
+  });
+
+  await Promise.resolve();
+
+  loaderA.cancel();
+
+  assert.deepEqual(await a, {
+    kind: "cancelled",
+  });
+
+  assert.equal(signalA.aborted, true);
+  assert.equal(signalB.aborted, false);
+
+  pendingB.resolve(response(second));
+
+  assert.deepEqual(await b, {
+    kind: "success",
+    response: response(second),
+  });
+
+  pendingA.resolve(response(first));
+
+  await new Promise((resolve) => setImmediate(resolve));
+});
+
+// FE-05 - Cancellation after completion.
+
+test("cancel after success does not abort the completed request", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  let completedSignal;
+
+  const result = await loader.start(first, async (_request, signal) => {
+    completedSignal = signal;
+    return response(first);
+  });
+
+  assert.deepEqual(result, {
+    kind: "success",
+    response: response(first),
+  });
+
+  loader.cancel();
+  loader.cancel();
+
+  assert.equal(completedSignal.aborted, false);
+
+  assert.deepEqual(
+    await loader.start(second, async () => response(second)),
+    {
+      kind: "success",
+      response: response(second),
+    },
+  );
+});
+
+// FE-06 - Synchronous sender failure.
+
+test("synchronous sender exception is sanitized and permits recovery", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const result = await loader.start(first, () => {
+    throw new Error("private synchronous diagnostic");
+  });
+
+  assert.deepEqual(result, {
+    kind: "failure",
+    message: "Unable to load workspaces. Please try again.",
+    recheckSession: false,
+  });
+
+  assert.deepEqual(
+    await loader.start(first, async () => response(first)),
+    {
+      kind: "success",
+      response: response(first),
+    },
+  );
+});
+
+// FE-07 - Late success after timeout.
+
+test("late success after timeout cannot finish a replacement request", async () => {
+  const loader = new WorkspaceListingLoader(100);
+
+  const expired = deferred();
+  const latest = deferred();
+
+  let expiredSignal;
+  let latestSettled = false;
+
+  const a = loader.start(first, (_request, signal) => {
+    expiredSignal = signal;
+    return expired.promise;
+  });
+
+  assert.deepEqual(await a, {
+    kind: "failure",
+    message: "The workspace request timed out. Please try again.",
+    recheckSession: false,
+  });
+
+  assert.equal(expiredSignal.aborted, true);
+
+  const b = loader.start(second, () => latest.promise);
+
+  void b.then(() => {
+    latestSettled = true;
+  });
+
+  expired.resolve(response(first));
+
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(latestSettled, false);
+
+  latest.resolve(response(second));
+
+  assert.deepEqual(await b, {
+    kind: "success",
+    response: response(second),
+  });
+});
+
+// FE-08 - Late failure after timeout.
+
+test("late unauthorized failure after timeout cannot replace a new result", async () => {
+  const loader = new WorkspaceListingLoader(100);
+
+  const expired = deferred();
+
+  const a = loader.start(first, () => expired.promise);
+
+  assert.equal((await a).kind, "failure");
+
+  const result = await loader.start(
+    second,
+    async () => response(second),
+  );
+
+  assert.deepEqual(result, {
+    kind: "success",
+    response: response(second),
+  });
+
+  expired.reject(new ApiError("expired unauthorized response", 401));
+
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.deepEqual(
+    await loader.start(resized, async () => response(resized)),
+    {
+      kind: "success",
+      response: response(resized),
+    },
+  );
+});
+
+// FE-09 - Logout invalidates previously completed data.
+
+test("completed listing data is hidden when session becomes anonymous", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const session = authenticated();
+
+  const result = await loader.start(
+    first,
+    async () => response(first),
+  );
+
+  const completed = {
+    request: first,
+    session,
+    result,
+  };
+
+  const anonymous = {
+    status: "anonymous",
+    user: null,
+  };
+
+  assert.equal(
+    canLoadWorkspaceListing(anonymous, null, "user-a"),
+    false,
+  );
+
+  assert.deepEqual(
+    selectListingState(completed, first, anonymous),
+    {
+      kind: "loading",
+    },
+  );
+
+  assert.equal(
+    canLoadWorkspaceListing(session, "logout", "user-a"),
+    false,
+  );
+});
+
+// FE-10 - Account switching with late old response.
+
+test("account switch hides a late response associated with the old session", async () => {
+  const loader = new WorkspaceListingLoader();
+
+  const oldSession = authenticated("user-a");
+  const newSession = authenticated("user-b");
+
+  const old = deferred();
+
+  const pending = loader.start(first, () => old.promise);
+
+  await Promise.resolve();
+
+  assert.equal(
+    canLoadWorkspaceListing(newSession, null, "user-a"),
+    false,
+  );
+
+  assert.equal(
+    canLoadWorkspaceListing(newSession, null, "user-b"),
+    true,
+  );
+
+  old.resolve(response(first));
+
+  const oldResult = await pending;
+
+  assert.equal(oldResult.kind, "success");
+
+  const oldCompleted = {
+    request: first,
+    session: oldSession,
+    result: oldResult,
+  };
+
+  assert.deepEqual(
+    selectListingState(oldCompleted, first, newSession),
+    {
+      kind: "loading",
+    },
+  );
+
+  const newResponse = response(first, {
+    items: [],
+    totalItems: 0,
+    totalPages: 0,
+  });
+
+  const newResult = await loader.start(
+    first,
+    async () => newResponse,
+  );
+
+  const newCompleted = {
+    request: first,
+    session: newSession,
+    result: newResult,
+  };
+
+  assert.deepEqual(
+    selectListingState(newCompleted, first, newSession),
+    {
+      kind: "success",
+      response: newResponse,
+    },
+  );
+});

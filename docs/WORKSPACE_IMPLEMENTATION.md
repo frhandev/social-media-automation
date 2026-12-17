@@ -22,34 +22,37 @@ Seven additional presentation tests extend the existing nine. Expected inventory
 Isolated Node.js run of the updated TypeScript helper and adapted presentation suite: 16/16 passed, 0 failed. This does not establish TypeScript compilation, React rendering, full regression or a production build.
 
 <!-- task-250208-local-results -->
+
 Local automated verification (2026-12-18): developer-reported passed (36/36 listing tests, 134/134 workspace regression tests; authentication regression, ESLint, TypeScript and production build passed).
 Manual acceptance: 15/15 developer-reported passed.
 GitHub static review: Pending.
+
 <!-- /task-250208-local-results -->
 
 ### Manual acceptance checklist
 
-| ID | Scenario | Result |
-|---|---|---|
-| WL-UX-M01 | Desktop Workspaces navigation | Passed (developer-reported) |
-| WL-UX-M02 | Mobile Workspaces navigation closes sheet | Passed (developer-reported) |
-| WL-UX-M03 | Dashboard navigation and membership gate | Passed (developer-reported) |
-| WL-UX-M04 | Create workspace and safe back navigation | Passed (developer-reported) |
-| WL-UX-M05 | Successful creation View workspaces | Passed (developer-reported) |
+| ID        | Scenario                                                | Result                      |
+| --------- | ------------------------------------------------------- | --------------------------- |
+| WL-UX-M01 | Desktop Workspaces navigation                           | Passed (developer-reported) |
+| WL-UX-M02 | Mobile Workspaces navigation closes sheet               | Passed (developer-reported) |
+| WL-UX-M03 | Dashboard navigation and membership gate                | Passed (developer-reported) |
+| WL-UX-M04 | Create workspace and safe back navigation               | Passed (developer-reported) |
+| WL-UX-M05 | Successful creation View workspaces                     | Passed (developer-reported) |
 | WL-UX-M06 | Pending/unknown submission does not offer new back link | Passed (developer-reported) |
-| WL-UX-M07 | Loading skeleton and disabled pagination | Passed (developer-reported) |
-| WL-UX-M08 | No active memberships and creation action | Passed (developer-reported) |
-| WL-UX-M09 | Out-of-range page recovery | Passed (developer-reported) |
-| WL-UX-M10 | In-range empty page explicit refresh | Passed (developer-reported) |
-| WL-UX-M11 | Network/500 failure and retry | Passed (developer-reported) |
-| WL-UX-M12 | HTTP 401 and session revalidation | Passed (developer-reported) |
-| WL-UX-M13 | Page size, next/previous and race protection | Passed (developer-reported) |
-| WL-UX-M14 | Keyboard, responsive and reduced motion | Passed (developer-reported) |
-| WL-UX-M15 | Guest protection and existing onboarding | Passed (developer-reported) |
+| WL-UX-M07 | Loading skeleton and disabled pagination                | Passed (developer-reported) |
+| WL-UX-M08 | No active memberships and creation action               | Passed (developer-reported) |
+| WL-UX-M09 | Out-of-range page recovery                              | Passed (developer-reported) |
+| WL-UX-M10 | In-range empty page explicit refresh                    | Passed (developer-reported) |
+| WL-UX-M11 | Network/500 failure and retry                           | Passed (developer-reported) |
+| WL-UX-M12 | HTTP 401 and session revalidation                       | Passed (developer-reported) |
+| WL-UX-M13 | Page size, next/previous and race protection            | Passed (developer-reported) |
+| WL-UX-M14 | Keyboard, responsive and reduced motion                 | Passed (developer-reported) |
+| WL-UX-M15 | Guest protection and existing onboarding                | Passed (developer-reported) |
 
 Independent CI verification and production deployment approval are not claimed.
 
 <!-- task-25.02.07 -->
+
 ## Historical milestone - Task 25.02.07 (2026-12-18)
 
 ### Real Data & Pagination Integration
@@ -70,8 +73,8 @@ The developer reported all local tests successful. Expected suite inventory: 9 p
 Manual acceptance scope: default request, membership isolation, server pagination, next/previous, page-size reset, race conditions, unmount cancellation, empty membership, retry, same-user revalidation, cross-tab logout, identity change, guest protection, design regression and existing flows.
 
 GitHub static source review passed at commit 1d3191f0af3e2698b55347f140908767aca296cf. Local automated and manual acceptance results were reported successful by the developer. Independent CI verification was not available. Production deployment is not approved.
-<!-- /task-25.02.07 -->
 
+<!-- /task-25.02.07 -->
 
 ## Historical milestone - Task 25.02.04 (2026-12-16)
 
@@ -1911,35 +1914,35 @@ schema, frontend or dependencies.
 
 ### Additional security coverage
 
-| ID | Scenario |
-|---|---|
-| SEC-01 | Membership revoked during session |
-| SEC-02 | Workspace disabled during session |
-| SEC-03 | Role changed during session |
-| SEC-04 | Revoked membership restored |
-| SEC-05 | New membership granted during session |
-| SEC-06 | All active memberships revoked |
+| ID     | Scenario                               |
+| ------ | -------------------------------------- |
+| SEC-01 | Membership revoked during session      |
+| SEC-02 | Workspace disabled during session      |
+| SEC-03 | Role changed during session            |
+| SEC-04 | Revoked membership restored            |
+| SEC-05 | New membership granted during session  |
+| SEC-06 | All active memberships revoked         |
 | SEC-07 | Parallel requests from different users |
 | SEC-08 | Scoped totals after membership changes |
-| SEC-09 | Creator without active membership |
+| SEC-09 | Creator without active membership      |
 
 ### Pagination boundary coverage
 
-| ID | Scenario |
-|---|---|
-| PAG-01 | Minimum page size of 1 |
-| PAG-02 | Maximum page size of 100 |
-| PAG-03 | Maximum valid page number |
-| PAG-04 | Last valid offset for page size 100 |
+| ID     | Scenario                                   |
+| ------ | ------------------------------------------ |
+| PAG-01 | Minimum page size of 1                     |
+| PAG-02 | Maximum page size of 100                   |
+| PAG-03 | Maximum valid page number                  |
+| PAG-04 | Last valid offset for page size 100        |
 | PAG-05 | First overflowing offset for page size 100 |
 
 ### Expected test inventory
 
-| Suite | Expected cases |
-|---|---:|
-| Additional HTTP integration tests | 14 |
-| Workspace listing API tests | 37 |
-| Workspace backend regression | 188 |
+| Suite                             | Expected cases |
+| --------------------------------- | -------------: |
+| Additional HTTP integration tests |             14 |
+| Workspace listing API tests       |             37 |
+| Workspace backend regression      |            188 |
 
 ### Verification
 
@@ -1958,3 +1961,67 @@ The tests verify listing authorization only.
 Resource-level tenant authorization remains outside this task.
 
 Independent CI and production deployment approval are not claimed.
+
+## Task 25.02.10 - Frontend Automated Tests
+
+Baseline: Task 25.02.09, commit 0a63151.
+
+### Scope
+
+Extended the existing workspace listing integration
+test suite using the Node.js test runner.
+
+No production frontend, backend, database schema,
+API contract or dependency changes are introduced.
+
+### Additional coverage
+
+| ID    | Scenario                                           |
+| ----- | -------------------------------------------------- |
+| FE-01 | Three overlapping requests                         |
+| FE-02 | Superseded success while latest request is pending |
+| FE-03 | Superseded failure while latest request is pending |
+| FE-04 | Independent loader instances                       |
+| FE-05 | Cancellation after successful completion           |
+| FE-06 | Synchronous sender exception and recovery          |
+| FE-07 | Late success after timeout                         |
+| FE-08 | Late unauthorized failure after timeout            |
+| FE-09 | Previously completed data after logout             |
+| FE-10 | Late old response after account switching          |
+
+### Expected test inventory
+
+| Suite                         | Expected cases |
+| ----------------------------- | -------------: |
+| Additional integration tests  |             10 |
+| Listing presentation tests    |             16 |
+| Listing integration tests     |             30 |
+| Combined listing tests        |             46 |
+| Workspace frontend regression |            144 |
+
+### Verification
+
+- Listing frontend tests: Passed.
+- Workspace frontend regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript: Passed.
+- Production build: Passed.
+- GitHub review: Passed.
+
+Expected counts are not execution results.
+
+The additional tests use controlled asynchronous senders
+and existing production loader and state-selection functions.
+
+They verify request lifecycle and session-state logic,
+not mounted React components or browser behavior.
+
+Browser-level verification remains within Task 25.02.11.
+
+Backend authorization remains the authoritative security
+boundary. Frontend stale-response protection is an
+additional presentation-layer safeguard.
+
+Independent CI and production deployment approval
+are not claimed.

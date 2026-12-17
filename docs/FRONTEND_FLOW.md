@@ -1458,3 +1458,40 @@ demonstrative.
 
 Workspace selection and current workspace context
 are not introduced by the API client task.
+
+## Workspace listing automated regression - Task 25.02.10
+
+The existing workspace listing frontend integration
+suite includes ten additional regression scenarios.
+
+### Request lifecycle
+
+- Multiple overlapping requests.
+- Superseded success and failure while a replacement
+  request is still pending.
+- Independent loader instances.
+- Cancellation after successful completion.
+- Synchronous sender failure and recovery.
+- Late success and failure after request timeout.
+
+### Session isolation
+
+Previously completed listing data must not be selected
+for an anonymous session or a different authenticated
+session.
+
+Late responses associated with an old session must not
+be exposed through the current session state.
+
+The tests exercise existing loader and state-selection
+logic using controlled promises.
+
+They do not independently verify React effect cleanup,
+actual browser navigation or cross-tab cookie changes.
+
+Those browser-level behaviors remain within the scope
+of Playwright E2E verification.
+
+The existing npm test commands remain unchanged.
+
+Execution results are recorded in WORKSPACE_IMPLEMENTATION.md.
