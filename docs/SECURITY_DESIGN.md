@@ -1,5 +1,12 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
+<!-- task-25.02.07 -->
+## Listing security - Task 25.02.07
+
+The listing API scopes items and totals to active memberships in non-disabled workspaces. Responses remain non-cacheable. The read-only endpoint requires no CSRF token or selected workspace identifier. Frontend cancellation and request/session identity checks suppress stale results after observed session changes. Errors are sanitized. These checks do not replace backend authorization or guarantee instantaneous detection of unobserved cookie changes. Role badges are informational. Resource-level tenant authorization remains pending.
+<!-- /task-25.02.07 -->
+
+
 ## Current security scope — Task 25.01 (2026-12-15)
 
 Implemented workspace controls:

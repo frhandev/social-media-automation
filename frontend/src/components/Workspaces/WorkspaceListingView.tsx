@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Plus,
+  TriangleAlert,
+} from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 
@@ -10,36 +16,47 @@ import { EmptyState, Page, Select } from "@/components/shared";
 
 import { Button } from "@/components/ui/button";
 
-import type { WorkspaceListResponse } from "@/lib/api/workspaces";
-
 import {
+  getPreviousWorkspacePage,
   getWorkspacePaginationState,
   WORKSPACE_PAGE_SIZES,
 } from "@/lib/workspace-listing";
 
+import type {
+  ListingRequest,
+  ListingState,
+} from "@/lib/workspace-listing-loader";
+
 import WorkspaceCard from "./WorkspaceCard";
 
 type Props = {
-  response: WorkspaceListResponse;
+  state: ListingState;
+  request: ListingRequest;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
-  preview?: boolean;
+  onRetry: () => void;
 };
 
 export default function WorkspaceListingView({
-  response,
+  state,
+  request,
   onPageChange,
   onPageSizeChange,
-  preview = false,
+  onRetry,
 }: Props) {
-  const { items, page, pageSize } = response;
+  const response = state.kind === "success" ? state.response : null;
 
-  const pagination = getWorkspacePaginationState(response);
+  const pagination = response ? getWorkspacePaginationState(response) : null;
+
+  const requiresSessionCheck = state.kind === "failure" && state.recheckSession;
 
   function changePageSize(value: string) {
     const nextSize = Number(value);
 
-    if (WORKSPACE_PAGE_SIZES.some((size) => size === nextSize)) {
+    if (
+      nextSize !== request.pageSize &&
+      WORKSPACE_PAGE_SIZES.some((size) => size === nextSize)
+    ) {
       onPageSizeChange(nextSize);
     }
   }
@@ -49,11 +66,7 @@ export default function WorkspaceListingView({
       <PageHeader
         eyebrow="Workspace management"
         title="Your workspaces."
-        description={
-          preview
-            ? "Preview the workspace directory using sample data."
-            : "Browse the workspaces you belong to."
-        }
+        description="Browse the workspaces you belong to."
         action={
           <Button variant="brutal" size="lg" asChild>
             <Link href="/workspaces/new" prefetch={false}>
@@ -64,25 +77,11 @@ export default function WorkspaceListingView({
         }
       />
 
-      {preview && (
-        <section
-          aria-label="Preview information"
-          className="rounded-lg border border-dashed border-border bg-secondary/30 p-4"
-        >
-          <p className="text-sm font-semibold">Workspace directory preview</p>
-
-          <p className="mt-2 text-xs leading-6 text-muted-foreground">
-            These are sample workspaces, not your actual memberships. Live data
-            and workspace switching are not connected yet.
-          </p>
-        </section>
-      )}
-
       <section aria-labelledby="workspace-list-title" className="space-y-5">
         <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="workspace-list-title" className="editorial text-xl">
-              {preview ? "Preview workspaces" : "Available workspaces"}
+              Available workspaces
             </h2>
 
             <p
@@ -91,11 +90,20 @@ export default function WorkspaceListingView({
               aria-atomic="true"
               className="mt-2 text-xs text-muted-foreground"
             >
-              {pagination.summary}
+              {pagination
+                ? pagination.summary
+                : state.kind === "loading"
+                  ? "Loading workspaces..."
+                  : "Workspace list unavailable."}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <fieldset
+            disabled={requiresSessionCheck}
+            className="flex min-w-0 flex-wrap items-center gap-3"
+          >
+            <legend className="sr-only">Workspace page size</legend>
+
             <span
               aria-hidden="true"
               className="text-xs font-medium text-muted-foreground"
@@ -105,33 +113,74 @@ export default function WorkspaceListingView({
 
             <Select
               label="Workspaces per page"
-              value={String(pageSize)}
+              value={String(request.pageSize)}
               onChange={changePageSize}
               options={WORKSPACE_PAGE_SIZES.map((size) => ({
                 value: String(size),
                 label: `${size} per page`,
               }))}
             />
-          </div>
+          </fieldset>
         </div>
 
-        {items.length > 0 ? (
-          <ul
-            aria-label="Workspace list"
-            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
-          >
-            {items.map((workspace) => (
-              <li key={workspace.id} className="min-w-0">
-                <WorkspaceCard workspace={workspace} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <EmptyState
-            title="No workspaces on this page"
-            description="There are no workspaces to display on the requested page."
-          />
-        )}
+        <div aria-busy={state.kind === "loading"}>
+          {state.kind === "loading" && (
+            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6">
+              <Loader2
+                className="size-6 animate-spin text-brand-2"
+                aria-hidden="true"
+              />
+
+              <p className="text-sm text-muted-foreground">
+                Loading workspaces...
+              </p>
+            </div>
+          )}
+
+          {state.kind === "failure" && (
+            <div
+              role="alert"
+              className="space-y-4 rounded-lg border border-border bg-card p-6"
+            >
+              <TriangleAlert
+                className="size-6 text-destructive"
+                aria-hidden="true"
+              />
+
+              <h3 className="font-display text-lg font-semibold">
+                Unable to load workspaces
+              </h3>
+
+              <p className="wrap-anywhere text-sm text-muted-foreground">
+                {state.message}
+              </p>
+
+              <Button type="button" variant="outline" onClick={onRetry}>
+                {state.recheckSession ? "Check session" : "Try again"}
+              </Button>
+            </div>
+          )}
+
+          {response && response.items.length > 0 && (
+            <ul
+              aria-label="Workspace list"
+              className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {response.items.map((workspace) => (
+                <li key={workspace.id} className="min-w-0">
+                  <WorkspaceCard workspace={workspace} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {response && response.items.length === 0 && (
+            <EmptyState
+              title="No workspaces on this page"
+              description="There are no workspaces to display on the requested page."
+            />
+          )}
+        </div>
 
         <nav
           aria-label="Workspace pagination"
@@ -140,9 +189,13 @@ export default function WorkspaceListingView({
           <Button
             type="button"
             variant="outline"
-            onClick={() => onPageChange(page - 1)}
-            disabled={!pagination.canGoPrevious}
+            disabled={!pagination?.canGoPrevious}
             aria-label="Previous workspace page"
+            onClick={() => {
+              if (response && pagination?.canGoPrevious) {
+                onPageChange(getPreviousWorkspacePage(response));
+              }
+            }}
           >
             <ChevronLeft aria-hidden="true" />
             Previous
@@ -153,15 +206,19 @@ export default function WorkspaceListingView({
             aria-atomic="true"
             className="text-sm font-medium tabular-nums"
           >
-            {pagination.pageLabel}
+            {pagination?.pageLabel ?? `Page ${request.page}`}
           </p>
 
           <Button
             type="button"
             variant="outline"
-            onClick={() => onPageChange(page + 1)}
-            disabled={!pagination.canGoNext}
+            disabled={!pagination?.canGoNext}
             aria-label="Next workspace page"
+            onClick={() => {
+              if (response && pagination?.canGoNext) {
+                onPageChange(response.page + 1);
+              }
+            }}
           >
             Next
             <ChevronRight aria-hidden="true" />

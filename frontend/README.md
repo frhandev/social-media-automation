@@ -1,5 +1,22 @@
 # SocialFlow AI — Frontend
 
+<!-- task-25.02.07 -->
+## Workspace listing - Task 25.02.07
+
+The protected `/workspaces` route uses `getWorkspaces` with server-side pagination. Default page: 1; default size: 20. Available sizes: 6, 12, 20, 50, 100. Changing size resets the page. Preview fixtures are removed. Requests support cancellation, stale-result suppression, a 15-second timeout and explicit retry. HTTP 401 offers session revalidation.
+
+Verification commands (from frontend):
+
+    npm run test:workspace-listing-ui
+    npm run test:workspace-unit
+    npm run lint
+    npx tsc --noEmit
+    npm run build
+
+Workspace selection and switching remain pending.
+<!-- /task-25.02.07 -->
+
+
 Next.js App Router application using React, TypeScript, Tailwind CSS v4 and source-based shadcn/ui components. The current dependency baseline is Next.js 16.5.1 and React 19.2.8.
 
 ## Local setup
@@ -32,7 +49,7 @@ Open <http://localhost:3000>. The same-origin `/api/v1/*` rewrite forwards brows
 - Authenticated creation: `/workspaces/new`, outside the main application layout.
 - Protected application: `/dashboard`, `/media`, `/posts`, `/posts/new`, `/posts/[id]`, `/calendar`, `/social-accounts`, `/publishing`, `/analytics`, `/settings`.
 
-The main layout requires a verified session and an active workspace membership. A verified user with no active membership is redirected to `/workspaces/new`. Failed verification redirects to `/session-unavailable`. After creation, fresh navigation to Dashboard rechecks membership. Workspace listing/selection, active tenant authorization and real business-module data remain pending. See [Frontend Flow](../docs/FRONTEND_FLOW.md).
+The main layout requires a verified session and an active workspace membership. A verified user with no active membership is redirected to `/workspaces/new`. Failed verification redirects to `/session-unavailable`. After creation, fresh navigation to Dashboard rechecks membership. Workspace listing is integrated. Selection, active tenant authorization and real business-module data remain pending. See [Frontend Flow](../docs/FRONTEND_FLOW.md).
 
 ## Automated tests
 

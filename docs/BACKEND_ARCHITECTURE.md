@@ -1,5 +1,12 @@
 # SocialFlow AI — Backend Architecture
 
+<!-- task-25.02.07 -->
+## Integration status - Task 25.02.07
+
+The frontend now consumes the existing authenticated GET /api/v1/workspaces endpoint. The backend remains authoritative for membership filtering, ordering and pagination. No API contract or database schema changes are introduced by this integration. Workspace selection and resource-level tenant authorization remain pending.
+<!-- /task-25.02.07 -->
+
+
 ## Implemented architecture - Task 25.02.04
 
 As of 2026-12-16, ASP.NET Core (.NET 10), EF Core 10, PostgreSQL 18 and Identity are integrated with Next.js. The architecture diagrams and ADRs below also describe future media, OAuth, publishing and analytics modules; they do not imply those modules are implemented.
@@ -30,7 +37,7 @@ flowchart TD
 Next.js uses `requireSession` followed by `requireWorkspace` in the application layout. The independent creation route requires authentication only. Authenticated workspace listing is implemented through GET /api/v1/workspaces as of Task 25.02.04. Frontend listing integration, workspace selection, current workspace context, settings/If-Match handling and reusable resource-level tenant authorization remain pending. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md) and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md).
 
 **Task:** #22 (documentation only) · **Baseline:** `main` `a89903237de5`, inspected 2026-11-11  
-**Status:** Identity, workspace foundation, creation and the authenticated paginated listing API are implemented. Frontend listing integration and remaining business modules are pending.  
+**Status:** Identity, workspace foundation, creation and the authenticated paginated listing API are implemented. Frontend listing integration is implemented. Remaining business modules are pending.  
 **Companion documents:** [Database](DATABASE_DESIGN.md) · [API](API_CONTRACTS.md) · [Security](SECURITY_DESIGN.md) · [Requirements](PROJECT_REQUIREMENTS.md)
 
 ## 1. Scope and decisions

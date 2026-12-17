@@ -13,6 +13,6 @@
   },
   "include": [
     "src/lib/workspace-listing.ts",
-    "src/lib/workspace-listing-preview.ts"
+    "src/lib/workspace-listing-loader.ts"
   ]
 }

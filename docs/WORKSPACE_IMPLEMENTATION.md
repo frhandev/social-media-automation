@@ -1,6 +1,30 @@
 # SocialFlow AI — Workspace Implementation
 
-## Current milestone - Task 25.02.04 (2026-12-16)
+<!-- task-25.02.07 -->
+## Current milestone - Task 25.02.07 (2026-12-18)
+
+### Real Data & Pagination Integration
+
+Baseline: feature/workspace-listing, approved Task 25.02.06 (6f47d88).
+
+- Added WorkspaceListing and WorkspaceListingLoader.
+- Reused getWorkspaces, WorkspaceListingView and WorkspaceCard.
+- Removed WorkspaceListingPreview and workspace-listing-preview runtime fixtures.
+- Integrated real authenticated membership data and server-side pagination.
+- Added cancellation, latest-request-wins protection, session-aware result selection, 15-second timeout and explicit retry.
+- No automatic retry, backend changes, migrations or new dependencies intended.
+
+### Verification
+
+The developer reported all local tests successful. Expected suite inventory: 9 presentation tests, 20 lifecycle/integration tests, 29 combined listing tests and 127 workspace frontend regression tests. Exact execution counts and individual manual acceptance results have not been independently verified. Mocked HTTP tests do not replace browser and live backend verification.
+
+Manual acceptance scope: default request, membership isolation, server pagination, next/previous, page-size reset, race conditions, unmount cancellation, empty membership, retry, same-user revalidation, cross-tab logout, identity change, guest protection, design regression and existing flows.
+
+GitHub source review and independent CI verification remain pending. Task 25.02.08 has not started. Production deployment is not approved.
+<!-- /task-25.02.07 -->
+
+
+## Historical milestone - Task 25.02.04 (2026-12-16)
 
 Workspace foundation, creation, onboarding and the
 authenticated paginated workspace listing API are

@@ -18,7 +18,7 @@
     "test:workspace-onboarding": "tsc -p tsconfig.workspace-onboarding-tests.json && node --test tests/workspace-onboarding.test.mjs",
     "test:workspace-e2e": "playwright test",
     "test:workspace-unit": "npm run test:workspaces && npm run test:workspace-forms && npm run test:workspace-onboarding && npm run test:workspace-listing-ui",
-    "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs"
+    "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs tests/workspace-listing-integration.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

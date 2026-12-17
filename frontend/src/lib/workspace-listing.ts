@@ -42,8 +42,22 @@ export function getWorkspacePaginationState(response: WorkspaceListResponse) {
 
   return {
     canGoPrevious: page > 1,
+
     canGoNext: page < totalPages,
-    pageLabel: totalPages === 0 ? "No pages" : `Page ${page} of ${totalPages}`,
+
+    pageLabel:
+      totalPages === 0
+        ? "No pages"
+        : page > totalPages
+          ? `Page ${page} is out of range · ${totalPages} available`
+          : `Page ${page} of ${totalPages}`,
+
     summary: `${items.length} shown · ${totalItems} total`,
   };
+}
+
+export function getPreviousWorkspacePage(
+  response: WorkspaceListResponse,
+): number {
+  return Math.max(1, Math.min(response.page - 1, response.totalPages));
 }

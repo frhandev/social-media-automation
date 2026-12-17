@@ -1,5 +1,12 @@
 # SocialFlow AI
 
+<!-- task-25.02.07 -->
+## Current milestone - Task 25.02.07
+
+Authenticated workspace listing now uses the real API and backend pagination. Workspace creation and onboarding remain unchanged. Workspace selection, switching, active tenant context and reusable resource authorization remain pending. Local tests were reported successful by the developer; GitHub review and independent CI verification remain pending. Production deployment is not approved by this record.
+<!-- /task-25.02.07 -->
+
+
 ## AI-Assisted Multi-Platform Social Media Content Management and Automation System
 
 A Computer Engineering graduation project for managing, scheduling, publishing and analyzing social media content across multiple platforms.
@@ -16,7 +23,8 @@ Documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382
 | Password recovery and email confirmation | Implemented with local Mailpit verification |
 | Workspace creation, owner membership and PostgreSQL persistence | Implemented |
 | Workspace status and first-workspace onboarding | Implemented |
-| Workspace list, selection, settings and reusable tenant authorization | Planned |
+| Authenticated workspace listing and pagination | Implemented |
+| Workspace selection, settings and reusable tenant authorization | Planned |
 | Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
 | YouTube, TikTok, Instagram OAuth and publishing | Planned |
 | AI generation, background publishing and real analytics | Planned |

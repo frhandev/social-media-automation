@@ -5,7 +5,7 @@ import logo from "../../../public/branding/socialflow-full-logo.png";
 
 import ProtectedSessionGate from "@/components/Auth/ProtectedSessionGate";
 
-import WorkspaceListingPreview from "@/components/Workspaces/WorkspaceListingPreview";
+import WorkspaceListing from "@/components/Workspaces/WorkspaceListing";
 
 import { requireSession } from "@/lib/server/require-session";
 
@@ -38,7 +38,7 @@ export default async function WorkspacesPage() {
         </header>
 
         <main className="px-4 py-8 sm:px-6 sm:py-10">
-          <WorkspaceListingPreview key={serverUserId} />
+          <WorkspaceListing key={serverUserId} serverUserId={serverUserId} />
         </main>
       </div>
     </ProtectedSessionGate>
