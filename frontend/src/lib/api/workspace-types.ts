@@ -17,6 +17,26 @@ export type WorkspaceResponse = {
   createdAtUtc: string;
 };
 
+export type WorkspaceListRequest = {
+  page?: number;
+  pageSize?: number;
+};
+
+export type PagedResponse<T> = {
+  items: T[];
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+};
+
+export type WorkspaceListResponse = PagedResponse<WorkspaceResponse>;
+
+const INT32_MAX = 2_147_483_647;
+const DEFAULT_PAGE = 1;
+const DEFAULT_PAGE_SIZE = 20;
+const MAX_PAGE_SIZE = 100;
+
 function isWorkspaceRole(value: unknown): value is WorkspaceRole {
   return value === "owner" || value === "admin" || value === "member";
 }
@@ -57,6 +77,39 @@ function isUtcTimestamp(value: unknown): value is string {
   );
 }
 
+function isIntegerInRange(
+  value: unknown,
+  min: number,
+  max: number,
+): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= min &&
+    value <= max
+  );
+}
+
+function hasValidOffset(page: number, pageSize: number): boolean {
+  return (page - 1) * pageSize <= INT32_MAX;
+}
+
+export function normalizeWorkspaceListRequest(
+  request: WorkspaceListRequest = {},
+): Required<WorkspaceListRequest> {
+  const { page = DEFAULT_PAGE, pageSize = DEFAULT_PAGE_SIZE } = request;
+
+  if (
+    !isIntegerInRange(page, 1, INT32_MAX) ||
+    !isIntegerInRange(pageSize, 1, MAX_PAGE_SIZE) ||
+    !hasValidOffset(page, pageSize)
+  ) {
+    throw new RangeError("Invalid workspace pagination parameters.");
+  }
+
+  return { page, pageSize };
+}
+
 export function parseWorkspaceResponse(
   value: unknown,
   status: number,
@@ -83,4 +136,44 @@ export function parseWorkspaceResponse(
     version: value.version,
     createdAtUtc: value.createdAtUtc,
   };
+}
+
+export function parseWorkspaceListResponse(
+  value: unknown,
+  status: number,
+): WorkspaceListResponse {
+  if (
+    !isRecord(value) ||
+    !Array.isArray(value.items) ||
+    !isIntegerInRange(value.page, 1, INT32_MAX) ||
+    !isIntegerInRange(value.pageSize, 1, MAX_PAGE_SIZE) ||
+    !isIntegerInRange(value.totalItems, 0, INT32_MAX) ||
+    !isIntegerInRange(value.totalPages, 0, INT32_MAX) ||
+    !hasValidOffset(value.page, value.pageSize)
+  ) {
+    throw new ApiError("Unexpected workspace listing response.", status);
+  }
+
+  const { page, pageSize, totalItems, totalPages } = value;
+  const offset = (page - 1) * pageSize;
+
+  if (
+    totalPages !== Math.ceil(totalItems / pageSize) ||
+    value.items.length > pageSize ||
+    (offset >= totalItems && value.items.length !== 0)
+  ) {
+    throw new ApiError("Unexpected workspace listing response.", status);
+  }
+
+  const items = value.items.map((item: unknown) =>
+    parseWorkspaceResponse(item, status),
+  );
+
+  const uniqueIds = new Set(items.map((item) => item.id.toLowerCase()));
+
+  if (uniqueIds.size !== items.length) {
+    throw new ApiError("Unexpected workspace listing response.", status);
+  }
+
+  return { items, page, pageSize, totalItems, totalPages };
 }

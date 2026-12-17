@@ -1,6 +1,6 @@
 # SocialFlow AI — Backend Setup
 
-## Current development verification — Task 25.01 (2026-12-15)
+## Current development verification — Task 25.02.13 (2026-12-18)
 
 Use .NET 10 / EF Core 10, PostgreSQL 18, Node.js 22 or 24 LTS and Next.js 16.5.1. The older task-specific transcripts below retain their original versions and expected counts as historical records. Use this procedure for the current milestone; [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) owns the results and audit evidence.
 
@@ -12,6 +12,7 @@ docker compose --profile mail ps
 dotnet clean SocialFlow.slnx
 dotnet restore SocialFlow.slnx
 dotnet build SocialFlow.slnx --no-restore
+dotnet test SocialFlow.Tests --no-build --filter "FullyQualifiedName~Workspace"
 dotnet test SocialFlow.slnx --no-build
 dotnet package list --project SocialFlow.slnx --vulnerable --include-transitive
 dotnet ef migrations list --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
@@ -35,6 +36,7 @@ npm run test:auth-recovery
 npm run test:auth-session
 npm run test:auth-routes
 npm run lint
+npx tsc --noEmit
 npm run build
 npm audit
 npm audit --omit=dev
@@ -67,7 +69,13 @@ try {
 
 ### Playwright browser regression
 
-See [Frontend README](../frontend/README.md) for the seven browser cases and explicit `SOCIALFLOW_E2E_ALLOW_WRITE=1` opt-in. Run on the local stack only, with disposable database records and Mailpit. The E2E suite writes a new account and workspace; it does not clean them up. Never remove persistent Docker volumes merely to troubleshoot migrations.
+See [Frontend README](../frontend/README.md#live-browser-tests) for the complete 19-case browser suite (7 creation + 12 listing) and explicit `SOCIALFLOW_E2E_ALLOW_WRITE=1` opt-in. Run on the local stack only, with a disposable database and Mailpit. A complete run creates four accounts and nine workspaces; it does not clean them up. Never remove persistent Docker volumes merely to troubleshoot migrations.
+
+### Workspace listing verification
+
+For a signed-in disposable account, use browser DevTools Network while opening `/workspaces`. Verify the real `GET /api/v1/workspaces?page=1&pageSize=20` request, `Cache-Control: no-store`, membership-scoped items/totals, page-size reset and explicit recovery. A separate anonymous request must return 401; valid out-of-range pages return 200 with empty items. Keep cookies and CSRF tokens out of shared logs. Use read-only SQL against the intended isolated development database to verify membership/creator integrity and compare eligible memberships with the API. Do not modify the production schema or data for this verification.
+
+Use the manual/HTTP/database checklists and actual results in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md#task-250212---manual--regression-testing). Re-run the commands on a fresh checkout when needed; old results do not certify the new environment.
 
 Local health, build, test and advisory checks are not production deployment or security certification.
 
@@ -950,7 +958,9 @@ an existing database user's password.
 - Prevent sensitive data from entering application logs.
 - Do not expose test-only endpoints publicly.
 
-## 20. Current Scope
+## 20. Historical Scope — Task 24
+
+> This section retains the Task 24 implementation timeline. Use the current development verification section above and [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for current workspace status.
 
 The backend foundation is implemented.
 

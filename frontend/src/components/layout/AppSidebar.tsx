@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 
 import {
   BarChart3,
+  Building2,
   CalendarDays,
   Images,
   LayoutDashboard,
@@ -24,6 +25,7 @@ import SessionAccount from "./SessionAccount";
 
 const nav = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
+  { label: "Workspaces", to: "/workspaces", icon: Building2 },
   { label: "Media", to: "/media", icon: Images },
   { label: "Posts", to: "/posts", icon: SquarePen },
   { label: "Calendar", to: "/calendar", icon: CalendarDays },
@@ -83,6 +85,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
               <li key={link.to}>
                 <Link
                   href={link.to}
+                  prefetch={link.to === "/workspaces" ? false : undefined}
                   onClick={onNavigate}
                   aria-current={active ? "page" : undefined}
                   className={cn(

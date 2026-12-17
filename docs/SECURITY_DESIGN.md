@@ -1,12 +1,22 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
-## Current security scope — Task 25.01 (2026-12-15)
+## Workspace listing security — current through Task 25.02.13
+
+- Backend authorization derives the user ID from the authenticated Identity principal and verifies the existing user. Active membership and non-disabled workspace predicates scope both items and totals. Caller-supplied user IDs, role or tenant headers cannot change that scope; creator identity alone grants no listing access.
+- GET listing and status are read-only: no CSRF token or selected workspace header is required. POST creation retains CSRF validation. Workspace responses use `Cache-Control: no-store`; invalid pagination is 400, invalid identity is 401 for otherwise valid requests, and unexpected errors are sanitized.
+- Pagination validates positive page, size 1–100 and Int32 offset boundaries before querying. Ordering uses UTC creation timestamp and ID descending. Concurrent membership changes may temporarily alter results or totals because count and page are separate reads.
+- Frontend cancellation, timeout and request/session identity checks prevent outdated results from being selected after observed session changes. HTTP 401 prompts explicit session revalidation; role badges display membership role only. Neither client state nor a listing card authorizes access to resources.
+- Task 25.02.09 extends PostgreSQL-backed HTTP tests with dynamic membership changes, cross-user isolation and boundary validation. Task 25.02.12 reports passing local HTTP/security, database integrity and regression checks. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for counts, source and limitations. Advisory audits were reported passed without fresh numerical output; do not reuse the historical Security Fix V1 counts as current results.
+
+Membership/role management, selected tenant context, reusable authorization for business resources and deployment hardening remain pending. Cross-tab E2E verifies shared-cookie logout and explicit focus revalidation, not independent BroadcastChannel notification delivery or global session revocation.
+
+## Workspace foundation security scope — Task 25.01 (2026-12-15)
 
 Implemented workspace controls:
 
 - Identity cookie authentication and global antiforgery for unsafe HTTP methods. Create requires a valid authenticated identity and CSRF token; GET status is read-only and does not require CSRF.
 - User identity is taken from authenticated claims and verified against the database. IDs, creator, initial owner role and version are assigned by the server, not accepted from request JSON.
-- Status filters the current user's active memberships and excludes disabled workspaces. It returns one boolean and no other tenant information. Workspace responses use `Cache-Control: no-store`, including failures reaching the workspace-path middleware.
+- Status filters the current user's active memberships and excludes disabled workspaces. Listing uses the same eligibility policy for both items and pagination metadata. It returns one boolean and no other tenant information. Workspace responses use `Cache-Control: no-store`, including failures reaching the workspace-path middleware.
 - Workspace creation validates the DTO, saves both rows atomically and returns sanitized error responses. Existing authentication protections and local rate-limit policies are retained; a dedicated workspace creation quota is not claimed.
 - Server-side onboarding fails closed on verification errors; creation is outside the protected application layout. `ProtectedSessionGate` rechecks client identity and hides/unmounts protected content as appropriate. Cached layouts, browser state and client-side locks do not replace fresh backend resource authorization or server-side idempotency.
 
@@ -16,7 +26,7 @@ Security Fix V1 is recorded in commit `bacb06c`: Next.js and eslint-config-next 
 
 ### Remaining security gates
 
-Workspace listing/selection, reusable membership/role enforcement, selected tenant context and resource-level authorization remain future tasks. No guarantee of cross-tenant isolation for posts/media/publishing is made. Owner membership after creation is implemented; role changes and revocation endpoints are not. Multiple creations are allowed and server-side idempotency is absent. Deployment key persistence, global revocation, distributed rate limiting, trusted proxy policy, real email and platform OAuth/token security require separate verification.
+Workspace selection, reusable membership/role enforcement, selected tenant context and resource-level authorization remain future tasks. Listing navigation added in Task 25.02.08 does not grant tenant access or bypass server-side checks. No guarantee of cross-tenant isolation for posts/media/publishing is made. Owner membership after creation is implemented; role changes and revocation endpoints are not. Multiple creations are allowed and server-side idempotency is absent. Deployment key persistence, global revocation, distributed rate limiting, trusted proxy policy, real email and platform OAuth/token security require separate verification.
 
 A zero advisory count is a point-in-time dependency check, not a penetration test, reachability analysis, image scan or security certification. Earlier task records and the authorization matrix below describe historical results and future policies unless marked implemented.
 
@@ -795,3 +805,45 @@ Workspace responses use Cache-Control: no-store.
 These controls protect the workspace creation
 endpoint. They do not establish full tenant
 isolation for future workspace-scoped resources.
+
+## Workspace listing security tests - Task 25.02.09
+
+The existing HTTP integration suite is extended with
+14 additional PostgreSQL-backed tests.
+
+### Dynamic authorization
+
+The tests verify that listing authorization reflects
+current membership and workspace state during an existing
+authenticated session.
+
+Covered changes include membership revocation, restoration,
+new membership grants, role changes and workspace disabling.
+
+### Tenant isolation
+
+Parallel authenticated requests use independent clients.
+
+Returned items, totalItems and totalPages must remain
+scoped to the authenticated user.
+
+Workspace creator identity does not replace the active
+membership requirement.
+
+### Pagination boundaries
+
+The additional tests cover minimum and maximum page sizes,
+maximum valid page numbers and offset overflow boundaries.
+
+### Security limitations
+
+The tests cover the workspace listing endpoint only.
+
+They do not establish global session revocation guarantees
+or resource-level tenant isolation for other business modules.
+
+Direct database mutations are restricted to isolated
+test fixtures and do not represent public membership
+management operations.
+
+Execution results are recorded in WORKSPACE_IMPLEMENTATION.md.

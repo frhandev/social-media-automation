@@ -1,10 +1,158 @@
 # SocialFlow AI — Workspace Implementation
 
-## Current milestone — Task 25.01 (2026-12-15)
+## Current milestone — Task 25.02.14 (2026-12-18)
 
-Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation is Task 25.01.15; final GitHub review is Task 25.01.16. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
+Documentation consolidation for Task 25.02 (Workspace Listing). Reviewed GitHub source baseline: `feature/workspace-listing` at [7c2b268124e97f903d7558230cca75b270fe859c](https://github.com/frhandev/social-media-automation/commit/7c2b268124e97f903d7558230cca75b270fe859c). Implementation and verification are complete through Task 25.02.12 within their development scope; individual reviews are approved. This documentation update introduces no production, test, dependency or migration changes. Documentation review and final integrated code review are approved within the development scope.
 
-The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the latest evidence, use the regression and audit sections of Task 25.01.14. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
+### Implemented scope and boundaries
+
+- Backend: authenticated `GET /api/v1/workspaces`, server-validated page/size/offset, eligible memberships only, scoped totals, deterministic ordering and no-store responses. No selected workspace header or CSRF token for GET.
+- Frontend: real `/workspaces` listing outside the membership-gated layout, typed API client, server-side pagination, loading/empty/error/recovery states and navigation. Old preview fixtures removed; obsolete responses suppressed using cancellation and request/session identity.
+- Creation and first-workspace onboarding continue using their existing APIs. No active workspace selection/switching, details/settings, member management or reusable resource-level tenant authorization is introduced.
+
+### Latest verification — Task 25.02.12
+
+The detailed automated, manual, HTTP security and database evidence is in [Task 25.02.12](#task-250212---manual--regression-testing) below. Those results were reported by the developer after local execution and recorded on GitHub. The 351 workspace tests (188 backend + 144 frontend + 19 E2E) exclude independent authentication and other backend test cases. Manual, HTTP and SQL checks are separate, not additional automated cases. Exact counts of the full backend regression, separate authentication regression and current dependency advisories were not supplied. Historical counts are not current totals.
+
+### Task-level review record
+
+| Task | Review status |
+|---|---|
+| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`) |
+| 25.02.05 | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
+| 25.02.06 | Approved — preview UI and documentation correction (`6f47d88`) |
+| 25.02.07 | Approved — real listing integration (`1d3191f`) |
+| 25.02.08 | Approved — UI states/navigation (`83a0103`) |
+| 25.02.09 | Approved — backend tests (`0ad5011`), reviewed head `0a63151` |
+| 25.02.10 | Approved — frontend tests (`87dc954`) |
+| 25.02.11 | Approved — browser tests (`49c389c`) |
+| 25.02.12 | Approved — regression evidence (`7c2b268`) |
+| 25.02.13 | Approved - documentation review (b8c408b) |
+| 25.02.14 | Approved - final integrated review |
+
+Approval here means task-level static review and developer-reported local verification within the task scope, not independent CI, final branch merge approval or production deployment approval. The following sections preserve the task history; their older expected inventories, deferred features and test limitations describe the corresponding snapshot.
+
+## Historical milestone - Task 25.02.08
+
+### UI States & Navigation
+
+Baseline: feature/workspace-listing, Task 25.02.07 (1d3191f).
+
+- Reused WorkspaceListing, WorkspaceListingLoader, WorkspaceListingView, WorkspaceCard, shared Skeleton, EmptyState and Button.
+- Added Workspaces navigation in shared SidebarNav, used by the desktop sidebar and mobile sheet.
+- Added Dashboard navigation and safe creation-to-listing links; no change to POST lifecycle or onboarding guards.
+- Added responsive loading skeleton with reduced-motion support.
+- Distinguishes no memberships, out-of-range page and empty in-range page.
+- Out-of-range and refresh actions are explicit; no automatic request loop.
+- Existing retry, session revalidation, cancellation, design tokens and real server pagination are preserved.
+- No backend, API contract, database, dependencies or active tenant context changes.
+
+### Verification
+
+Seven additional presentation tests extend the existing nine. Expected inventory: 16 presentation tests, 20 existing lifecycle tests, 36 combined listing tests and 134 workspace frontend regression tests (based on previous inventory; exact local counts must be checked).
+
+Isolated Node.js run of the updated TypeScript helper and adapted presentation suite: 16/16 passed, 0 failed. This does not establish TypeScript compilation, React rendering, full regression or a production build.
+
+<!-- task-250208-local-results -->
+
+Local automated verification (2026-12-18): developer-reported passed (36/36 listing tests, 134/134 workspace regression tests; authentication regression, ESLint, TypeScript and production build passed).
+Manual acceptance: 15/15 developer-reported passed.
+GitHub static review: Passed at `83a01034d8ab16daa8897bc2de2ba6f5208fe076`.
+
+<!-- /task-250208-local-results -->
+
+### Manual acceptance checklist
+
+| ID        | Scenario                                                | Result                      |
+| --------- | ------------------------------------------------------- | --------------------------- |
+| WL-UX-M01 | Desktop Workspaces navigation                           | Passed (developer-reported) |
+| WL-UX-M02 | Mobile Workspaces navigation closes sheet               | Passed (developer-reported) |
+| WL-UX-M03 | Dashboard navigation and membership gate                | Passed (developer-reported) |
+| WL-UX-M04 | Create workspace and safe back navigation               | Passed (developer-reported) |
+| WL-UX-M05 | Successful creation View workspaces                     | Passed (developer-reported) |
+| WL-UX-M06 | Pending/unknown submission does not offer new back link | Passed (developer-reported) |
+| WL-UX-M07 | Loading skeleton and disabled pagination                | Passed (developer-reported) |
+| WL-UX-M08 | No active memberships and creation action               | Passed (developer-reported) |
+| WL-UX-M09 | Out-of-range page recovery                              | Passed (developer-reported) |
+| WL-UX-M10 | In-range empty page explicit refresh                    | Passed (developer-reported) |
+| WL-UX-M11 | Network/500 failure and retry                           | Passed (developer-reported) |
+| WL-UX-M12 | HTTP 401 and session revalidation                       | Passed (developer-reported) |
+| WL-UX-M13 | Page size, next/previous and race protection            | Passed (developer-reported) |
+| WL-UX-M14 | Keyboard, responsive and reduced motion                 | Passed (developer-reported) |
+| WL-UX-M15 | Guest protection and existing onboarding                | Passed (developer-reported) |
+
+Independent CI verification and production deployment approval are not claimed.
+
+<!-- task-25.02.07 -->
+
+## Historical milestone - Task 25.02.07 (2026-12-18)
+
+### Real Data & Pagination Integration
+
+Baseline: feature/workspace-listing, approved Task 25.02.06 (6f47d88).
+
+- Added WorkspaceListing and WorkspaceListingLoader.
+- Reused getWorkspaces, WorkspaceListingView and WorkspaceCard.
+- Removed WorkspaceListingPreview and workspace-listing-preview runtime fixtures.
+- Integrated real authenticated membership data and server-side pagination.
+- Added cancellation, latest-request-wins protection, session-aware result selection, 15-second timeout and explicit retry.
+- No automatic retry, backend changes, migrations or new dependencies intended.
+
+### Verification
+
+The developer reported all local tests successful. Expected suite inventory: 9 presentation tests, 20 lifecycle/integration tests, 29 combined listing tests and 127 workspace frontend regression tests. Exact execution counts and individual manual acceptance results have not been independently verified. Mocked HTTP tests do not replace browser and live backend verification.
+
+Manual acceptance scope: default request, membership isolation, server pagination, next/previous, page-size reset, race conditions, unmount cancellation, empty membership, retry, same-user revalidation, cross-tab logout, identity change, guest protection, design regression and existing flows.
+
+GitHub static source review passed at commit 1d3191f0af3e2698b55347f140908767aca296cf. Local automated and manual acceptance results were reported successful by the developer. Independent CI verification was not available. Production deployment is not approved.
+
+<!-- /task-25.02.07 -->
+
+## Historical milestone - Task 25.02.04 (2026-12-16)
+
+Workspace foundation, creation, onboarding and the
+authenticated paginated workspace listing API are
+implemented.
+
+Tasks 25.02.01 through 25.02.04 have passed static
+source review within the local development scope.
+
+The developer reported successful backend build,
+32 new automated tests, workspace regression,
+full backend regression and 12 manual acceptance
+checks for Task 25.02.04.
+
+The expected workspace backend regression suite
+contains 174 test cases.
+
+The reviewed implementation commit is:
+
+7f85a401cb2f7641247382ef383f27371937f215
+
+Independent GitHub Actions verification was not
+available for the reviewed commit.
+
+Phase A implementation and documentation are approved.
+
+The corrective documentation commit is:
+
+45ffcd487fc4e3dfe035c75d04f35cf09ec6623b
+
+Final static review confirmed restoration of the
+historical records, preservation of all manual
+acceptance results and zero source-code changes.
+
+Frontend integration was pending at this historical milestone and was later implemented in 25.02.05–25.02.08.
+
+This milestone does not constitute approval for
+production deployment or the complete Task 25
+multi-tenant authorization phase.
+
+## Historical milestone - Task 25.01 (2026-12-15)
+
+Workspace foundation, atomic creation, owner membership and server-side onboarding are implemented. The local regression and advisory checks through Task 25.01.14 were reported successful. Documentation (Task 25.01.15) and final GitHub review (Task 25.01.16) were completed in the prior milestone; GitHub confirms [PR #19](https://github.com/frhandev/social-media-automation/pull/19) merged to main as `b3bfafc49d7b307f6c8ec04830fe780e6698e670`. This is not approval for production deployment or the entire Task 25 multi-tenant authorization phase.
+
+The last regression commit is `50284d7`; the dependency-remediation commit is `bacb06c`. The task history below is retained as a record of what was implemented at each stage. For the historical Task 25.01 evidence, use the regression and audit sections of Task 25.01.14; the latest workspace listing results are in Task 25.02.12. See [API Contracts](API_CONTRACTS.md), [Database Design](DATABASE_DESIGN.md), [Backend Architecture](BACKEND_ARCHITECTURE.md), [Frontend Flow](FRONTEND_FLOW.md), [Security Design](SECURITY_DESIGN.md) and [Backend Setup](BACKEND_SETUP.md) for detailed contracts and procedures.
 
 ## Task 25.01.01 — Domain Entities & Roles
 
@@ -818,11 +966,11 @@ Branch: feature/workspace-management
 
 Audit date: 2026-12-15. Local console results supplied by the developer.
 
-| Audit | Before remediation | After remediation |
-|---|---|---|
-| NuGet direct and transitive, all five projects | 0 reported | 0 reported; backend dependencies unchanged in Security Fix V1 |
-| npm audit (full) | 23 (14 moderate, 7 high, 2 critical) | 0 reported |
-| npm audit --omit=dev | 17 (8 moderate, 7 high, 2 critical) | 0 reported |
+| Audit                                          | Before remediation                   | After remediation                                             |
+| ---------------------------------------------- | ------------------------------------ | ------------------------------------------------------------- |
+| NuGet direct and transitive, all five projects | 0 reported                           | 0 reported; backend dependencies unchanged in Security Fix V1 |
+| npm audit (full)                               | 23 (14 moderate, 7 high, 2 critical) | 0 reported                                                    |
+| npm audit --omit=dev                           | 17 (8 moderate, 7 high, 2 critical)  | 0 reported                                                    |
 
 NuGet source: `https://api.nuget.org/v3/index.json`. The supplied command completed restore in 1.3 s and build in 1.5 s; no vulnerable packages were reported for API, Application, Domain, Infrastructure or Tests. Both supplied post-fix npm commands printed `found 0 vulnerabilities`.
 
@@ -858,7 +1006,7 @@ Commit: `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06`.
 
 ### Known Limitations
 
-- Workspace listing and switching remain pending.
+- At Task 25.01.14, workspace listing and switching remained pending; listing is implemented in Task 25.02, switching remains pending.
 - Resource-level tenant authorization is not complete.
 - Workspace creation is not server-side idempotent.
 - Dashboard business data remains demo data.
@@ -878,4 +1026,1301 @@ Passed — developer-reported local verification and supplied dependency audit o
 - Requirements and the historical frontend audit remain unchanged.
 - No source-code, migration or dependency changes are introduced by this documentation task.
 
-Final review of the Task 25.01 branch remains Task 25.01.16. The next feature milestone is Task 25.02 (paginated workspace listing).
+The subsequent Task 25.01.16 final review was completed in the prior milestone. Task 25.02 then implemented paginated workspace listing; see the current milestone above.
+
+## Task 25.02.01 — Listing API Contract & DTOs
+
+### Baseline
+
+- Main commit: b3bfafc.
+- Workspace foundation PR #19 merged.
+- Feature branch: feature/workspace-listing.
+
+### Objective
+
+Define the application-layer contracts required
+for authenticated paginated workspace listing.
+
+### Application Contracts
+
+New DTOs:
+
+- WorkspaceListRequest
+- PagedResponse<T>
+
+The existing WorkspaceResponse is reused
+without modification.
+
+### Validation Rules
+
+- Default page: 1.
+- Default page size: 20.
+- Minimum page: 1.
+- Page size range: 1-100.
+- Pagination offset must not exceed Int32.MaxValue.
+- Offset validation uses Int64 arithmetic.
+- Response metadata must contain positive
+  page and pageSize values.
+- TotalItems must be non-negative.
+- Items must not be null.
+
+### Pagination Metadata
+
+TotalPages is calculated automatically
+from TotalItems and PageSize.
+
+Empty result sets use TotalPages = 0.
+
+Valid out-of-range pages preserve the requested
+page number and return an empty items collection.
+
+PagedResponse<T> is reusable across application
+modules.
+
+### Security Design
+
+Future query execution must scope workspace
+visibility and pagination totals to the
+authenticated user's active memberships.
+
+Revoked memberships and disabled workspaces
+must be excluded.
+
+No database authorization or HTTP enforcement
+is introduced by this DTO-only task.
+
+### Automated Tests
+
+WorkspaceListDtoTests defines 33 test cases
+covering:
+
+- Default pagination.
+- Valid and invalid page values.
+- Valid and invalid page sizes.
+- Pagination offset overflow.
+- Total page calculations.
+- Empty result sets.
+- Invalid response metadata.
+- Null item collections.
+- JSON serialization contract.
+
+### Verification
+
+- Application build: Passed.
+- WorkspaceListDtoTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- EF Core configurations.
+- Database migrations.
+- Authentication.
+- Existing workspace creation contracts.
+- Frontend.
+
+Workspace query implementation is deferred
+to Task 25.02.02.
+
+## Task 25.02.02 — Workspace Query Service
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 593b1d1.
+- Task 25.02.01 completed.
+
+### Objective
+
+Implement the reusable database query foundation
+for authenticated workspace listing.
+
+### Implementation
+
+WorkspaceService introduces:
+
+- QueryActiveMemberships(Guid userId)
+- ProjectWorkspaces(IQueryable<WorkspaceMember>)
+
+The query uses:
+
+- IQueryable.
+- AsNoTracking.
+- LINQ Where.
+- LINQ Select.
+- Navigation property projection.
+- Deferred execution.
+
+The existing WorkspaceResponse DTO is reused.
+
+### Membership Filtering
+
+A workspace is eligible only when:
+
+- The supplied user ID is not empty.
+- The membership belongs to that user.
+- RevokedAtUtc is null.
+- Workspace.DisabledAtUtc is null.
+
+Workspace creation ownership does not grant
+visibility without an active membership.
+
+The internal query returns no results for
+unknown users and users without memberships.
+
+Public identity verification and HTTP 401
+handling are deferred to the listing service
+and controller integration tasks.
+
+### Role Mapping
+
+Membership roles are projected to:
+
+- owner
+- admin
+- member
+
+The role is obtained from the matching
+WorkspaceMember record, not from the
+workspace creator or request parameters.
+
+The existing PostgreSQL role constraint
+restricts persisted roles to these values.
+
+### Query Design
+
+Filtering is applied before materialization.
+
+The query can be composed with future counting,
+sorting and pagination operations.
+
+No unpaginated public listing operation
+is introduced.
+
+### Automated Integration Tests
+
+WorkspaceQueryTests introduces 8 cases:
+
+- Active membership filtering.
+- Role and DTO projection.
+- User isolation and scoped counts.
+- Existing user without memberships.
+- Unknown user.
+- Empty user ID.
+- Read-only query tracking behavior.
+- Deferred execution.
+
+Tests use isolated PostgreSQL 18 containers
+and the existing database migrations.
+
+### Verification
+
+- Backend build: Passed.
+- WorkspaceQueryTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+Expected workspace regression count: 126.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- Database schema or migrations.
+- Existing workspace creation behavior.
+- Existing workspace status behavior.
+- Public application service contracts.
+- HTTP endpoints.
+- Frontend.
+
+Pagination and sorting are deferred to
+Task 25.02.03.
+
+## Task 25.02.03 — Pagination & Sorting
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 001f09c.
+- Task 25.02.02 completed.
+
+### Objective
+
+Complete the application service operation
+for paginated workspace listing.
+
+### Application Layer
+
+Introduced WorkspaceListResult.
+
+Extended IWorkspaceService with ListAsync.
+
+Reused:
+
+- WorkspaceListRequest.
+- WorkspaceResponse.
+- PagedResponse<T>.
+
+### Infrastructure Layer
+
+WorkspaceService.ListAsync implements:
+
+- Request validation.
+- User identity existence verification.
+- Membership-scoped query reuse.
+- Filtered CountAsync.
+- Deterministic ordering.
+- Skip and Take.
+- DTO projection.
+- Asynchronous materialization.
+- Empty page optimization.
+- Cancellation support.
+- Checked offset arithmetic.
+
+The existing validation error mapping
+was extracted into a shared private method.
+
+Workspace creation validation behavior
+is preserved.
+
+### Ordering Rules
+
+Results use:
+
+- CreatedAtUtc descending.
+- WorkspaceId descending.
+
+Equal creation timestamps are resolved
+using the unique workspace identifier.
+
+### Pagination Rules
+
+- Default page: 1.
+- Default page size: 20.
+- Maximum page size: 100.
+- TotalItems is membership scoped.
+- TotalPages is calculated automatically.
+- Empty results use TotalPages = 0.
+- Valid out-of-range pages return no items.
+- Requested page and pageSize are preserved.
+
+### Security
+
+Only active memberships in non-disabled
+workspaces contribute to listing results
+and pagination totals.
+
+Unknown users receive UNAUTHORIZED.
+
+Invalid pagination receives VALIDATION_FAILED.
+
+The service does not trust caller-provided
+workspace identifiers or roles.
+
+HTTP authentication and response mapping
+remain responsibilities of Task 25.02.04.
+
+### Concurrency
+
+CountAsync and ToListAsync use separate
+database statements.
+
+Concurrent data changes may temporarily
+affect count and page consistency.
+
+No snapshot transaction is introduced.
+
+### Automated Integration Tests
+
+WorkspacePaginationTests introduces
+16 test cases covering:
+
+- Default pagination.
+- Deterministic sorting.
+- First, middle and final pages.
+- Out-of-range pages.
+- Membership-scoped results and totals.
+- Existing users without memberships.
+- Invalid identities.
+- Invalid pagination parameters.
+- Offset overflow.
+- Cancellation.
+- Null requests.
+
+The test suite uses isolated PostgreSQL 18
+containers and deterministic workspace IDs.
+
+WorkspaceControllerTests was updated to
+implement the extended service interface
+without modifying existing test behavior.
+
+### Verification
+
+- Backend build: Passed.
+- WorkspacePaginationTests: Passed.
+- WorkspaceControllerTests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+
+Expected workspace regression count: 142.
+
+### Scope
+
+No changes to:
+
+- Domain entities.
+- Database schema.
+- EF Core configurations.
+- Database migrations.
+- HTTP endpoints.
+- Frontend.
+- Workspace selection.
+- Workspace switching.
+
+Controller and HTTP integration are
+deferred to Task 25.02.04.
+
+## Task 25.02.04 — Controller & API Integration
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 42f91bc.
+- Task 25.02.03 completed.
+
+### Objective
+
+Expose the authenticated paginated workspace
+listing operation through ASP.NET Core Web API.
+
+### Endpoint
+
+GET /api/v1/workspaces
+
+### Implementation
+
+WorkspacesController introduces List.
+
+The controller:
+
+- Binds pagination parameters from the query string.
+- Extracts the authenticated user identifier.
+- Calls IWorkspaceService.ListAsync.
+- Propagates CancellationToken.
+- Maps application results to HTTP responses.
+- Returns only PagedResponse on success.
+- Reuses existing ProblemDetails handling.
+
+Validation error mapping is shared between
+workspace creation and listing controller actions.
+
+### Authentication and Security
+
+Identity authentication is required.
+
+CSRF and X-Workspace-Id are not required
+for the read-only listing endpoint.
+
+Caller-controlled identifiers and roles do not
+override authenticated user identity.
+
+Membership isolation is applied to items
+and pagination totals.
+
+All workspace responses use Cache-Control: no-store.
+
+Existing workspace creation CSRF protection
+is preserved.
+
+### Automated Tests
+
+WorkspaceListingControllerTests introduces
+9 unit test cases.
+
+WorkspaceListingApiTests introduces
+23 HTTP integration test cases.
+
+Total new automated cases: 32.
+
+Coverage includes:
+
+- Successful HTTP response contract.
+- Default and explicit pagination.
+- Deterministic ordering.
+- Empty and out-of-range pages.
+- Invalid query parameters.
+- Offset overflow.
+- User and membership isolation.
+- Anonymous requests.
+- Invalid authentication cookies.
+- Deleted users.
+- Logout regression.
+- CSRF behavior.
+- Sanitized server error responses.
+
+Normal integration tests use real Identity
+authentication and PostgreSQL 18 Testcontainers.
+
+The HTTP 500 test uses isolated service failure
+injection.
+
+### Automated Verification
+
+- Backend build: Passed (developer-reported).
+- Controller unit tests: Passed, 9 cases (developer-reported).
+- HTTP integration tests: Passed, 23 cases (developer-reported).
+- Workspace regression: Passed (developer-reported).
+- Full backend regression: Passed (developer-reported).
+
+Verification date: 2026-12-16.
+
+The developer confirmed successful execution of all
+automated and manual acceptance checks.
+
+Static GitHub review verified the implementation
+and the presence of all 32 new automated cases.
+
+Independent GitHub Actions execution evidence
+was not available.
+
+Expected new tests: 32.
+Expected workspace regression count: 174.
+
+### Manual Acceptance
+
+| ID     | Scenario              | Expected     | Result |
+| ------ | --------------------- | ------------ | ------ |
+| WL-M01 | Anonymous request     | 401          | Passed |
+| WL-M02 | Authenticated listing | 200          | Passed |
+| WL-M03 | Pagination            | 200          | Passed |
+| WL-M04 | Out-of-range page     | 200, empty   | Passed |
+| WL-M05 | Malformed query       | 400          | Passed |
+| WL-M06 | Invalid page size     | 400          | Passed |
+| WL-M07 | Offset overflow       | 400          | Passed |
+| WL-M08 | Cross-user isolation  | Scoped 200   | Passed |
+| WL-M09 | Empty workspace list  | 200, empty   | Passed |
+| WL-M10 | GET with invalid CSRF | 200          | Passed |
+| WL-M11 | POST without CSRF     | 400          | Passed |
+| WL-M12 | Logout and listing    | 204 then 401 | Passed |
+
+### Scope
+
+No changes to:
+
+- WorkspaceService implementation.
+- Application service contracts.
+- Domain entities.
+- Database migrations.
+- NuGet dependencies.
+- Authentication configuration.
+- Frontend.
+
+### Phase Status
+
+Phase A backend implementation passed static
+GitHub review and developer-reported local
+verification.
+
+All 12 manual acceptance checks were reported
+successful.
+
+No blocking source-code findings were identified
+within the scope of Task 25.02.04.
+
+The remaining documentation findings are addressed
+by this documentation-only correction.
+
+Final Phase A documentation review passed at
+commit 45ffcd4.
+
+Phase A is closed within the local development
+scope.
+
+Frontend integration remains deferred to
+Task 25.02.05.
+
+## Task 25.02.05 — Frontend Types & API Client
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: 45ffcd4.
+- Phase A completed and approved.
+- Backend workspace listing endpoint implemented.
+
+### Objective
+
+Introduce typed frontend access to the
+authenticated paginated workspace listing API.
+
+### TypeScript Contracts
+
+Introduced:
+
+- WorkspaceListRequest.
+- PagedResponse<T>.
+- WorkspaceListResponse.
+
+The existing WorkspaceResponse type and
+workspace creation types are preserved.
+
+### Request Normalization
+
+normalizeWorkspaceListRequest applies:
+
+- Default page: 1.
+- Default page size: 20.
+- Minimum page: 1.
+- Page size range: 1-100.
+- Safe integer validation.
+- Int32 offset validation.
+
+Invalid local pagination throws RangeError
+without issuing an HTTP request.
+
+### API Client
+
+getWorkspaces implements:
+
+- HTTP GET.
+- URLSearchParams construction.
+- Pagination parameter allowlisting.
+- Shared apiClient reuse.
+- Expected HTTP 200.
+- AbortSignal forwarding.
+- Runtime response validation.
+- Request-response pagination matching.
+
+The endpoint is:
+
+GET /api/v1/workspaces?page=1&pageSize=20
+
+No CSRF token request, request body or
+workspace context header is required.
+
+### Runtime Response Validation
+
+parseWorkspaceListResponse validates the
+pagination wrapper and each workspace item.
+
+The existing parseWorkspaceResponse function
+is reused.
+
+Invalid metadata, invalid workspace items
+and duplicate identifiers are rejected.
+
+Unknown properties are discarded.
+
+Empty membership results and valid out-of-range
+pages are supported.
+
+### Error Handling
+
+Backend HTTP and network failures reuse
+the existing ApiError contract.
+
+ProblemDetails codes, trace identifiers,
+field errors and Retry-After values are preserved
+by the shared API client.
+
+Invalid local pagination uses RangeError.
+
+Aborted requests preserve cancellation semantics.
+
+No automatic retry is introduced.
+
+### Concurrency Considerations
+
+The backend count and page statements are
+executed separately.
+
+The frontend tolerates valid count/item
+differences caused by concurrent changes.
+
+The parser does not enforce an exact
+count-derived page length.
+
+The original server ordering is preserved.
+
+### Automated Tests
+
+Added workspace-listing-api.test.mjs.
+
+The suite defines 25 test cases covering:
+
+- Default and explicit pagination.
+- Optional pagination parameters.
+- Request and response field allowlisting.
+- Empty and out-of-range results.
+- Concurrent count tolerance.
+- Invalid local requests.
+- Request cancellation.
+- Backend validation errors.
+- HTTP and network errors.
+- Unexpected response status.
+- Invalid JSON and response formats.
+- Pagination response mismatch.
+- Invalid response metadata.
+- Invalid workspace items.
+- Duplicate workspace IDs.
+
+Existing workspace creation tests are retained
+without modification.
+
+The test:workspaces script executes both suites.
+
+### Isolated Verification
+
+An isolated TypeScript and Node.js test run
+was executed using the proposed implementation
+and copies of the existing shared API modules.
+
+- TypeScript compilation: Passed.
+- New listing tests: 25/25 passed.
+- Failed: 0.
+- Skipped: 0.
+
+Environment:
+
+- Node.js 22.16.0.
+- TypeScript 5.8.3.
+- Mocked Fetch API.
+
+This isolated verification does not replace
+project-local regression and production build
+verification.
+
+### Project-local Verification
+
+- Workspace API tests: Passed.
+- Workspace regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript type-check: Passed.
+- Next.js production build: Passed.
+
+Verification date: 2026-12-16.
+
+All project-local verification and acceptance
+criteria were reported successful by the developer.
+
+Expected workspace API test count: 45.
+Expected workspace frontend regression count: 98.
+
+Independent GitHub Actions verification
+was not available.
+
+### Scope
+
+No changes to:
+
+- Backend source code.
+- Database schema.
+- Shared API client implementation.
+- Authentication infrastructure.
+- Workspace creation behavior.
+- Pages or React components.
+- Workspace selection or switching.
+- Dependencies.
+
+Workspace Listing UI is deferred to Task 25.02.06.
+
+## Task 25.02.06 — Workspace Listing UI
+
+### Baseline
+
+- Branch: feature/workspace-listing.
+- Previous commit: ce09085.
+- Task 25.02.05 approved.
+- Typed workspace listing API client implemented.
+
+### Objective
+
+Implement the workspace listing presentation
+without introducing live listing API integration.
+
+### Route
+
+Added /workspaces outside the main application
+layout.
+
+The page requires authentication through
+requireSession and ProtectedSessionGate.
+
+An existing workspace is not required.
+
+Existing onboarding behavior remains unchanged.
+
+### Components
+
+Introduced:
+
+- WorkspaceCard.
+- WorkspaceListingView.
+- WorkspaceListingPreview.
+
+WorkspaceListingView is controlled through
+response data and pagination callbacks.
+
+WorkspaceListingPreview owns temporary
+pagination state and local fixture data.
+
+WorkspaceCard is a reusable presentation
+component.
+
+### Presentation Helpers
+
+Added workspace-listing.ts.
+
+The module defines:
+
+- Workspace role presentation.
+- Supported page size options.
+- UTC creation-date formatting.
+- Pagination control availability.
+- Pagination summary formatting.
+
+### Preview Fixtures
+
+Added workspace-listing-preview.ts.
+
+The temporary fixture contains eight workspaces
+using the existing WorkspaceResponse contract.
+
+The preview paginator reuses existing
+pagination request normalization.
+
+The preview defaults to six items per page.
+
+The backend default page size remains twenty.
+
+### Design
+
+Existing shared components and semantic
+design tokens are reused.
+
+The listing supports responsive one-, two-
+and three-column card layouts.
+
+Workspace names, roles, time zones and
+creation dates are displayed.
+
+Preview data is clearly identified as sample
+data.
+
+### Security and Integration Boundary
+
+The route is protected by existing
+authentication infrastructure.
+
+Workspace role badges are informational.
+
+No workspace selection, switching or tenant
+context is introduced.
+
+The listing endpoint is not called.
+
+The existing create workspace route remains
+available.
+
+No backend or authentication configuration
+changes are introduced.
+
+### Automated Tests
+
+Added workspace-listing-ui.test.mjs.
+
+The suite contains 16 logic test cases covering:
+
+- Fixture integrity.
+- Default pagination.
+- First and final pages.
+- Page-size changes.
+- Empty fixtures.
+- Out-of-range pages.
+- Invalid pagination.
+- Original fixture preservation.
+- Role presentation.
+- UTC date formatting.
+- Pagination control availability.
+- Count and item summary differences.
+
+Added tsconfig.workspace-listing-ui-tests.json.
+
+The test:workspace-listing-ui command is
+included in test:workspace-unit.
+
+### Isolated Verification
+
+An isolated TypeScript compilation and logic
+test execution was performed using recreated
+copies of the proposed helpers, fixtures and
+the existing pagination normalization logic.
+
+- TypeScript compilation: Passed.
+- New logic tests: 16/16 passed.
+- Failed: 0.
+- Skipped: 0.
+
+Environment:
+
+- Node.js 22.16.0.
+- TypeScript 5.8.3.
+
+This isolated verification does not establish
+successful React rendering, a full Next.js
+build or project-local regression results.
+
+### Project-local Verification
+
+- Listing UI logic tests: Passed (16/16).
+- Workspace API regression: Passed.
+- Workspace unit regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript type-check: Passed.
+- Next.js production build: Passed.
+
+Verification date: 2026-12-16.
+
+All project-local verification results were
+reported successful by the developer.
+
+Expected new logic tests: 16.
+Expected workspace frontend suite: 114.
+
+Independent GitHub Actions verification
+was not available.
+
+### Manual Acceptance
+
+| ID        | Scenario                  | Result |
+| --------- | ------------------------- | ------ |
+| WL-UI-M01 | Authenticated route       | Passed |
+| WL-UI-M02 | Anonymous access          | Passed |
+| WL-UI-M03 | Initial fixture rendering | Passed |
+| WL-UI-M04 | Role badges               | Passed |
+| WL-UI-M05 | Workspace metadata        | Passed |
+| WL-UI-M06 | Next page                 | Passed |
+| WL-UI-M07 | Previous page             | Passed |
+| WL-UI-M08 | Page-size change          | Passed |
+| WL-UI-M09 | Responsive layout         | Passed |
+| WL-UI-M10 | Keyboard accessibility    | Passed |
+| WL-UI-M11 | Create workspace link     | Passed |
+| WL-UI-M12 | No live listing requests  | Passed |
+
+All 12 manual acceptance checks were reported
+successful by the developer.
+
+### Scope
+
+No changes to:
+
+- Backend.
+- Database.
+- Workspace listing API client.
+- Authentication configuration.
+- Existing onboarding gate.
+- Global stylesheet.
+- Shared component implementations.
+- Sidebar navigation.
+- Dependencies or lockfile.
+- Workspace selection and switching.
+
+Live data and server-side pagination integration
+remain deferred to Task 25.02.07.
+
+## Task 25.02.09 - Backend Automated & Security Tests
+
+Baseline: Task 25.02.08, commit 83a0103.
+
+### Scope
+
+Extended the existing PostgreSQL-backed HTTP integration
+test suite without modifying production code, database
+schema, frontend or dependencies.
+
+### Additional security coverage
+
+| ID     | Scenario                               |
+| ------ | -------------------------------------- |
+| SEC-01 | Membership revoked during session      |
+| SEC-02 | Workspace disabled during session      |
+| SEC-03 | Role changed during session            |
+| SEC-04 | Revoked membership restored            |
+| SEC-05 | New membership granted during session  |
+| SEC-06 | All active memberships revoked         |
+| SEC-07 | Parallel requests from different users |
+| SEC-08 | Scoped totals after membership changes |
+| SEC-09 | Creator without active membership      |
+
+### Pagination boundary coverage
+
+| ID     | Scenario                                   |
+| ------ | ------------------------------------------ |
+| PAG-01 | Minimum page size of 1                     |
+| PAG-02 | Maximum page size of 100                   |
+| PAG-03 | Maximum valid page number                  |
+| PAG-04 | Last valid offset for page size 100        |
+| PAG-05 | First overflowing offset for page size 100 |
+
+### Expected test inventory
+
+| Suite                             | Expected cases |
+| --------------------------------- | -------------: |
+| Additional HTTP integration tests |             14 |
+| Workspace listing API tests       |             37 |
+| Workspace backend regression      |            188 |
+
+### Verification
+
+- Backend build: Passed.
+- Listing API tests: Passed.
+- Workspace regression: Passed.
+- Full backend regression: Passed.
+- GitHub static review: Passed at `0a631517352eb2a6225ce7c9667278210d9542e0`.
+
+Expected counts describe the original task inventory. Task 25.02.12 subsequently reported 188/188 workspace backend regression passing. The 14 added cases and 37 listing HTTP cases are subsets, not additional totals. No separate actual listing-only run count was supplied for 25.02.09.
+
+Membership mutations use isolated database fixtures.
+They do not introduce public membership management endpoints.
+
+The tests verify listing authorization only.
+Resource-level tenant authorization remains outside this task.
+
+Independent CI and production deployment approval are not claimed.
+
+## Task 25.02.10 - Frontend Automated Tests
+
+Baseline: Task 25.02.09, commit 0a63151.
+
+### Scope
+
+Extended the existing workspace listing integration
+test suite using the Node.js test runner.
+
+No production frontend, backend, database schema,
+API contract or dependency changes are introduced.
+
+### Additional coverage
+
+| ID    | Scenario                                           |
+| ----- | -------------------------------------------------- |
+| FE-01 | Three overlapping requests                         |
+| FE-02 | Superseded success while latest request is pending |
+| FE-03 | Superseded failure while latest request is pending |
+| FE-04 | Independent loader instances                       |
+| FE-05 | Cancellation after successful completion           |
+| FE-06 | Synchronous sender exception and recovery          |
+| FE-07 | Late success after timeout                         |
+| FE-08 | Late unauthorized failure after timeout            |
+| FE-09 | Previously completed data after logout             |
+| FE-10 | Late old response after account switching          |
+
+### Expected test inventory
+
+| Suite                         | Expected cases |
+| ----------------------------- | -------------: |
+| Additional integration tests  |             10 |
+| Listing presentation tests    |             16 |
+| Listing integration tests     |             30 |
+| Combined listing tests        |             46 |
+| Workspace frontend regression |            144 |
+
+### Verification
+
+- Listing frontend tests: Passed.
+- Workspace frontend regression: Passed.
+- Authentication regression: Passed.
+- ESLint: Passed.
+- TypeScript: Passed.
+- Production build: Passed.
+- GitHub static review: Passed at `87dc954654aed545e97065e4624d08158565c5a8`.
+
+Expected counts describe the original task inventory. Task 25.02.12 subsequently reported 144/144 workspace frontend regression passing, including the listing suites. The 16 presentation and 30 lifecycle cases together form a 46-case subset. No separate actual listing-only run count was supplied for 25.02.10.
+
+The additional tests use controlled asynchronous senders
+and existing production loader and state-selection functions.
+
+They verify request lifecycle and session-state logic,
+not mounted React components or browser behavior.
+
+Browser-level verification remains within Task 25.02.11.
+
+Backend authorization remains the authoritative security
+boundary. Frontend stale-response protection is an
+additional presentation-layer safeguard.
+
+Independent CI and production deployment approval
+are not claimed.
+
+## Task 25.02.11 - Playwright E2E Tests
+
+Baseline: Task 25.02.10, commit 87dc954.
+
+### Scope
+
+Added a dedicated workspace listing Playwright suite.
+
+Existing workspace creation tests and Playwright
+configuration are preserved.
+
+No production code, schema, migration or dependency
+changes are introduced.
+
+### Real integration scenarios
+
+| ID | Scenario |
+|---|---|
+| WL-E2E-01 | Persisted workspace listing |
+| WL-E2E-02 | Real pagination and page size |
+| WL-E2E-03 | Empty membership state |
+| WL-E2E-04 | Independent account isolation |
+| WL-E2E-05 | Guest route protection |
+| WL-E2E-06 | Dashboard navigation |
+| WL-E2E-12 | Shared-cookie logout and focus revalidation |
+
+### Controlled network scenarios
+
+| ID | Scenario |
+|---|---|
+| WL-E2E-07 | Delayed real backend response |
+| WL-E2E-08 | HTTP 500 and real retry |
+| WL-E2E-09 | Network failure and real retry |
+| WL-E2E-10 | HTTP 401 and real session revalidation |
+| WL-E2E-11 | Out-of-range page and real recovery |
+
+### Test data
+
+The new suite creates three disposable accounts and
+eight real workspaces through the existing API.
+
+Account A owns seven workspaces, account B owns one
+workspace and account C has no memberships.
+
+Authentication cookies remain in memory.
+
+The tests must run against a disposable local database.
+Test data is not automatically deleted.
+
+The existing suite adds one account and one workspace
+during a complete E2E run.
+
+### Expected inventory
+
+| Suite | Expected cases |
+|---|---:|
+| Existing workspace creation E2E | 7 |
+| New workspace listing E2E | 12 |
+| Combined workspace E2E | 19 |
+
+### Verification
+
+- Listing E2E tests: Passed (12/12).
+- Full workspace E2E regression: Passed (19/19).
+- Workspace frontend regression: Passed (144/144).
+- ESLint: Passed.
+- TypeScript: Passed.
+- Production build: Passed.
+- GitHub static review: Passed at `49c389cda9330a22b9256e5e221d88eef3070f6d`.
+
+Execution results were reported by the developer after local verification.
+
+The controlled network scenarios are not independent
+verification of backend failure generation.
+
+Cross-tab logout verifies shared-cookie invalidation
+and focus-triggered revalidation. It does not independently
+verify the BroadcastChannel logout notification path.
+
+Independent CI and production deployment approval
+are not claimed.
+
+## Task 25.02.12 - Manual & Regression Testing
+
+Baseline: Task 25.02.11, commit 49c389c.
+
+### Scope
+
+Completed local regression and manual acceptance
+verification of workspace listing and pagination.
+
+Existing authentication, workspace creation,
+onboarding and dashboard navigation were included
+in the regression scope.
+
+No production code, database schema, migrations
+or dependency changes were required.
+
+### Automated regression
+
+| Verification | Result |
+|---|---|
+| Backend build | Passed |
+| Workspace backend regression | Passed (188/188) |
+| Full backend regression | Passed |
+| Workspace frontend regression | Passed (144/144) |
+| Authentication regression | Passed |
+| Authentication route smoke tests | Passed |
+| Full workspace Playwright E2E | Passed (19/19) |
+| ESLint | Passed |
+| TypeScript | Passed |
+| Production build | Passed |
+| Pending EF Core model changes | None |
+
+### Manual acceptance
+
+| ID | Scenario | Result |
+|---|---|---|
+| M01 | Guest protection | Passed |
+| M02 | Authenticated listing | Passed |
+| M03 | Dashboard navigation | Passed |
+| M04 | Creation navigation | Passed |
+| M05 | Persisted workspace data | Passed |
+| M06 | Workspace card details | Passed |
+| M07 | Stable newest-first sorting | Passed |
+| M08 | Page size selection | Passed |
+| M09 | Next and previous pagination | Passed |
+| M10 | Page size reset | Passed |
+| M11 | Loading state | Passed |
+| M12 | Network failure | Passed |
+| M13 | Retry recovery | Passed |
+| M14 | Empty membership state | Passed |
+| M15 | Responsive layout | Passed |
+| M16 | Keyboard accessibility | Passed |
+| M17 | Account isolation | Passed |
+| M18 | Cross-tab logout revalidation | Passed |
+| M19 | Workspace creation regression | Passed |
+| M20 | Onboarding regression | Passed |
+
+Manual acceptance: 20/20 passed.
+
+### Security verification
+
+- HTTP validation and no-store checks: 10/10 passed.
+- Spoofed user and workspace scope: Passed.
+- Anonymous API access rejection: Passed.
+- Account isolation: Passed.
+- Dependency security audits: Reviewed and passed (developer-reported; current command output and numeric advisory counts were not supplied).
+
+### Database integrity
+
+| ID | Verification | Result |
+|---|---|---|
+| DB-01 | Duplicate memberships | Passed |
+| DB-02 | Orphan workspace memberships | Passed |
+| DB-03 | Orphan user memberships | Passed |
+| DB-04 | Invalid workspace roles | Passed |
+| DB-05 | Invalid workspace data | Passed |
+| DB-06 | Orphan workspace creators | Passed |
+| DB-07 | Database and API consistency | Passed |
+| DB-08 | Database constraints | Passed |
+
+Database integrity: 8/8 passed.
+
+Database verification used read-only SQL queries.
+
+### Verification limitations
+
+Execution results were reported by the developer
+after local verification.
+
+The workspace test inventory includes 188 backend,
+144 frontend and 19 Playwright tests.
+
+The combined inventory is 351 tests, excluding
+independent authentication test suites.
+
+Controlled browser network scenarios do not
+independently verify backend failure generation.
+
+Workspace listing authorization does not establish
+resource-level tenant authorization for future modules.
+
+Cross-tab logout revalidation does not establish
+independent BroadcastChannel notification coverage.
+
+Independent CI and production deployment approval
+are not claimed.
+
+### Review status
+
+- Local regression verification: Passed.
+- Manual acceptance verification: Passed.
+- GitHub documentation review: Passed at `7c2b268124e97f903d7558230cca75b270fe859c`.
+- Documentation consolidation: Task 25.02.13 (approved).
+- Final integrated code review: Task 25.02.14 (approved within development scope).
+
+## Task 25.02.14 - Final GitHub Code Review
+
+### Review baseline
+
+- Base branch: main
+- Base commit: b3bfafc49d7b307f6c8ec04830fe780e6698e670
+- Feature branch: feature/workspace-listing
+- Reviewed head: b8c408b2dff7a072021012e6d2a5c17496785b8a
+- Commits ahead: 18
+- Commits behind: 0
+- Changed files: 40
+
+### Review scope
+
+- Backend architecture and service contracts
+- Authentication and membership-scoped authorization
+- Pagination validation and deterministic ordering
+- Database query behavior
+- Frontend API response validation
+- Request cancellation and stale-response protection
+- Previous task-level reviews and regression evidence
+- Documentation consistency and Git scope
+
+### Local verification evidence
+
+Results reported during Task 25.02.12:
+
+| Suite | Result |
+|---|---|
+| Backend workspace regression | 188/188 |
+| Frontend workspace regression | 144/144 |
+| Playwright E2E | 19/19 |
+| Combined workspace inventory | 351/351 |
+| Manual acceptance | 20/20 |
+| HTTP security checks | 10/10 |
+| Database integrity | 8/8 |
+
+### Accepted limitations
+
+- Count and page queries do not share a snapshot.
+- Offset pagination may require future optimization.
+- Unobserved cookie changes are not detected instantly.
+- E2E data requires a disposable development database.
+- Independent CI results were not available.
+- Line and branch coverage were not measured.
+- Resource-level tenant authorization remains deferred.
+
+### Review decision
+
+Approved for merge within the workspace listing
+development scope.
+
+No blocking issues were identified in the reviewed
+implementation and previous task-level evidence.
+
+No production code, dependency or migration changes
+are required by this final review.
+
+The review combines current core-file inspection,
+branch comparison and previous task-level reviews.
+It is not a fresh line-by-line audit of every file.
+
+Test execution results are developer-reported.
+Tests were not independently rerun during this review.
+
+Merge execution and production deployment approval
+are not claimed.
+
+Task 25.02 implementation and review are complete.

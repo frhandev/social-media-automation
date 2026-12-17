@@ -1,6 +1,6 @@
 # SocialFlow AI — PostgreSQL / EF Core Database Design
 
-## Implemented physical schema — Task 25.01
+## Implemented physical schema — Tasks 25.01–25.02
 
 The running development database uses PostgreSQL 18. Identity and the following two workspace tables are implemented; later logical entities in this document are not migrated yet.
 
@@ -28,9 +28,12 @@ Constraints: nonblank workspace name/timezone, version >= 1, role in `owner/admi
 
 Creation persists the workspace and owner membership atomically. Status uses `revoked_at IS NULL AND disabled_at IS NULL` for the authenticated user. No database constraint guarantees a perpetual active owner; initial ownership is enforced by the creation service and future role-management policies must preserve that invariant. No global tenant query filter or tenant-owned business schema is claimed.
 
-Migration consistency and creation/membership integrity were reported verified locally during Task 25.01.14. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for evidence. The rest of this file retains the original logical design for future implementation.
+Workspace listing uses the existing schema; no listing migration or new index was introduced. Eligibility is based on the authenticated user's `WorkspaceMembers.user_id` with `revoked_at IS NULL` and a joined workspace with `disabled_at IS NULL`. Creator identity is not sufficient. The query scopes the count and rows to this membership predicate, orders by `Workspaces.created_at DESC, Workspaces.id DESC`, then applies offset/limit. Count and page are separate reads, so concurrent membership changes may affect consistency; no repeatable snapshot is promised.
 
-**Task:** #22 logical design baseline · **Status:** Identity and Workspace foundation implemented through Task 25.01; remaining schema is planned.  
+Task 25.01.14 verified creation/membership integrity locally. Task 25.02.12 reported 8/8 read-only integrity checks passed and no pending EF Core model changes. See [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) for the checklist and evidence; no fresh verification or schema change is claimed by Task 25.02.13. The rest of this file retains the original logical design for future implementation.
+
+**Task:** #22 logical design baseline · **Status:** Identity and workspace foundation implemented through Task 25.01; listing (Task 25.02) reuses that schema; remaining schema is planned.
+
 **Companions:** [Architecture](BACKEND_ARCHITECTURE.md) · [API](API_CONTRACTS.md) · [Security](SECURITY_DESIGN.md)
 
 ## 1. Design conventions

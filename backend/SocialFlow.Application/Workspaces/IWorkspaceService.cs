@@ -14,4 +14,10 @@ public interface IWorkspaceService
         Guid userId,
         CancellationToken cancellationToken = default
     );
+
+    Task<WorkspaceListResult> ListAsync(
+        Guid userId,
+        WorkspaceListRequest request,
+        CancellationToken cancellationToken = default
+    );
 }
