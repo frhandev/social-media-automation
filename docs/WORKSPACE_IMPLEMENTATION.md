@@ -1898,3 +1898,63 @@ No changes to:
 
 Live data and server-side pagination integration
 remain deferred to Task 25.02.07.
+
+## Task 25.02.09 - Backend Automated & Security Tests
+
+Baseline: Task 25.02.08, commit 83a0103.
+
+### Scope
+
+Extended the existing PostgreSQL-backed HTTP integration
+test suite without modifying production code, database
+schema, frontend or dependencies.
+
+### Additional security coverage
+
+| ID | Scenario |
+|---|---|
+| SEC-01 | Membership revoked during session |
+| SEC-02 | Workspace disabled during session |
+| SEC-03 | Role changed during session |
+| SEC-04 | Revoked membership restored |
+| SEC-05 | New membership granted during session |
+| SEC-06 | All active memberships revoked |
+| SEC-07 | Parallel requests from different users |
+| SEC-08 | Scoped totals after membership changes |
+| SEC-09 | Creator without active membership |
+
+### Pagination boundary coverage
+
+| ID | Scenario |
+|---|---|
+| PAG-01 | Minimum page size of 1 |
+| PAG-02 | Maximum page size of 100 |
+| PAG-03 | Maximum valid page number |
+| PAG-04 | Last valid offset for page size 100 |
+| PAG-05 | First overflowing offset for page size 100 |
+
+### Expected test inventory
+
+| Suite | Expected cases |
+|---|---:|
+| Additional HTTP integration tests | 14 |
+| Workspace listing API tests | 37 |
+| Workspace backend regression | 188 |
+
+### Verification
+
+- Backend build: Pending.
+- Listing API tests: Pending.
+- Workspace regression: Pending.
+- Full backend regression: Pending.
+- GitHub review: Pending.
+
+Expected counts are not execution results.
+
+Membership mutations use isolated database fixtures.
+They do not introduce public membership management endpoints.
+
+The tests verify listing authorization only.
+Resource-level tenant authorization remains outside this task.
+
+Independent CI and production deployment approval are not claimed.

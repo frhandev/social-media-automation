@@ -853,6 +853,391 @@ public sealed class WorkspaceListingApiTests : IAsyncLifetime
             problem.GetRawText());
     }
 
+    private async Task UpdateMembershipAsync(
+        int workspaceNumber,
+        Guid memberUserId,
+        Action<WorkspaceMember> update)
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var membership = await db.WorkspaceMembers
+            .SingleAsync(member =>
+                member.WorkspaceId == WorkspaceId(workspaceNumber)
+                && member.UserId == memberUserId);
+
+        update(membership);
+
+        await db.SaveChangesAsync();
+    }
+
+    private async Task UpdateWorkspaceAsync(
+        int workspaceNumber,
+        Action<Workspace> update)
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var workspace = await db.Workspaces
+            .SingleAsync(item =>
+                item.Id == WorkspaceId(workspaceNumber));
+
+        update(workspace);
+
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task List_MembershipRevokedDuringSession_RemovesWorkspace()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            before, 1, 20, 3, 1, 3, 2, 1);
+
+        await UpdateMembershipAsync(
+            3, userId,
+            member => member.RevokedAtUtc = DateTime.UtcNow);
+
+        using var after = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            after, 1, 20, 2, 1, 2, 1);
+    }
+
+    [Fact]
+    public async Task List_WorkspaceDisabledDuringSession_RemovesWorkspace()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            before, 1, 20, 3, 1, 3, 2, 1);
+
+        await UpdateWorkspaceAsync(
+            2,
+            workspace =>
+            {
+                var now = DateTime.UtcNow;
+
+                workspace.DisabledAtUtc = now;
+                workspace.UpdatedAtUtc = now;
+            });
+
+        using var after = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            after, 1, 20, 2, 1, 3, 1);
+    }
+
+    [Fact]
+    public async Task List_RoleChangedDuringSession_ReturnsCurrentRole()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        var beforeJson = await AssertListingAsync(
+            before, 1, 20, 3, 1, 3, 2, 1);
+
+        Assert.Equal(
+            "admin",
+            beforeJson.GetProperty("items")[1]
+                .GetProperty("currentUserRole")
+                .GetString());
+
+        await UpdateMembershipAsync(
+            2, userId,
+            member => member.Role = WorkspaceRole.Member);
+
+        using var after = await client.GetAsync(Endpoint);
+
+        var afterJson = await AssertListingAsync(
+            after, 1, 20, 3, 1, 3, 2, 1);
+
+        Assert.Equal(
+            "member",
+            afterJson.GetProperty("items")[1]
+                .GetProperty("currentUserRole")
+                .GetString());
+    }
+
+    [Fact]
+    public async Task List_RestoredMembership_BecomesVisible()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            before, 1, 20, 3, 1, 3, 2, 1);
+
+        await UpdateMembershipAsync(
+            5, userId,
+            member => member.RevokedAtUtc = null);
+
+        using var after = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            after, 1, 20, 4, 1, 5, 3, 2, 1);
+    }
+
+    [Fact]
+    public async Task List_NewMembershipDuringSession_BecomesVisible()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, EmptyEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            before, 1, 20, 0, 0);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            db.WorkspaceMembers.Add(
+                new WorkspaceMember
+                {
+                    WorkspaceId = WorkspaceId(4),
+                    UserId = emptyUserId,
+                    Role = WorkspaceRole.Member,
+                    JoinedAtUtc = DateTime.UtcNow
+                });
+
+            await db.SaveChangesAsync();
+        }
+
+        using var after = await client.GetAsync(Endpoint);
+
+        var json = await AssertListingAsync(
+            after, 1, 20, 1, 1, 4);
+
+        Assert.Equal(
+            "member",
+            json.GetProperty("items")[0]
+                .GetProperty("currentUserRole")
+                .GetString());
+    }
+
+    [Fact]
+    public async Task List_AllMembershipsRevoked_ReturnsEmpty200()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var before = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            before, 1, 20, 3, 1, 3, 2, 1);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            var memberships = await db.WorkspaceMembers
+                .Where(member =>
+                    member.UserId == userId
+                    && member.RevokedAtUtc == null)
+                .ToListAsync();
+
+            foreach (var membership in memberships)
+            {
+                membership.RevokedAtUtc = DateTime.UtcNow;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        using var after = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            after, 1, 20, 0, 0);
+    }
+
+    [Fact]
+    public async Task List_ParallelRequests_IsolateUsersAndTotals()
+    {
+        using var currentClient = CreateClient();
+        using var otherClient = CreateClient();
+        using var emptyClient = CreateClient();
+
+        await SignInAsync(currentClient, CurrentEmail);
+        await SignInAsync(otherClient, OtherEmail);
+        await SignInAsync(emptyClient, EmptyEmail);
+
+        var responses = await Task.WhenAll(
+            currentClient.GetAsync(
+                $"{Endpoint}?page=1&pageSize=2"),
+
+            otherClient.GetAsync(
+                $"{Endpoint}?page=1&pageSize=2"),
+
+            emptyClient.GetAsync(
+                $"{Endpoint}?page=1&pageSize=2"));
+
+        using var currentResponse = responses[0];
+        using var otherResponse = responses[1];
+        using var emptyResponse = responses[2];
+
+        await AssertListingAsync(
+            currentResponse, 1, 2, 3, 2, 3, 2);
+
+        await AssertListingAsync(
+            otherResponse, 1, 2, 4, 2, 5, 4);
+
+        await AssertListingAsync(
+            emptyResponse, 1, 2, 0, 0);
+    }
+
+    [Fact]
+    public async Task List_MembershipChange_UpdatesOnlyAffectedUserTotals()
+    {
+        using var currentClient = CreateClient();
+        using var otherClient = CreateClient();
+
+        await SignInAsync(currentClient, CurrentEmail);
+        await SignInAsync(otherClient, OtherEmail);
+
+        using var before = await currentClient.GetAsync(
+            $"{Endpoint}?page=2&pageSize=2");
+
+        await AssertListingAsync(
+            before, 2, 2, 3, 2, 1);
+
+        await UpdateMembershipAsync(
+            3, userId,
+            member => member.RevokedAtUtc = DateTime.UtcNow);
+
+        using var currentResponse = await currentClient.GetAsync(
+            $"{Endpoint}?page=2&pageSize=2");
+
+        await AssertListingAsync(
+            currentResponse, 2, 2, 2, 1);
+
+        using var otherResponse = await otherClient.GetAsync(
+            $"{Endpoint}?page=2&pageSize=2");
+
+        await AssertListingAsync(
+            otherResponse, 2, 2, 4, 2, 3, 2);
+    }
+
+    [Fact]
+    public async Task List_CreatorWithoutActiveMembership_CannotSeeWorkspace()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        await UpdateMembershipAsync(
+            1, userId,
+            member => member.RevokedAtUtc = DateTime.UtcNow);
+
+        using var response = await client.GetAsync(Endpoint);
+
+        await AssertListingAsync(
+            response, 1, 20, 2, 1, 3, 2);
+    }
+
+    [Fact]
+    public async Task List_MinimumPageSize_ReturnsSingleItem()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var response = await client.GetAsync(
+            $"{Endpoint}?page=2&pageSize=1");
+
+        await AssertListingAsync(
+            response, 2, 1, 3, 3, 2);
+    }
+
+    [Fact]
+    public async Task List_MaximumPageSize_ReturnsScopedItems()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var response = await client.GetAsync(
+            $"{Endpoint}?page=1&pageSize=100");
+
+        await AssertListingAsync(
+            response, 1, 100, 3, 1, 3, 2, 1);
+    }
+
+    [Fact]
+    public async Task List_MaximumValidPageNumber_ReturnsEmpty200()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        using var response = await client.GetAsync(
+            $"{Endpoint}?page={int.MaxValue}&pageSize=1");
+
+        await AssertListingAsync(
+            response, int.MaxValue, 1, 3, 3);
+    }
+
+    [Fact]
+    public async Task List_MaximumValidOffsetForPageSize100_ReturnsEmpty200()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        const int page = 21_474_837;
+
+        using var response = await client.GetAsync(
+            $"{Endpoint}?page={page}&pageSize=100");
+
+        await AssertListingAsync(
+            response, page, 100, 3, 1);
+    }
+
+    [Fact]
+    public async Task List_FirstOverflowingOffsetForPageSize100_Returns400()
+    {
+        using var client = CreateClient();
+
+        await SignInAsync(client, CurrentEmail);
+
+        const int page = 21_474_838;
+
+        using var response = await client.GetAsync(
+            $"{Endpoint}?page={page}&pageSize=100");
+
+        var problem = await AssertProblemAsync(
+            response,
+            HttpStatusCode.BadRequest,
+            "VALIDATION_FAILED");
+
+        AssertErrorField(problem, "page");
+        AssertErrorField(problem, "pageSize");
+    }
+
     private sealed class FailingWorkspaceService
         : IWorkspaceService
     {

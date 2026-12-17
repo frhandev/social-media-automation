@@ -802,3 +802,45 @@ Workspace responses use Cache-Control: no-store.
 These controls protect the workspace creation
 endpoint. They do not establish full tenant
 isolation for future workspace-scoped resources.
+
+## Workspace listing security tests - Task 25.02.09
+
+The existing HTTP integration suite is extended with
+14 additional PostgreSQL-backed tests.
+
+### Dynamic authorization
+
+The tests verify that listing authorization reflects
+current membership and workspace state during an existing
+authenticated session.
+
+Covered changes include membership revocation, restoration,
+new membership grants, role changes and workspace disabling.
+
+### Tenant isolation
+
+Parallel authenticated requests use independent clients.
+
+Returned items, totalItems and totalPages must remain
+scoped to the authenticated user.
+
+Workspace creator identity does not replace the active
+membership requirement.
+
+### Pagination boundaries
+
+The additional tests cover minimum and maximum page sizes,
+maximum valid page numbers and offset overflow boundaries.
+
+### Security limitations
+
+The tests cover the workspace listing endpoint only.
+
+They do not establish global session revocation guarantees
+or resource-level tenant isolation for other business modules.
+
+Direct database mutations are restricted to isolated
+test fixtures and do not represent public membership
+management operations.
+
+Execution results are recorded in WORKSPACE_IMPLEMENTATION.md.
