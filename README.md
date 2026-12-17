@@ -1,8 +1,8 @@
 # SocialFlow AI
 
-## Current milestone — Task 25.02.13 (2026-12-18)
+## Current milestone — Task 25.02.14 (2026-12-18)
 
-Workspace listing is integrated with the authenticated real API, backend-driven pagination and responsive navigation. Local automated, manual, HTTP security and database integrity verification through Task 25.02.12 passed as reported by the developer. Individual task-level GitHub reviews through 25.02.12 are approved. This documentation snapshot is based on `feature/workspace-listing`, commit `7c2b268124e97f903d7558230cca75b270fe859c`; Task 25.02.13 awaits review after application/push and the final integrated review (25.02.14) remains pending. Production deployment is not approved.
+Workspace listing is integrated with the authenticated real API, backend-driven pagination and responsive navigation. Local automated, manual, HTTP security and database integrity verification through Task 25.02.12 passed as reported by the developer. Individual task-level GitHub reviews through 25.02.12 are approved. This documentation snapshot is based on `feature/workspace-listing`, commit `7c2b268124e97f903d7558230cca75b270fe859c`; Task 25.02.13 documentation review and Task 25.02.14 integrated review are approved within the development scope. Merge execution remains pending. Production deployment is not approved.
 
 ## AI-Assisted Multi-Platform Social Media Content Management and Automation System
 

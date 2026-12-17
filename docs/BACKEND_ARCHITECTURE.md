@@ -2,7 +2,7 @@
 
 ## Current integration — Task 25.02.13
 
-The authenticated listing is a read-only vertical slice, not a selected-tenant authorization system. Next.js uses the typed client and request/session-aware loader; ASP.NET Core owns validation and identity, EF Core owns membership filtering, count and pagination. No new production code or schema changes are introduced by documentation. Task-level tests and local regression through 25.02.12 are recorded in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md); integrated final review is still pending.
+The authenticated listing is a read-only vertical slice, not a selected-tenant authorization system. Next.js uses the typed client and request/session-aware loader; ASP.NET Core owns validation and identity, EF Core owns membership filtering, count and pagination. No new production code or schema changes are introduced by documentation. Task-level tests and local regression through 25.02.12 are recorded in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md); integrated final review is approved within the development scope.
 
 ## Implemented architecture — workspace listing
 
