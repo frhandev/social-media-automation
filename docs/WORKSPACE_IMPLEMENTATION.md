@@ -2025,3 +2025,85 @@ additional presentation-layer safeguard.
 
 Independent CI and production deployment approval
 are not claimed.
+
+## Task 25.02.11 - Playwright E2E Tests
+
+Baseline: Task 25.02.10, commit 87dc954.
+
+### Scope
+
+Added a dedicated workspace listing Playwright suite.
+
+Existing workspace creation tests and Playwright
+configuration are preserved.
+
+No production code, schema, migration or dependency
+changes are introduced.
+
+### Real integration scenarios
+
+| ID | Scenario |
+|---|---|
+| WL-E2E-01 | Persisted workspace listing |
+| WL-E2E-02 | Real pagination and page size |
+| WL-E2E-03 | Empty membership state |
+| WL-E2E-04 | Independent account isolation |
+| WL-E2E-05 | Guest route protection |
+| WL-E2E-06 | Dashboard navigation |
+| WL-E2E-12 | Shared-cookie logout and focus revalidation |
+
+### Controlled network scenarios
+
+| ID | Scenario |
+|---|---|
+| WL-E2E-07 | Delayed real backend response |
+| WL-E2E-08 | HTTP 500 and real retry |
+| WL-E2E-09 | Network failure and real retry |
+| WL-E2E-10 | HTTP 401 and real session revalidation |
+| WL-E2E-11 | Out-of-range page and real recovery |
+
+### Test data
+
+The new suite creates three disposable accounts and
+eight real workspaces through the existing API.
+
+Account A owns seven workspaces, account B owns one
+workspace and account C has no memberships.
+
+Authentication cookies remain in memory.
+
+The tests must run against a disposable local database.
+Test data is not automatically deleted.
+
+The existing suite adds one account and one workspace
+during a complete E2E run.
+
+### Expected inventory
+
+| Suite | Expected cases |
+|---|---:|
+| Existing workspace creation E2E | 7 |
+| New workspace listing E2E | 12 |
+| Combined workspace E2E | 19 |
+
+### Verification
+
+- Listing E2E tests: Passed (12/12).
+- Full workspace E2E regression: Passed (19/19).
+- Workspace frontend regression: Passed (144/144).
+- ESLint: Passed.
+- TypeScript: Passed.
+- Production build: Passed.
+- GitHub review: Pending.
+
+Execution results were reported by the developer after local verification.
+
+The controlled network scenarios are not independent
+verification of backend failure generation.
+
+Cross-tab logout verifies shared-cookie invalidation
+and focus-triggered revalidation. It does not independently
+verify the BroadcastChannel logout notification path.
+
+Independent CI and production deployment approval
+are not claimed.

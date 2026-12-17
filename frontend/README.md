@@ -106,3 +106,34 @@ npm audit --omit=dev
 Review changes to both `package.json` and `package-lock.json`. Do not blindly use `npm audit fix --force`. The shadcn CLI is a development dependency; generated UI components remain in source control.
 
 See [Workspace Implementation](../docs/WORKSPACE_IMPLEMENTATION.md) for the latest reported test counts, audit results, limitations and reviewed commits.
+
+## Workspace listing E2E - Task 25.02.11
+
+The dedicated listing suite is located at:
+
+    tests/e2e/workspace-listing.spec.mjs
+
+Start the local frontend, backend, PostgreSQL and
+required local development services.
+
+Use a disposable database only.
+
+PowerShell:
+
+    $env:SOCIALFLOW_E2E_ALLOW_WRITE = "1"
+    try {
+        npm exec -- playwright test tests/e2e/workspace-listing.spec.mjs
+    }
+    finally {
+        Remove-Item Env:SOCIALFLOW_E2E_ALLOW_WRITE -ErrorAction SilentlyContinue
+    }
+
+The listing suite expects 12 tests.
+
+The complete workspace E2E suite expects 19 tests,
+including the seven existing creation tests.
+
+The new suite creates three accounts and eight
+workspaces. Test data is not automatically removed.
+
+Existing Playwright configuration is unchanged.

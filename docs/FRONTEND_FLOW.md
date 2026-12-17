@@ -1495,3 +1495,31 @@ of Playwright E2E verification.
 The existing npm test commands remain unchanged.
 
 Execution results are recorded in WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace listing browser verification - Task 25.02.11
+
+Playwright exercises the mounted Next.js application
+in Chromium with the real ASP.NET Core backend
+and PostgreSQL persistence.
+
+Disposable users and workspaces are created through
+the existing authenticated API with CSRF protection.
+
+Real integration coverage includes workspace listing,
+pagination, empty memberships, account isolation,
+guest protection, navigation and logout revalidation.
+
+Controlled browser network interception covers delayed
+responses, HTTP 500, HTTP 401, network failures and
+out-of-range recovery.
+
+Recovery requests use the real backend.
+
+The shared-cookie logout scenario explicitly triggers
+focus revalidation in each tab. BroadcastChannel
+notification delivery is not independently tested.
+
+No application runtime code is modified.
+
+Execution results are recorded in
+WORKSPACE_IMPLEMENTATION.md.
