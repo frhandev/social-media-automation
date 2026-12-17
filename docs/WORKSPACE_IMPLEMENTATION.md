@@ -1,7 +1,56 @@
 # SocialFlow AI — Workspace Implementation
 
+## Current milestone - Task 25.02.08
+
+### UI States & Navigation
+
+Baseline: feature/workspace-listing, Task 25.02.07 (1d3191f).
+
+- Reused WorkspaceListing, WorkspaceListingLoader, WorkspaceListingView, WorkspaceCard, shared Skeleton, EmptyState and Button.
+- Added Workspaces navigation in shared SidebarNav, used by the desktop sidebar and mobile sheet.
+- Added Dashboard navigation and safe creation-to-listing links; no change to POST lifecycle or onboarding guards.
+- Added responsive loading skeleton with reduced-motion support.
+- Distinguishes no memberships, out-of-range page and empty in-range page.
+- Out-of-range and refresh actions are explicit; no automatic request loop.
+- Existing retry, session revalidation, cancellation, design tokens and real server pagination are preserved.
+- No backend, API contract, database, dependencies or active tenant context changes.
+
+### Verification
+
+Seven additional presentation tests extend the existing nine. Expected inventory: 16 presentation tests, 20 existing lifecycle tests, 36 combined listing tests and 134 workspace frontend regression tests (based on previous inventory; exact local counts must be checked).
+
+Isolated Node.js run of the updated TypeScript helper and adapted presentation suite: 16/16 passed, 0 failed. This does not establish TypeScript compilation, React rendering, full regression or a production build.
+
+<!-- task-250208-local-results -->
+Local automated verification (2026-12-18): developer-reported passed (36/36 listing tests, 134/134 workspace regression tests; authentication regression, ESLint, TypeScript and production build passed).
+Manual acceptance: 15/15 developer-reported passed.
+GitHub static review: Pending.
+<!-- /task-250208-local-results -->
+
+### Manual acceptance checklist
+
+| ID | Scenario | Result |
+|---|---|---|
+| WL-UX-M01 | Desktop Workspaces navigation | Passed (developer-reported) |
+| WL-UX-M02 | Mobile Workspaces navigation closes sheet | Passed (developer-reported) |
+| WL-UX-M03 | Dashboard navigation and membership gate | Passed (developer-reported) |
+| WL-UX-M04 | Create workspace and safe back navigation | Passed (developer-reported) |
+| WL-UX-M05 | Successful creation View workspaces | Passed (developer-reported) |
+| WL-UX-M06 | Pending/unknown submission does not offer new back link | Passed (developer-reported) |
+| WL-UX-M07 | Loading skeleton and disabled pagination | Passed (developer-reported) |
+| WL-UX-M08 | No active memberships and creation action | Passed (developer-reported) |
+| WL-UX-M09 | Out-of-range page recovery | Passed (developer-reported) |
+| WL-UX-M10 | In-range empty page explicit refresh | Passed (developer-reported) |
+| WL-UX-M11 | Network/500 failure and retry | Passed (developer-reported) |
+| WL-UX-M12 | HTTP 401 and session revalidation | Passed (developer-reported) |
+| WL-UX-M13 | Page size, next/previous and race protection | Passed (developer-reported) |
+| WL-UX-M14 | Keyboard, responsive and reduced motion | Passed (developer-reported) |
+| WL-UX-M15 | Guest protection and existing onboarding | Passed (developer-reported) |
+
+Independent CI verification and production deployment approval are not claimed.
+
 <!-- task-25.02.07 -->
-## Current milestone - Task 25.02.07 (2026-12-18)
+## Historical milestone - Task 25.02.07 (2026-12-18)
 
 ### Real Data & Pagination Integration
 
@@ -20,7 +69,7 @@ The developer reported all local tests successful. Expected suite inventory: 9 p
 
 Manual acceptance scope: default request, membership isolation, server pagination, next/previous, page-size reset, race conditions, unmount cancellation, empty membership, retry, same-user revalidation, cross-tab logout, identity change, guest protection, design regression and existing flows.
 
-GitHub source review and independent CI verification remain pending. Task 25.02.08 has not started. Production deployment is not approved.
+GitHub static source review passed at commit 1d3191f0af3e2698b55347f140908767aca296cf. Local automated and manual acceptance results were reported successful by the developer. Independent CI verification was not available. Production deployment is not approved.
 <!-- /task-25.02.07 -->
 
 

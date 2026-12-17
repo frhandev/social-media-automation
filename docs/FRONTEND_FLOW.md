@@ -1,42 +1,14 @@
 # Frontend Sitemap & User Flow
 
-<!-- task-25.02.07 -->
-## Current integration - Task 25.02.07
+## Current routing and integration — Task 25.02.08
 
-This section supersedes historical preview descriptions below. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
+The authenticated `/workspaces` route uses real server-side pagination. An existing active membership is not required to enter the listing.
 
-Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation are deferred to 25.02.08.
-<!-- /task-25.02.07 -->
+Desktop and mobile application navigation share SidebarNav and expose a Workspaces link. Listing navigation links to Dashboard and Create workspace. Dashboard still uses its server session and membership checks. The creation form offers a link back to the listing when no submission is pending, no unknown outcome exists and the session is ready; successful creation also offers View workspaces alongside the existing Dashboard action.
 
+The listing renders a responsive skeleton, sanitized failure with explicit retry or HTTP 401 session revalidation, and actual workspace cards. Valid empty results distinguish no memberships, an out-of-range page (recover to the last available page, or page one), and an empty in-range page (explicit same-page refresh). No automatic recovery loop is introduced.
 
-## Current routing and integration — Task 25.02.07
-
-Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
-
-As of Task 25.02.05, the authenticated workspace
-listing endpoint has a typed frontend API client.
-
-As of Task 25.02.06, the protected /workspaces
-route and workspace listing presentation are
-implemented using local preview data.
-
-The page requires an authenticated session
-without requiring an existing workspace.
-
-Live workspace listing API integration remains
-deferred to Task 25.02.07.
-
-The workspace listing page and preview presentation
-are implemented as of Task 25.02.06.
-
-Live API integration and complete loading,
-error and navigation states remain pending.
-
-The existing workspace switcher remains
-demonstrative.
-
-Workspace selection and current workspace context
-are not introduced by the API client task.
+All requests still use the existing loader, session-reference checks and API client. Workspace selection, switching and active tenant context remain unavailable. The demo workspace label is retained.
 
 The application layout executes `requireSession()` then `requireWorkspace()`. The server fetches `/auth/me` and `/workspaces/status` with selected Identity cookies and `cache: no-store`. Verified membership allows the existing application layout. Verified absence routes to `/workspaces/new`; anonymous identity to `/login`; network, malformed response or unexpected status to `/session-unavailable`. A failed check must not be treated as empty membership. Client navigation may reuse an existing layout, so this is not continuous membership authorization.
 
@@ -1289,6 +1261,8 @@ both creation and listing API tests.
 
 ## Workspace Listing UI — Task 25.02.06
 
+> Historical snapshot; Task 25.02.07 replaced the preview and Task 25.02.08 refined navigation and presentation.
+
 ### Route
 
 /workspaces
@@ -1446,3 +1420,41 @@ control states.
 
 Browser rendering and responsive behavior
 require separate manual verification.
+
+<!-- task-25.02.07 -->
+## Historical integration - Task 25.02.07
+
+This section supersedes historical preview descriptions below. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
+
+Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation are deferred to 25.02.08.
+<!-- /task-25.02.07 -->
+
+
+### Historical preview baseline — Task 25.02.06
+
+Authentication, workspace creation and onboarding are integrated with the real ASP.NET Core API. Business module data and the workspace switcher remain demonstrative. The original sitemap/design sections below are retained for future implementation; the current protected route map in §23 and creation/onboarding sections supersede earlier diagrams where they differ.
+
+As of Task 25.02.05, the authenticated workspace
+listing endpoint has a typed frontend API client.
+
+As of Task 25.02.06, the protected /workspaces
+route and workspace listing presentation are
+implemented using local preview data.
+
+The page requires an authenticated session
+without requiring an existing workspace.
+
+Live workspace listing API integration remains
+deferred to Task 25.02.07.
+
+The workspace listing page and preview presentation
+are implemented as of Task 25.02.06.
+
+Live API integration and complete loading,
+error and navigation states remain pending.
+
+The existing workspace switcher remains
+demonstrative.
+
+Workspace selection and current workspace context
+are not introduced by the API client task.

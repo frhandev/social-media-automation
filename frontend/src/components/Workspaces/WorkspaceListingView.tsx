@@ -5,19 +5,20 @@ import Link from "next/link";
 import {
   ChevronLeft,
   ChevronRight,
-  Loader2,
+  ArrowLeft,
   Plus,
   TriangleAlert,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 
-import { EmptyState, Page, Select } from "@/components/shared";
+import { EmptyState, Page, Select, Skeleton } from "@/components/shared";
 
 import { Button } from "@/components/ui/button";
 
 import {
   getPreviousWorkspacePage,
+  getWorkspaceEmptyState,
   getWorkspacePaginationState,
   WORKSPACE_PAGE_SIZES,
 } from "@/lib/workspace-listing";
@@ -47,6 +48,7 @@ export default function WorkspaceListingView({
   const response = state.kind === "success" ? state.response : null;
 
   const pagination = response ? getWorkspacePaginationState(response) : null;
+  const emptyState = response ? getWorkspaceEmptyState(response) : null;
 
   const requiresSessionCheck = state.kind === "failure" && state.recheckSession;
 
@@ -54,6 +56,7 @@ export default function WorkspaceListingView({
     const nextSize = Number(value);
 
     if (
+      !requiresSessionCheck &&
       nextSize !== request.pageSize &&
       WORKSPACE_PAGE_SIZES.some((size) => size === nextSize)
     ) {
@@ -68,12 +71,20 @@ export default function WorkspaceListingView({
         title="Your workspaces."
         description="Browse the workspaces you belong to."
         action={
-          <Button variant="brutal" size="lg" asChild>
-            <Link href="/workspaces/new" prefetch={false}>
-              <Plus aria-hidden="true" />
-              Create workspace
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button variant="outline" size="lg" asChild>
+              <Link href="/dashboard" prefetch={false}>
+                <ArrowLeft aria-hidden="true" />
+                Dashboard
+              </Link>
+            </Button>
+            <Button variant="brutal" size="lg" asChild>
+              <Link href="/workspaces/new" prefetch={false}>
+                <Plus aria-hidden="true" />
+                Create workspace
+              </Link>
+            </Button>
+          </div>
         }
       />
 
@@ -125,15 +136,23 @@ export default function WorkspaceListingView({
 
         <div aria-busy={state.kind === "loading"}>
           {state.kind === "loading" && (
-            <div className="flex min-h-48 flex-col items-center justify-center gap-3 rounded-lg border border-border bg-card p-6">
-              <Loader2
-                className="size-6 animate-spin text-brand-2"
-                aria-hidden="true"
-              />
-
-              <p className="text-sm text-muted-foreground">
-                Loading workspaces...
-              </p>
+            <div
+              aria-hidden="true"
+              className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            >
+              {[1, 2, 3].map((index) => (
+                <div
+                  key={index}
+                  className="space-y-5 rounded-lg border border-border bg-card p-6"
+                >
+                  <Skeleton className="size-12 motion-reduce:animate-none" />
+                  <Skeleton className="h-6 w-3/4 motion-reduce:animate-none" />
+                  <div className="space-y-3 border-t border-border pt-4">
+                    <Skeleton className="h-4 w-2/3 motion-reduce:animate-none" />
+                    <Skeleton className="h-4 w-1/2 motion-reduce:animate-none" />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
 
@@ -174,10 +193,50 @@ export default function WorkspaceListingView({
             </ul>
           )}
 
-          {response && response.items.length === 0 && (
+          {emptyState?.kind === "no-memberships" && (
+            <EmptyState
+              title="No workspaces yet"
+              description="You have no active workspace memberships. Create a workspace to get started."
+              action={
+                <Button variant="outline" asChild>
+                  <Link href="/workspaces/new" prefetch={false}>
+                    <Plus aria-hidden="true" />
+                    Create your first workspace
+                  </Link>
+                </Button>
+              }
+            />
+          )}
+
+          {emptyState?.kind === "out-of-range" && (
+            <EmptyState
+              title="Page unavailable"
+              description="The number of available workspace pages has changed."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onPageChange(emptyState.targetPage)}
+                >
+                  Go to page {emptyState.targetPage}
+                </Button>
+              }
+            />
+          )}
+
+          {emptyState?.kind === "empty-page" && (
             <EmptyState
               title="No workspaces on this page"
-              description="There are no workspaces to display on the requested page."
+              description="The workspace list may have changed. Refresh this page to check again."
+              action={
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => onPageChange(emptyState.targetPage)}
+                >
+                  Refresh page
+                </Button>
+              }
             />
           )}
         </div>

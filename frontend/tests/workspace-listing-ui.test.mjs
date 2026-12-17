@@ -9,6 +9,7 @@ const {
   formatWorkspaceCreatedAt,
   getWorkspacePaginationState,
   getPreviousWorkspacePage,
+  getWorkspaceEmptyState,
 } = listing;
 
 const workspace = {
@@ -140,4 +141,44 @@ test("summary uses returned item count and server totals independently", () => {
     getWorkspacePaginationState(response({ items: [] })).summary,
     "0 shown · 21 total",
   );
+});
+
+test("nonempty results are never classified as an empty state", () => {
+  assert.equal(getWorkspaceEmptyState(response()), null);
+});
+
+test("empty first page with zero memberships offers creation", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [], totalItems: 0, totalPages: 0,
+  })), { kind: "no-memberships" });
+});
+
+test("page beyond the available pages recovers to the last page", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [], page: 5,
+  })), { kind: "out-of-range", targetPage: 2 });
+});
+
+test("later empty page with no remaining memberships recovers to page one", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [], page: 5, totalItems: 0, totalPages: 0,
+  })), { kind: "out-of-range", targetPage: 1 });
+});
+
+test("empty first page with positive totals offers explicit refresh", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [],
+  })), { kind: "empty-page", targetPage: 1 });
+});
+
+test("empty last page with positive totals offers explicit refresh", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [], page: 2,
+  })), { kind: "empty-page", targetPage: 2 });
+});
+
+test("recovery remains based on server metadata for a different page size", () => {
+  assert.deepEqual(getWorkspaceEmptyState(response({
+    items: [], page: 4, pageSize: 12, totalItems: 13, totalPages: 2,
+  })), { kind: "out-of-range", targetPage: 2 });
 });

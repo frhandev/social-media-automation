@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import {
   ArrowRight,
@@ -214,6 +215,14 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           Continue to dashboard
           <ArrowRight aria-hidden="true" />
         </Button>
+
+        {sessionReady && (
+          <Button variant="outline" size="lg" className="w-full" asChild>
+            <Link href="/workspaces" prefetch={false}>
+              View workspaces
+            </Link>
+          </Button>
+        )}
 
         <p className="text-xs leading-6 text-muted-foreground">
           Workspace creation is connected to the backend. Dashboard business
@@ -433,6 +442,14 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
               onClick={() => window.location.assign("/dashboard")}
             >
               {unknownOutcome ? "Check workspace access" : "Back to dashboard"}
+            </Button>
+          )}
+
+          {!pending && !unknownOutcome && sessionReady && (
+            <Button variant="ghost" className="w-full" asChild>
+              <Link href="/workspaces" prefetch={false}>
+                Back to workspaces
+              </Link>
             </Button>
           )}
         </div>

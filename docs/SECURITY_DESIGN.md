@@ -7,7 +7,7 @@ The listing API scopes items and totals to active memberships in non-disabled wo
 <!-- /task-25.02.07 -->
 
 
-## Current security scope — Task 25.01 (2026-12-15)
+## Workspace foundation security scope — Task 25.01 (2026-12-15)
 
 Implemented workspace controls:
 
@@ -23,7 +23,7 @@ Security Fix V1 is recorded in commit `bacb06c`: Next.js and eslint-config-next 
 
 ### Remaining security gates
 
-Workspace listing/selection, reusable membership/role enforcement, selected tenant context and resource-level authorization remain future tasks. No guarantee of cross-tenant isolation for posts/media/publishing is made. Owner membership after creation is implemented; role changes and revocation endpoints are not. Multiple creations are allowed and server-side idempotency is absent. Deployment key persistence, global revocation, distributed rate limiting, trusted proxy policy, real email and platform OAuth/token security require separate verification.
+Workspace selection, reusable membership/role enforcement, selected tenant context and resource-level authorization remain future tasks. Listing navigation added in Task 25.02.08 does not grant tenant access or bypass server-side checks. No guarantee of cross-tenant isolation for posts/media/publishing is made. Owner membership after creation is implemented; role changes and revocation endpoints are not. Multiple creations are allowed and server-side idempotency is absent. Deployment key persistence, global revocation, distributed rate limiting, trusted proxy policy, real email and platform OAuth/token security require separate verification.
 
 A zero advisory count is a point-in-time dependency check, not a penetration test, reachability analysis, image scan or security certification. Earlier task records and the authorization matrix below describe historical results and future policies unless marked implemented.
 

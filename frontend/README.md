@@ -1,7 +1,7 @@
 # SocialFlow AI — Frontend
 
 <!-- task-25.02.07 -->
-## Workspace listing - Task 25.02.07
+## Workspace listing - Task 25.02.08
 
 The protected `/workspaces` route uses `getWorkspaces` with server-side pagination. Default page: 1; default size: 20. Available sizes: 6, 12, 20, 50, 100. Changing size resets the page. Preview fixtures are removed. Requests support cancellation, stale-result suppression, a 15-second timeout and explicit retry. HTTP 401 offers session revalidation.
 
@@ -13,7 +13,7 @@ Verification commands (from frontend):
     npx tsc --noEmit
     npm run build
 
-Workspace selection and switching remain pending.
+Desktop and mobile navigation expose Workspaces. The listing offers Dashboard and Create workspace links. Loading uses responsive skeletons; empty states distinguish no memberships, unavailable pages and empty in-range pages. Recovery is explicit. Creation has safe back-to-listing links. Workspace selection and switching remain pending.
 <!-- /task-25.02.07 -->
 
 
@@ -46,6 +46,7 @@ Open <http://localhost:3000>. The same-origin `/api/v1/*` rewrite forwards brows
 ## Routes and data
 
 - Public: `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/confirm-email`, `/resend-confirmation`, `/session-unavailable`.
+- Authenticated listing: `/workspaces`, outside the main application layout.
 - Authenticated creation: `/workspaces/new`, outside the main application layout.
 - Protected application: `/dashboard`, `/media`, `/posts`, `/posts/new`, `/posts/[id]`, `/calendar`, `/social-accounts`, `/publishing`, `/analytics`, `/settings`.
 
@@ -66,7 +67,7 @@ npm run lint
 npm run build
 ```
 
-The combined workspace logic command runs `test:workspaces`, `test:workspace-forms` and `test:workspace-onboarding`. For a local production frontend build, run `npm run start` after `npm run build`.
+The combined workspace logic command runs `test:workspaces`, `test:workspace-forms`, `test:workspace-onboarding` and `test:workspace-listing-ui`. For a local production frontend build, run `npm run start` after `npm run build`.
 
 ### Live browser tests
 

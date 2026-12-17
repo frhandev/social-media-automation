@@ -61,3 +61,27 @@ export function getPreviousWorkspacePage(
 ): number {
   return Math.max(1, Math.min(response.page - 1, response.totalPages));
 }
+
+export type WorkspaceEmptyState =
+  | { kind: "no-memberships" }
+  | { kind: "out-of-range"; targetPage: number }
+  | { kind: "empty-page"; targetPage: number };
+
+export function getWorkspaceEmptyState(
+  response: WorkspaceListResponse,
+): WorkspaceEmptyState | null {
+  if (response.items.length > 0) return null;
+
+  if (response.page > Math.max(1, response.totalPages)) {
+    return {
+      kind: "out-of-range",
+      targetPage: Math.max(1, response.totalPages),
+    };
+  }
+
+  if (response.totalItems === 0) {
+    return { kind: "no-memberships" };
+  }
+
+  return { kind: "empty-page", targetPage: response.page };
+}

@@ -1,9 +1,9 @@
 # SocialFlow AI
 
 <!-- task-25.02.07 -->
-## Current milestone - Task 25.02.07
+## Current milestone - Task 25.02.08
 
-Authenticated workspace listing now uses the real API and backend pagination. Workspace creation and onboarding remain unchanged. Workspace selection, switching, active tenant context and reusable resource authorization remain pending. Local tests were reported successful by the developer; GitHub review and independent CI verification remain pending. Production deployment is not approved by this record.
+Authenticated workspace listing now uses the real API and backend pagination. Workspace creation and onboarding remain unchanged. Workspace selection, switching, active tenant context and reusable resource authorization remain pending. Task 25.02.07 passed static review and developer-reported local verification. Task 25.02.08 adds listing UI states and navigation; see the Workspace Implementation record for verification status. Production deployment is not approved by this record.
 <!-- /task-25.02.07 -->
 
 
@@ -15,7 +15,7 @@ A Computer Engineering graduation project for managing, scheduling, publishing a
 
 **Phase 2 — Backend Development & Frontend Integration**
 
-Documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 final GitHub review is still pending. Production deployment is not approved by this record.
+Historical documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 final GitHub review is still pending. Production deployment is not approved by this record.
 
 | Capability | Current status |
 |---|---|
@@ -23,7 +23,7 @@ Documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382
 | Password recovery and email confirmation | Implemented with local Mailpit verification |
 | Workspace creation, owner membership and PostgreSQL persistence | Implemented |
 | Workspace status and first-workspace onboarding | Implemented |
-| Authenticated workspace listing and pagination | Implemented |
+| Authenticated workspace listing, pagination and navigation | Implemented |
 | Workspace selection, settings and reusable tenant authorization | Planned |
 | Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
 | YouTube, TikTok, Instagram OAuth and publishing | Planned |
