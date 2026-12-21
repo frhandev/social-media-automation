@@ -1334,3 +1334,13 @@ The frontend does not automatically retry mutations.
 
 Workspace settings changes do not increment the workspace
 selection context version.
+
+## Workspace Settings — Final Review Security Clarification
+
+Backend authorization, session and membership checks, CSRF, tenant scope and optimistic concurrency remain authoritative. No security policy is weakened for browser testing.
+
+A background context refresh may temporarily retain previously verified client data; failure clears that context. This does not grant server permissions. Superseded requests must not overwrite newer context state. Aborting a browser request cannot guarantee rollback of a committed mutation.
+
+Admin and Member browser tests simulate role responses to verify presentation behavior only. Actual authorization is covered separately by backend integration tests. Settings E2E account reuse reduces registration traffic without disabling rate limiting. Other E2E fixtures may still hit registration limits.
+
+Client validation is advisory, including browser IANA time-zone support. Future business-resource APIs require their own tenant authorization and tests. Production hardening and independent security certification are outside this milestone.

@@ -99,6 +99,12 @@ function WorkspaceSettingsForm({
   const authStore = useAuthStore();
   const { refresh } = useWorkspace();
 
+  const refreshRef = useRef(refresh);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
+
   const [form, setForm] = useState<FormState>({
     status: "loading",
   });
@@ -149,6 +155,12 @@ function WorkspaceSettingsForm({
         );
 
         if (!isCurrent()) return;
+
+        if (reload > 0) {
+          await refreshRef.current();
+
+          if (!isCurrent()) return;
+        }
 
         setForm({
           status: "ready",
@@ -253,9 +265,9 @@ function WorkspaceSettingsForm({
         controller.signal,
       );
 
-      if (!isCurrent() || controller.signal.aborted) {
-        return;
-      }
+      if (!isCurrent()) return;
+
+      controller.signal.throwIfAborted();
 
       setForm({
         status: "ready",

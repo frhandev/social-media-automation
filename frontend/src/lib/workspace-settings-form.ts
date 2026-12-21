@@ -1,3 +1,8 @@
+import {
+  validateWorkspaceName,
+  WORKSPACE_TIME_ZONE_MAX_LENGTH,
+} from "./workspace-form";
+
 export type WorkspaceSettingsDraft = {
   name: string;
   timeZone: string;
@@ -24,20 +29,24 @@ export function validateWorkspaceSettings(
 
   const errors: WorkspaceSettingsErrors = {};
 
-  if (!values.name) {
-    errors.name = "Workspace name is required.";
-  } else if (values.name.length > 120 || values.name.includes("\0")) {
-    errors.name = "Enter a valid workspace name.";
+  const nameError = validateWorkspaceName(draft.name);
+
+  if (nameError) {
+    errors.name = nameError;
   }
 
   if (
     !values.timeZone ||
-    values.timeZone.length > 64 ||
-    values.timeZone.includes("\0")
+    draft.timeZone.length > WORKSPACE_TIME_ZONE_MAX_LENGTH ||
+    draft.timeZone.includes("\0")
   ) {
     errors.timeZone = "Enter a valid time zone.";
   } else {
     try {
+      if (/^[+-]/.test(values.timeZone)) {
+        throw new RangeError("Invalid IANA time zone.");
+      }
+
       new Intl.DateTimeFormat("en", {
         timeZone: values.timeZone,
       });

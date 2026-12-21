@@ -505,3 +505,133 @@ test("CTX-S17: refresh recovers failed context", async (t) => {
 
   assert.equal(store.getSnapshot().error, null);
 });
+
+test("CTX-S18: refresh preserves verified context until response", async (t) => {
+  const response = deferred();
+
+  const updated = {
+    ...workspaceA,
+    name: "Updated Workspace",
+  };
+
+  mockFetch(t, json(context(1, workspaceA)), () => response.promise);
+
+  const store = createStore(t);
+
+  store.setSession({});
+
+  await waitUntilReady(store);
+
+  const refresh = store.refresh();
+
+  assert.deepEqual(store.getSnapshot().state.data, context(1, workspaceA));
+
+  response.resolve(json(context(1, updated)));
+
+  await refresh;
+
+  assert.deepEqual(store.getSnapshot().state.data, context(1, updated));
+});
+
+test("CTX-S19: failed refresh hides stale context", async (t) => {
+  mockFetch(t, json(context(1, workspaceA)), new TypeError("Network failure"));
+
+  const store = createStore(t);
+
+  store.setSession({});
+
+  await waitUntilReady(store);
+
+  await store.refresh();
+
+  const snapshot = store.getSnapshot();
+
+  assert.equal(snapshot.state.status, "error");
+  assert.equal(snapshot.state.data, null);
+  assert.equal(snapshot.pending, false);
+});
+
+test("CTX-S20: selection supersedes pending refresh", async (t) => {
+  const response = deferred();
+
+  const calls = mockFetch(
+    t,
+    json(context(1, workspaceA)),
+    () => response.promise,
+    csrf(),
+    json(context(2, workspaceB)),
+  );
+
+  const store = createStore(t);
+
+  store.setSession({});
+
+  await waitUntilReady(store);
+
+  const refresh = store.refresh();
+
+  assert.equal(await store.select(workspaceB.id), true);
+
+  assert.equal(calls[1].options.signal.aborted, true);
+
+  response.resolve(json(context(1, workspaceA)));
+
+  await refresh;
+
+  assert.deepEqual(store.getSnapshot().state.data, context(2, workspaceB));
+});
+
+test("CTX-S21: logout during refresh ignores old data", async (t) => {
+  const response = deferred();
+
+  mockFetch(t, json(context(1, workspaceA)), () => response.promise);
+
+  const store = createStore(t);
+
+  store.setSession({});
+
+  await waitUntilReady(store);
+
+  const refresh = store.refresh();
+
+  store.setSession(null);
+
+  response.resolve(json(context(1, workspaceA)));
+
+  await refresh;
+
+  assert.equal(store.getSnapshot().state.data, null);
+  assert.equal(store.getSnapshot().state.status, "loading");
+});
+
+test("CTX-S22: newer refresh supersedes older refresh", async (t) => {
+  const oldResponse = deferred();
+
+  const updated = {
+    ...workspaceA,
+    name: "Latest name",
+  };
+
+  mockFetch(
+    t,
+    json(context(1, workspaceA)),
+    () => oldResponse.promise,
+    json(context(1, updated)),
+  );
+
+  const store = createStore(t);
+
+  store.setSession({});
+
+  await waitUntilReady(store);
+
+  const first = store.refresh();
+
+  await store.refresh();
+
+  oldResponse.resolve(json(context(1, workspaceA)));
+
+  await first;
+
+  assert.deepEqual(store.getSnapshot().state.data, context(1, updated));
+});

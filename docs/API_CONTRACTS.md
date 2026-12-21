@@ -60,8 +60,7 @@ and nonexistent workspaces.
 The existing WorkspaceResponse contract is reused.
 Responses use Cache-Control: no-store.
 
-Settings UI integration and frontend context synchronization
-are scheduled for Task 25.04.02.
+Settings UI integration and frontend context synchronization are implemented in Task 25.04.02. Explicit conflict recovery reloads settings and revalidates the active context. The API contract is unchanged.
 
 ## Current Workspace Context Contract Status
 
@@ -221,7 +220,7 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 | POST   | `/workspaces`                       | User + CSRF             | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
 | GET    | `/workspaces/status`                | User                    | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
 | GET    | `/workspaces/{id}`                  | User, active member, WS | workspace ID                                       | 200 `WorkspaceResponse`                          | Implemented (25.04.01)                                   |
-| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS        | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Implemented (25.04.01)                                   |     | Later |
+| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS        | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Implemented (25.04.01)                                   |
 | GET    | `/workspaces/{id}/members`          | Owner, WS               | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                                                    |
 | POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS        | invitation/role DTO                                | 202                                              | Later                                                    |
 | PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS        | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                                                    |

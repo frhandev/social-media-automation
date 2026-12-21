@@ -1875,3 +1875,13 @@ The form supports:
 
 The workspace switcher displays the authoritative active
 workspace name from the shared workspace context.
+
+## Workspace Settings — Final Review Clarification
+
+An explicit reload after a conflict or uncertain mutation retrieves authoritative settings and refreshes the active workspace context. Mutations are not automatically replayed. The switcher uses the active context name.
+
+A background context refresh retains the previously verified context until the response arrives. Unlike selection reconciliation, this refresh does not enter the blocking loading state when already ready. A failed refresh clears the context. Selection, session changes and newer refreshes supersede obsolete context requests.
+
+Workspace settings validation shares the creation form's name validator and length limits. Settings accept supported IANA zones beyond the creation form's fixed options. The server remains authoritative.
+
+Earlier task snapshots describing unavailable selection or demo workspace labels are historical, not current behavior.

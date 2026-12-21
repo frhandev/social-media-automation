@@ -103,3 +103,50 @@ test("does not send unchanged settings", () => {
     {},
   );
 });
+
+test("rejects oversized raw name before normalization", () => {
+  assert.ok(
+    validateWorkspaceSettings({
+      ...original,
+      name: " ".repeat(120) + "A",
+    }).name,
+  );
+});
+
+test("rejects oversized raw time zone", () => {
+  assert.ok(
+    validateWorkspaceSettings({
+      ...original,
+      timeZone: " ".repeat(64) + "UTC",
+    }).timeZone,
+  );
+});
+
+test("rejects numeric time zone offsets", () => {
+  assert.ok(
+    validateWorkspaceSettings({
+      ...original,
+      timeZone: "+03:00",
+    }).timeZone,
+  );
+});
+
+test("accepts IANA zones outside creation options", () => {
+  assert.deepEqual(
+    validateWorkspaceSettings({
+      ...original,
+      timeZone: "Asia/Tokyo",
+    }),
+    {},
+  );
+});
+
+test("accepts maximum workspace name length", () => {
+  assert.deepEqual(
+    validateWorkspaceSettings({
+      ...original,
+      name: "A".repeat(120),
+    }),
+    {},
+  );
+});
