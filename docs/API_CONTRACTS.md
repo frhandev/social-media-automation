@@ -1,5 +1,68 @@
 # SocialFlow AI — REST API Contracts v1
 
+## Workspace Settings — Task 25.04.01
+
+The workspace settings backend and typed frontend API
+client support reading and updating basic settings for
+the authenticated session's active workspace.
+
+### Endpoints
+
+| Method | Endpoint         | Authorization                 | Response              |
+| ------ | ---------------- | ----------------------------- | --------------------- |
+| GET    | /workspaces/{id} | Active Owner, Admin or Member | 200 WorkspaceResponse |
+| PATCH  | /workspaces/{id} | Active Owner only             | 200 WorkspaceResponse |
+
+Both endpoints require a valid authenticated session,
+an active workspace context and a matching
+X-Workspace-Id header.
+
+PATCH also requires the existing antiforgery token
+and a strong If-Match revision tag.
+
+### UpdateWorkspaceRequest
+
+- name: optional, nonblank, maximum 120 characters.
+- timeZone: optional, supported IANA time zone or UTC,
+  maximum 64 characters.
+- At least one field must be provided.
+- Explicit null values are invalid.
+- Unknown JSON properties are rejected.
+- Omitted fields retain their existing values.
+- Values are normalized before persistence.
+
+### Workspace Version
+
+GET and successful PATCH return ETag: "rev-N".
+
+A missing If-Match header returns HTTP 428.
+An invalid revision format returns HTTP 400.
+A stale revision returns HTTP 412.
+
+A successful material change increments Workspace.Version
+once and updates UpdatedAtUtc.
+
+A current-version no-op does not increment the version.
+
+Workspace.Version and WorkspaceContext.ContextVersion
+remain independent.
+
+### Authorization Errors
+
+- 401: invalid authenticated session.
+- 403: active Admin or Member attempts an update.
+- 404: workspace unavailable, inactive, disabled,
+  membership revoked or route/header mismatch.
+
+The same unavailable response is used for inaccessible
+and nonexistent workspaces.
+
+The existing WorkspaceResponse contract is reused.
+Responses use Cache-Control: no-store.
+
+Settings UI integration and frontend context synchronization
+are scheduled for Task 25.04.02.
+
 ## Current Workspace Context Contract Status
 
 The workspace context API and frontend integration are implemented through Task 25.03.15.
@@ -143,51 +206,51 @@ Task #24.09 (Current User API) is complete. The developer reported local verific
 
 Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP); `Publisher` owner for MVP, potentially extended later; `WS` requires `X-Workspace-Id`; `{id}` UUID.
 
-| HTTP   | Endpoint (prefix `/api/v1`)         | Auth                 | Request DTO / purpose                              | Success                                          | Scope                                                    |
-| ------ | ----------------------------------- | -------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- |
-| GET    | `/auth/csrf`                        | Public               | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                                        |
-| POST   | `/auth/register`                    | Public + CSRF        | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                                        |
-| POST   | `/auth/login`                       | Public + CSRF        | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                                        |
-| POST   | `/auth/logout`                      | User + CSRF          | none                                               | 204 No Content                                   | MVP (implemented)                                        |
-| GET    | `/auth/me`                          | User                 | none                                               | 200 `UserResponse`                               | MVP (implemented)                                        |
-| POST   | `/auth/forgot-password`             | Public + CSRF        | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP (developer-reported implemented; local tests passed) |
-| POST   | `/auth/reset-password`              | Public + CSRF        | `ResetPasswordRequest`                             | 204 No Content                                   | MVP (developer-reported implemented; local tests passed) |
-| POST   | `/auth/confirm-email`               | Public + CSRF        | `ConfirmEmailRequest`                              | 204 No Content                                   | MVP (implemented #24.13; static review approved)         |
-| POST   | `/auth/resend-confirmation`         | Public + CSRF        | `ResendConfirmationRequest`                        | 202 generic acknowledgment                       | MVP (implemented #24.13; static review approved)         |
-| GET    | `/workspaces`                       | User                 | page/pageSize                                      | 200 `PagedResponse<WorkspaceResponse>`           | Implemented (#25.02.04)                                  |
-| POST   | `/workspaces`                       | User + CSRF          | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
-| GET    | `/workspaces/status`                | User                 | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
-| GET    | `/workspaces/{id}`                  | User, member         | workspace ID                                       | 200 `WorkspaceResponse`                          | Planned                                                  |
-| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS     | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Later                                                    |
-| GET    | `/workspaces/{id}/members`          | Owner, WS            | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                                                    |
-| POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS     | invitation/role DTO                                | 202                                              | Later                                                    |
-| PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS     | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                                                    |
-| GET    | `/media`                            | User, WS             | page, status, type, search, sort                   | 200 `Paged<MediaResponse>`                       | MVP                                                      |
-| POST   | `/media`                            | Publisher + CSRF, WS | streamed multipart `file`                          | 201/202 `MediaResponse`                          | MVP                                                      |
-| GET    | `/media/{id}`                       | User, WS             | ID                                                 | 200 `MediaResponse`                              | MVP                                                      |
-| GET    | `/media/{id}/download-url`          | User, WS             | ID                                                 | 200 `{url,expiresAtUtc}` short-lived private URL | MVP                                                      |
-| DELETE | `/media/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 (eligible only)                              | Later                                                    |
-| GET    | `/posts`                            | User, WS             | page, search, status, platform, from/to            | 200 `Paged<PostSummaryResponse>`                 | MVP                                                      |
-| POST   | `/posts`                            | Publisher + CSRF, WS | `CreatePostRequest`                                | 201 `PostDetailResponse`                         | MVP                                                      |
-| GET    | `/posts/{id}`                       | User, WS             | ID                                                 | 200 `PostDetailResponse`                         | MVP                                                      |
-| PATCH  | `/posts/{id}`                       | Publisher + CSRF, WS | `UpdatePostRequest`, If-Match                      | 200 `PostDetailResponse`                         | MVP                                                      |
-| DELETE | `/posts/{id}`                       | Owner + CSRF, WS     | ID, If-Match                                       | 204 for eligible unsubmitted draft               | Later                                                    |
-| GET    | `/social-accounts`                  | User, WS             | platform, status                                   | 200 `SocialAccountResponse[]`                    | MVP                                                      |
-| POST   | `/social-accounts/youtube/connect`  | Owner + CSRF, WS     | `{returnPath}` allowlisted                         | 200 `AuthorizationUrlResponse`                   | MVP                                                      |
-| GET    | `/integrations/youtube/callback`    | Signed OAuth state   | Google `code,state` or `error,state`               | 303 to allowlisted frontend route                | MVP                                                      |
-| DELETE | `/social-accounts/{id}`             | Owner + CSRF, WS     | disconnect/revoke                                  | 204                                              | MVP                                                      |
-| POST   | `/posts/{id}/schedule`              | Publisher + CSRF, WS | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse`                           | MVP                                                      |
-| POST   | `/posts/{id}/publish`               | Publisher + CSRF, WS | `PublishPostRequest` + If-Match + Idempotency-Key  | 202 `ScheduleResponse`                           | MVP                                                      |
-| GET    | `/publications`                     | User, WS             | page, postId, platform, status, dateFrom/dateTo    | 200 `Paged<PublicationResponse>`                 | MVP                                                      |
-| GET    | `/publications/{id}`                | User, WS             | ID                                                 | 200 `PublicationDetailResponse` incl. attempts   | MVP                                                      |
-| POST   | `/publications/{id}/retry`          | Publisher + CSRF, WS | `RetryPublicationRequest` + Idempotency-Key        | 202 `PublicationResponse`                        | MVP                                                      |
-| POST   | `/publications/{id}/cancel`         | Publisher + CSRF, WS | `{reason?}` + If-Match                             | 202 `PublicationResponse`                        | MVP                                                      |
-| PATCH  | `/publications/{id}/schedule`       | Publisher + CSRF, WS | `{scheduledAtUtc}` + If-Match                      | 200 `PublicationResponse`                        | Later                                                    |
-| GET    | `/analytics/overview`               | User, WS             | from, to, platform                                 | 200 `AnalyticsOverviewResponse`                  | Later                                                    |
-| GET    | `/analytics/daily`                  | User, WS             | from, to, platform, postId                         | 200 `AnalyticsDailyResponse[]`                   | Later                                                    |
-| GET    | `/analytics/top-posts`              | User, WS             | from, to, platform, limit<=20                      | 200 `TopPostResponse[]`                          | Later                                                    |
-| GET    | `/health/live`                      | Infrastructure       | no private data                                    | 200                                              | MVP                                                      |
-| GET    | `/health/ready`                     | Internal/ops only    | DB, queue and storage checks                       | 200/503                                          | MVP                                                      |
+| HTTP   | Endpoint (prefix `/api/v1`)         | Auth                    | Request DTO / purpose                              | Success                                          | Scope                                                    |
+| ------ | ----------------------------------- | ----------------------- | -------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------- | --- | ----- |
+| GET    | `/auth/csrf`                        | Public                  | Issue antiforgery token                            | 200 `CsrfResponse`                               | MVP (implemented)                                        |
+| POST   | `/auth/register`                    | Public + CSRF           | `RegisterRequest`                                  | 201 `UserResponse`; no automatic login           | MVP (implemented)                                        |
+| POST   | `/auth/login`                       | Public + CSRF           | `LoginRequest`                                     | 200 `UserResponse` + authentication cookie       | MVP (implemented)                                        |
+| POST   | `/auth/logout`                      | User + CSRF             | none                                               | 204 No Content                                   | MVP (implemented)                                        |
+| GET    | `/auth/me`                          | User                    | none                                               | 200 `UserResponse`                               | MVP (implemented)                                        |
+| POST   | `/auth/forgot-password`             | Public + CSRF           | `ForgotPasswordRequest`                            | 202 generic acknowledgment                       | MVP (developer-reported implemented; local tests passed) |
+| POST   | `/auth/reset-password`              | Public + CSRF           | `ResetPasswordRequest`                             | 204 No Content                                   | MVP (developer-reported implemented; local tests passed) |
+| POST   | `/auth/confirm-email`               | Public + CSRF           | `ConfirmEmailRequest`                              | 204 No Content                                   | MVP (implemented #24.13; static review approved)         |
+| POST   | `/auth/resend-confirmation`         | Public + CSRF           | `ResendConfirmationRequest`                        | 202 generic acknowledgment                       | MVP (implemented #24.13; static review approved)         |
+| GET    | `/workspaces`                       | User                    | page/pageSize                                      | 200 `PagedResponse<WorkspaceResponse>`           | Implemented (#25.02.04)                                  |
+| POST   | `/workspaces`                       | User + CSRF             | `CreateWorkspaceRequest`                           | 201 `WorkspaceResponse` + ETag                   | Implemented (#25.01)                                     |
+| GET    | `/workspaces/status`                | User                    | Active membership existence                        | 200 `WorkspaceStatusResponse`                    | Implemented (#25.01.12)                                  |
+| GET    | `/workspaces/{id}`                  | User, active member, WS | workspace ID                                       | 200 `WorkspaceResponse`                          | Implemented (25.04.01)                                   |
+| PATCH  | `/workspaces/{id}`                  | Owner + CSRF, WS        | `UpdateWorkspaceRequest`, If-Match                 | 200 `WorkspaceResponse`                          | Implemented (25.04.01)                                   |     | Later |
+| GET    | `/workspaces/{id}/members`          | Owner, WS               | page/pageSize                                      | 200 `Paged<MemberResponse>`                      | Later                                                    |
+| POST   | `/workspaces/{id}/members`          | Owner + CSRF, WS        | invitation/role DTO                                | 202                                              | Later                                                    |
+| PATCH  | `/workspaces/{id}/members/{userId}` | Owner + CSRF, WS        | `ChangeRoleRequest`, If-Match                      | 200 `MemberResponse`                             | Later                                                    |
+| GET    | `/media`                            | User, WS                | page, status, type, search, sort                   | 200 `Paged<MediaResponse>`                       | MVP                                                      |
+| POST   | `/media`                            | Publisher + CSRF, WS    | streamed multipart `file`                          | 201/202 `MediaResponse`                          | MVP                                                      |
+| GET    | `/media/{id}`                       | User, WS                | ID                                                 | 200 `MediaResponse`                              | MVP                                                      |
+| GET    | `/media/{id}/download-url`          | User, WS                | ID                                                 | 200 `{url,expiresAtUtc}` short-lived private URL | MVP                                                      |
+| DELETE | `/media/{id}`                       | Owner + CSRF, WS        | ID, If-Match                                       | 204 (eligible only)                              | Later                                                    |
+| GET    | `/posts`                            | User, WS                | page, search, status, platform, from/to            | 200 `Paged<PostSummaryResponse>`                 | MVP                                                      |
+| POST   | `/posts`                            | Publisher + CSRF, WS    | `CreatePostRequest`                                | 201 `PostDetailResponse`                         | MVP                                                      |
+| GET    | `/posts/{id}`                       | User, WS                | ID                                                 | 200 `PostDetailResponse`                         | MVP                                                      |
+| PATCH  | `/posts/{id}`                       | Publisher + CSRF, WS    | `UpdatePostRequest`, If-Match                      | 200 `PostDetailResponse`                         | MVP                                                      |
+| DELETE | `/posts/{id}`                       | Owner + CSRF, WS        | ID, If-Match                                       | 204 for eligible unsubmitted draft               | Later                                                    |
+| GET    | `/social-accounts`                  | User, WS                | platform, status                                   | 200 `SocialAccountResponse[]`                    | MVP                                                      |
+| POST   | `/social-accounts/youtube/connect`  | Owner + CSRF, WS        | `{returnPath}` allowlisted                         | 200 `AuthorizationUrlResponse`                   | MVP                                                      |
+| GET    | `/integrations/youtube/callback`    | Signed OAuth state      | Google `code,state` or `error,state`               | 303 to allowlisted frontend route                | MVP                                                      |
+| DELETE | `/social-accounts/{id}`             | Owner + CSRF, WS        | disconnect/revoke                                  | 204                                              | MVP                                                      |
+| POST   | `/posts/{id}/schedule`              | Publisher + CSRF, WS    | `SchedulePostRequest` + If-Match + Idempotency-Key | 202 `ScheduleResponse`                           | MVP                                                      |
+| POST   | `/posts/{id}/publish`               | Publisher + CSRF, WS    | `PublishPostRequest` + If-Match + Idempotency-Key  | 202 `ScheduleResponse`                           | MVP                                                      |
+| GET    | `/publications`                     | User, WS                | page, postId, platform, status, dateFrom/dateTo    | 200 `Paged<PublicationResponse>`                 | MVP                                                      |
+| GET    | `/publications/{id}`                | User, WS                | ID                                                 | 200 `PublicationDetailResponse` incl. attempts   | MVP                                                      |
+| POST   | `/publications/{id}/retry`          | Publisher + CSRF, WS    | `RetryPublicationRequest` + Idempotency-Key        | 202 `PublicationResponse`                        | MVP                                                      |
+| POST   | `/publications/{id}/cancel`         | Publisher + CSRF, WS    | `{reason?}` + If-Match                             | 202 `PublicationResponse`                        | MVP                                                      |
+| PATCH  | `/publications/{id}/schedule`       | Publisher + CSRF, WS    | `{scheduledAtUtc}` + If-Match                      | 200 `PublicationResponse`                        | Later                                                    |
+| GET    | `/analytics/overview`               | User, WS                | from, to, platform                                 | 200 `AnalyticsOverviewResponse`                  | Later                                                    |
+| GET    | `/analytics/daily`                  | User, WS                | from, to, platform, postId                         | 200 `AnalyticsDailyResponse[]`                   | Later                                                    |
+| GET    | `/analytics/top-posts`              | User, WS                | from, to, platform, limit<=20                      | 200 `TopPostResponse[]`                          | Later                                                    |
+| GET    | `/health/live`                      | Infrastructure          | no private data                                    | 200                                              | MVP                                                      |
+| GET    | `/health/ready`                     | Internal/ops only       | DB, queue and storage checks                       | 200/503                                          | MVP                                                      |
 
 **No unimplemented endpoints should falsely return demo success.** `Later` endpoints should not be mapped until that functionality exists; the frontend continues to show mock/demo state. For `/auth/register`, the implemented contract chooses **no automatic login** and `201 UserResponse`, followed by explicit login via the implemented `/auth/login` endpoint. The new user has `emailConfirmed: false`. Email verification must be required before connecting/publishing in a public deployment; local test policy may use confirmed test users. #24.13 adds local registration confirmation and resend; production mail delivery remains deferred.
 

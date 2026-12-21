@@ -1,5 +1,39 @@
 # SocialFlow AI — Backend Architecture
 
+## Workspace Settings Backend — Task 25.04.01
+
+WorkspaceSettingsController exposes the authenticated
+workspace details and settings endpoints.
+
+IWorkspaceSettingsService defines the application
+contract. WorkspaceSettingsService implements session,
+context, membership, role and workspace version validation.
+
+The existing WorkspaceResponse DTO, database schema,
+Identity authentication, antiforgery configuration,
+TimeProvider and EF Core persistence are reused.
+
+Settings operations acquire database row locks in the
+existing workspace context lock order:
+
+1. Authentication session.
+2. Workspace context.
+3. Workspace.
+4. Workspace membership.
+
+Authorization and persistence execute within one database
+transaction to prevent authorization state changes from
+invalidating the checks before completion.
+
+Workspace settings updates require an active Owner
+membership.
+
+Workspace.Version is reused as an EF Core concurrency
+token. No new migration or dependency is introduced.
+
+The existing workspace creation, listing and context
+services remain unchanged.
+
 ## Current integration — Task 25.02.13
 
 The authenticated listing is a read-only vertical slice, not a selected-tenant authorization system. Next.js uses the typed client and request/session-aware loader; ASP.NET Core owns validation and identity, EF Core owns membership filtering, count and pagination. No new production code or schema changes are introduced by documentation. Task-level tests and local regression through 25.02.12 are recorded in [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md); integrated final review is approved within the development scope.

@@ -1,5 +1,58 @@
 # SocialFlow AI — Workspace Implementation
 
+## Task 25.04.01 — Workspace Settings Backend and Authorization
+
+### Baseline
+
+Main baseline:
+e4d3b1b2f2a26dc251d9b4192deead529b28d60f
+
+Feature branch:
+feature/workspace-settings
+
+### Scope
+
+- Workspace settings read endpoint.
+- Owner-only workspace settings update endpoint.
+- Session and active workspace authorization.
+- Membership and role validation.
+- Input validation and mass-assignment protection.
+- Workspace revision validation.
+- Typed frontend API client.
+- Integration and security tests.
+
+### Implementation Boundaries
+
+The existing workspace schema and concurrency token
+are reused.
+
+No new database migration or package dependency
+is required.
+
+Advanced membership management, invitations, custom
+roles, billing, activity logs and workspace deletion
+remain outside the scope.
+
+Settings UI integration and client-side synchronization
+are deferred to Task 25.04.02.
+
+### Verification Status
+
+| Verification                         | Status |
+| ------------------------------------ | ------ |
+| Backend build                        | Passed |
+| Workspace settings integration tests | Passed |
+| Backend regression tests             | Passed |
+| Frontend API tests                   | Passed |
+| Frontend workspace regression tests  | Passed |
+| TypeScript and ESLint                | Passed |
+| Frontend production build            | Passed |
+| Dependency advisory checks           | Passed |
+| Manual integration checks            | Passed |
+
+Results must be updated after the developer executes
+and confirms the corresponding local checks.
+
 ## Current Workspace Context Status
 
 **Implementation baseline:** `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1`

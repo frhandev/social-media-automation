@@ -24,7 +24,8 @@ erDiagram
 | `Workspaces`       | `id` uuid PK, `created_by_user_id` uuid FK, `name` varchar(120), `timezone` varchar(64), `version` bigint, `created_at` and `updated_at` UTC instants, nullable `disabled_at` |
 | `WorkspaceMembers` | `workspace_id` uuid FK, `user_id` uuid FK, `role` varchar(16), `joined_at` UTC instant, nullable `revoked_at`; composite PK (`workspace_id`, `user_id`)                       |
 
-Constraints: nonblank workspace name/timezone, version >= 1, role in `owner/admin/member`, all workspace and user FKs use `RESTRICT`. Indexes include `(created_by_user_id, created_at)` and `(user_id, revoked_at)`. Version is an EF Core concurrency token; creation sets it to 1. Updates/If-Match are not implemented. The timezone default is `Europe/Istanbul`.
+Constraints: nonblank workspace name/timezone, version >= 1, role in `owner/admin/member`, all workspace and user FKs use `RESTRICT`. Indexes include `(created_by_user_id, created_at)` and `(user_id, revoked_at)`. Version is an EF Core concurrency token; creation sets it to 1. Workspace settings updates and If-Match concurrency
+validation are implemented in Task 25.04.01. The timezone default is `Europe/Istanbul`.
 
 Creation persists the workspace and owner membership atomically. Status uses `revoked_at IS NULL AND disabled_at IS NULL` for the authenticated user. No database constraint guarantees a perpetual active owner; initial ownership is enforced by the creation service and future role-management policies must preserve that invariant. No global tenant query filter or tenant-owned business schema is claimed.
 
@@ -440,3 +441,28 @@ Session expiration and context expiration are validated by the service. Cross-ta
 The AddWorkspaceContextPersistence migration must be generated and verified locally.
 
 Authentication cookie lifecycle integration remains pending.
+
+## Workspace Settings Persistence — Task 25.04.01
+
+Workspace settings reuse the existing Workspaces table.
+
+Mutable settings are limited to:
+
+- name
+- timezone
+
+Material updates increment version and set updated_at
+to the current UTC time.
+
+The identifier, creator, creation timestamp and
+membership records are not modified by settings updates.
+
+The existing EF Core Version concurrency token is reused.
+
+A no-op update preserves the version and update timestamp.
+
+WorkspaceContext.ContextVersion is not incremented when
+workspace settings change.
+
+No schema changes, new migrations or additional indexes
+are introduced.

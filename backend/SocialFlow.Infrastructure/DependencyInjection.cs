@@ -66,6 +66,10 @@ public static class DependencyInjection
             IWorkspaceContextService,
             WorkspaceContextService>();
 
+        services.AddScoped<
+            IWorkspaceSettingsService,
+            WorkspaceSettingsService>();
+
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(
                 name: "postgresql",

@@ -1854,3 +1854,31 @@ Remove retained state when context becomes unavailable or the active workspace i
 Workspace listing, creation and protected application routes expose explicit context recovery controls.
 
 Context recovery does not repeat workspace creation or selection automatically.
+
+## Workspace Settings API Integration — Task 25.04.01
+
+The typed workspace API client supports:
+
+- getWorkspaceSettings(workspaceId, signal)
+- updateWorkspaceSettings(workspaceId, request,
+  expectedVersion, signal)
+
+Both operations use the shared same-origin API client.
+
+Updates obtain the existing CSRF token and send the
+workspace identifier and If-Match revision header.
+
+Responses are validated against the requested workspace.
+Update responses must contain the Owner role and an
+expected workspace revision.
+
+Cancellation is supported through AbortSignal.
+Failed mutations are not retried automatically.
+
+The existing Settings UI remains a frontend preview
+until Task 25.04.02.
+
+The next package will implement the actual settings form,
+role-aware controls, loading and error states, conflict
+recovery, session/context-scoped stale response protection
+and Workspace Context/Switcher synchronization.

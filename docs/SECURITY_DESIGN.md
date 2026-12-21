@@ -1278,3 +1278,41 @@ Every workspace-owned resource endpoint must enforce workspace membership, resou
 Resource queries must be scoped to the authorized workspace.
 
 Resource-specific requests and caches must be invalidated or isolated when workspace context changes.
+
+## Workspace Settings Authorization — Task 25.04.01
+
+Read access is restricted to authenticated users with
+an active Owner, Admin or Member membership in the
+session's active workspace.
+
+Update access is restricted to the workspace Owner.
+
+The backend validates:
+
+- Authenticated user and session identifiers.
+- Session existence, revocation and expiration.
+- Session-bound workspace context.
+- Context retirement and expiration.
+- Route and workspace header consistency.
+- Active workspace status.
+- Active workspace membership.
+- Operation-specific workspace role.
+- Workspace revision for updates.
+- Antiforgery validation for PATCH requests.
+
+Caller-provided user identities, roles and other
+unexpected JSON properties are not accepted.
+
+Unknown roles, revoked memberships, disabled workspaces
+and unauthorized resource targets fail closed.
+
+The existing database lock ordering is retained.
+Authorization and updates occur within the same
+database transaction.
+
+Frontend authorization controls are not security
+boundaries.
+
+These controls apply to workspace settings only and
+do not establish authorization for future media, posts
+or publishing resources.
