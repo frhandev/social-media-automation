@@ -1440,13 +1440,14 @@ Browser rendering and responsive behavior
 require separate manual verification.
 
 <!-- task-25.02.07 -->
+
 ## Historical integration - Task 25.02.07
 
 This historical integration snapshot superseded Task 25.02.06 preview descriptions. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
 
 Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation were added in 25.02.08; see current routing summary.
-<!-- /task-25.02.07 -->
 
+<!-- /task-25.02.07 -->
 
 ### Historical preview baseline — Task 25.02.06
 
@@ -1542,3 +1543,83 @@ No application runtime code is modified.
 
 Execution results are recorded in
 WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Selection and Context Flow — Task 25.03
+
+Status: Planned.
+
+### Application Entry
+
+1. Validate the authentication state.
+2. Retrieve the current workspace context.
+3. If an active workspace exists, open the dashboard.
+4. Otherwise, check available workspace membership.
+5. If workspaces exist, show workspace selection.
+6. If no workspaces exist, show workspace onboarding.
+
+### Workspace Selection
+
+1. User selects a workspace card.
+2. Frontend sends PUT with WorkspaceId.
+3. Include CSRF token and current context version.
+4. Wait for the server response.
+5. Update context from the authoritative response.
+6. Navigate to the appropriate workspace dashboard.
+
+### Workspace Switching
+
+1. Open Workspace Switcher.
+2. Select another workspace.
+3. Send a versioned PUT request.
+4. Replace local context after success.
+5. Cancel or invalidate old workspace data requests.
+6. Reload workspace-scoped data.
+
+### Context Restoration
+
+On application reload, retrieve context from the backend.
+
+Browser storage must not be the authoritative source of
+workspace selection.
+
+### Context States
+
+- Loading
+- Unselected
+- Ready
+- Switching
+- Conflict
+- Error
+- Unauthenticated
+
+### Conflict Handling
+
+When the backend returns 409:
+
+1. Retrieve the latest context.
+2. Replace stale local state.
+3. Inform the user of the context change.
+4. Allow a new explicit selection.
+
+Do not automatically retry the original mutation.
+
+### Multi-Tab Synchronization
+
+Use a browser synchronization mechanism such as BroadcastChannel
+to notify other tabs that the context has changed.
+
+Receiving tabs must retrieve authoritative context from the API.
+
+### Session Changes
+
+- Clear local context during logout.
+- Cancel pending requests when authentication changes.
+- Ignore responses belonging to previous sessions.
+- Prevent stale responses from replacing newer context.
+
+### Resource Requests
+
+Workspace-scoped data must be keyed by WorkspaceId.
+
+Pending mutations must retain their original intended
+workspace and must never be silently redirected.

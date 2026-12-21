@@ -173,23 +173,23 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 
 ### Authentication & workspace
 
-| DTO                         | Fields and validation                                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CsrfResponse`              | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
-| `RegisterRequest`           | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
-| `LoginRequest`              | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
-| `UserResponse`              | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
-| `ForgotPasswordRequest`     | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified                                                                                                                                                                                                                             |
-| `ResetPasswordRequest`      | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets                                                                                                                           |
-| `ConfirmEmailRequest`       | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token                                                                                                                                                                                                   |
-| `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission                                                                                                                                                                                                                                                      |
-| `CreateWorkspaceRequest`    | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
-| `WorkspaceResponse`         | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
-| `WorkspaceStatusResponse`   | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
-| `WorkspaceListRequest` | `page`: integer >= 1 (default 1); `pageSize`: integer 1–100 (default 20); offset must fit Int32. |
-| `PagedResponse<WorkspaceResponse>` | `items`, `page`, `pageSize`, `totalItems`, `totalPages`; the six-field item shape above is reused. |
-| `UpdateWorkspaceRequest`    | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
-| `MemberResponse`            | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
+| DTO                                | Fields and validation                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CsrfResponse`                     | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
+| `RegisterRequest`                  | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
+| `LoginRequest`                     | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
+| `UserResponse`                     | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
+| `ForgotPasswordRequest`            | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified                                                                                                                                                                                                                             |
+| `ResetPasswordRequest`             | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets                                                                                                                           |
+| `ConfirmEmailRequest`              | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token                                                                                                                                                                                                   |
+| `ResendConfirmationRequest`        | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission                                                                                                                                                                                                                                                      |
+| `CreateWorkspaceRequest`           | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
+| `WorkspaceResponse`                | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
+| `WorkspaceStatusResponse`          | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
+| `WorkspaceListRequest`             | `page`: integer >= 1 (default 1); `pageSize`: integer 1–100 (default 20); offset must fit Int32.                                                                                                                                                                                                                                               |
+| `PagedResponse<WorkspaceResponse>` | `items`, `page`, `pageSize`, `totalItems`, `totalPages`; the six-field item shape above is reused.                                                                                                                                                                                                                                             |
+| `UpdateWorkspaceRequest`           | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
+| `MemberResponse`                   | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
 ### Media, post and content
 
@@ -901,8 +901,8 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 | Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                                                                                                                                       |
 | Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                                                                                                                                                |
 | Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                                                                                                                                                 |
-| Workspaces | `GET /workspaces`, `POST /workspaces` | Live listing with server pagination and creation. Session required; active workspace not required. |
-| Settings | `/auth/me`; planned `/workspaces/{id}` | Read-only identity UI is integrated; workspace settings and member management remain deferred. |
+| Workspaces                                   | `GET /workspaces`, `POST /workspaces`                                              | Live listing with server pagination and creation. Session required; active workspace not required.                                                                                                                                                                                                                                        |
+| Settings                                     | `/auth/me`; planned `/workspaces/{id}`                                             | Read-only identity UI is integrated; workspace settings and member management remain deferred.                                                                                                                                                                                                                                            |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
@@ -1779,3 +1779,125 @@ pagination metadata consistency.
 The HTTP listing endpoint is implemented.
 
 Frontend API client and real listing UI integration are implemented (Tasks 25.02.05–25.02.08). Task 25.02.12 recorded successful local regression and security verification; see [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md). Workspace details, selection, switching, settings and resource-level authorization remain deferred.
+
+## Workspace Context API — Task 25.03
+
+Status: Planned — implementation pending.
+
+### Base Endpoint
+
+`/api/v1/workspaces/context`
+
+### Authentication
+
+- ASP.NET Core Identity authentication cookie.
+- A trusted server-issued session identifier.
+- Active server-side session validation.
+- CSRF validation for PUT and DELETE.
+- Cache-Control: no-store.
+
+### Context Response
+
+```json
+{
+  "contextVersion": 0,
+  "activeWorkspace": null
+}
+```
+
+When a workspace is selected:
+
+```json
+{
+  "contextVersion": 1,
+  "activeWorkspace": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "Personal Workspace",
+    "role": "Owner"
+  }
+}
+```
+
+The workspace role must be resolved from current membership
+data rather than trusted from the client.
+
+### GET /api/v1/workspaces/context
+
+Returns the current session-scoped workspace context.
+
+Success: 200 OK.
+
+A new session starts with version 0 and no selected workspace.
+
+An unavailable workspace must not be returned as active.
+
+### PUT /api/v1/workspaces/context
+
+Selects or switches the active workspace.
+
+Required headers:
+
+- Content-Type: application/json
+- X-CSRF-TOKEN
+- X-Workspace-Context-Version
+
+Request:
+
+```json
+{
+  "workspaceId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+Success: 200 OK with the updated context.
+
+The server must validate active membership and workspace status.
+
+A successful state-changing operation increments ContextVersion.
+
+### DELETE /api/v1/workspaces/context
+
+Clears the active workspace without deleting the workspace itself.
+
+Required headers:
+
+- X-CSRF-TOKEN
+- X-Workspace-Context-Version
+
+Success: 200 OK with activeWorkspace set to null.
+
+The context record and its version must not be reset.
+
+### Error Responses
+
+| Status | Meaning                                                |
+| ------ | ------------------------------------------------------ |
+| 400    | Invalid input, malformed version or invalid CSRF token |
+| 401    | Missing, expired or revoked authentication session     |
+| 404    | Workspace unavailable to the authenticated user        |
+| 409    | Context version conflict                               |
+| 428    | Missing required context version                       |
+| 500    | Unexpected server error                                |
+
+Errors must follow the existing API error conventions.
+
+### Concurrency Rules
+
+- The version header must contain a non-negative integer.
+- The expected version must match the stored context version.
+- Version validation and updates must be atomic.
+- Stale versions return 409 Conflict.
+- Repeated selection of the current workspace is a no-op
+  when the supplied version is current.
+- Clearing an already empty context is also a no-op
+  when the supplied version is current.
+- Clients must refresh context after a conflict.
+- Clients must not automatically retry stale mutations.
+- ContextVersion is independent of Workspace.Version.
+
+### Security Rules
+
+- Session identity must never be accepted from request bodies.
+- User identity must come from authenticated server-side claims.
+- Workspace context is not a substitute for resource authorization.
+- Unauthorized workspace existence must not be disclosed.

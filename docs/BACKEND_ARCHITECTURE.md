@@ -590,3 +590,75 @@ sanitized HTTP 500 handling.
 
 No changes to dependency injection registration,
 database schema or frontend architecture are introduced.
+
+## Workspace Context Architecture — Task 25.03
+
+Status: Planned.
+
+### Architecture Decision
+
+Workspace context shall be persisted on the server and scoped
+to an individual authentication session.
+
+The authenticated user may maintain multiple independent
+sessions with different active workspaces.
+
+### Request Flow
+
+Next.js Frontend
+-> WorkspacesController
+-> IWorkspaceContextService
+-> WorkspaceContextService
+-> ApplicationDbContext
+-> PostgreSQL
+
+### Responsibilities
+
+#### API Layer
+
+- Authenticate incoming requests.
+- Validate request DTOs and headers.
+- Enforce antiforgery requirements.
+- Map service outcomes to HTTP responses.
+
+#### Application Layer
+
+- Define workspace context contracts.
+- Define service interfaces and result models.
+- Define business validation requirements.
+
+#### Infrastructure Layer
+
+- Resolve trusted session identity.
+- Validate active session state.
+- Validate workspace membership.
+- Persist workspace context.
+- Apply atomic concurrency control.
+
+### Session Lifecycle
+
+1. Generate a new session identifier after successful login.
+2. Associate the identifier with the authenticated user.
+3. Store authoritative session state on the server.
+4. Initialize an empty workspace context.
+5. Validate session state during authenticated requests.
+6. Revoke session and context during logout.
+7. Reject expired or revoked sessions.
+
+Cookie renewal must preserve the existing session identifier.
+
+A new login must create a new session identifier.
+
+Session expiration must remain consistent with the existing
+authentication policy. A new absolute lifetime is not
+introduced by this design task.
+
+### Context Consistency
+
+Workspace selection does not grant authorization.
+
+Every workspace-scoped resource operation must independently
+validate current membership and required permissions.
+
+Session revocation, membership changes and context mutations
+must be coordinated to prevent unauthorized state changes.

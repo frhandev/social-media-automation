@@ -16,19 +16,19 @@ The detailed automated, manual, HTTP security and database evidence is in [Task 
 
 ### Task-level review record
 
-| Task | Review status |
-|---|---|
-| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`) |
-| 25.02.05 | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
-| 25.02.06 | Approved — preview UI and documentation correction (`6f47d88`) |
-| 25.02.07 | Approved — real listing integration (`1d3191f`) |
-| 25.02.08 | Approved — UI states/navigation (`83a0103`) |
-| 25.02.09 | Approved — backend tests (`0ad5011`), reviewed head `0a63151` |
-| 25.02.10 | Approved — frontend tests (`87dc954`) |
-| 25.02.11 | Approved — browser tests (`49c389c`) |
-| 25.02.12 | Approved — regression evidence (`7c2b268`) |
-| 25.02.13 | Approved - documentation review (b8c408b) |
-| 25.02.14 | Approved - final integrated review |
+| Task              | Review status                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`)                          |
+| 25.02.05          | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
+| 25.02.06          | Approved — preview UI and documentation correction (`6f47d88`)                              |
+| 25.02.07          | Approved — real listing integration (`1d3191f`)                                             |
+| 25.02.08          | Approved — UI states/navigation (`83a0103`)                                                 |
+| 25.02.09          | Approved — backend tests (`0ad5011`), reviewed head `0a63151`                               |
+| 25.02.10          | Approved — frontend tests (`87dc954`)                                                       |
+| 25.02.11          | Approved — browser tests (`49c389c`)                                                        |
+| 25.02.12          | Approved — regression evidence (`7c2b268`)                                                  |
+| 25.02.13          | Approved - documentation review (b8c408b)                                                   |
+| 25.02.14          | Approved - final integrated review                                                          |
 
 Approval here means task-level static review and developer-reported local verification within the task scope, not independent CI, final branch merge approval or production deployment approval. The following sections preserve the task history; their older expected inventories, deferred features and test limitations describe the corresponding snapshot.
 
@@ -2074,25 +2074,25 @@ changes are introduced.
 
 ### Real integration scenarios
 
-| ID | Scenario |
-|---|---|
-| WL-E2E-01 | Persisted workspace listing |
-| WL-E2E-02 | Real pagination and page size |
-| WL-E2E-03 | Empty membership state |
-| WL-E2E-04 | Independent account isolation |
-| WL-E2E-05 | Guest route protection |
-| WL-E2E-06 | Dashboard navigation |
+| ID        | Scenario                                    |
+| --------- | ------------------------------------------- |
+| WL-E2E-01 | Persisted workspace listing                 |
+| WL-E2E-02 | Real pagination and page size               |
+| WL-E2E-03 | Empty membership state                      |
+| WL-E2E-04 | Independent account isolation               |
+| WL-E2E-05 | Guest route protection                      |
+| WL-E2E-06 | Dashboard navigation                        |
 | WL-E2E-12 | Shared-cookie logout and focus revalidation |
 
 ### Controlled network scenarios
 
-| ID | Scenario |
-|---|---|
-| WL-E2E-07 | Delayed real backend response |
-| WL-E2E-08 | HTTP 500 and real retry |
-| WL-E2E-09 | Network failure and real retry |
+| ID        | Scenario                               |
+| --------- | -------------------------------------- |
+| WL-E2E-07 | Delayed real backend response          |
+| WL-E2E-08 | HTTP 500 and real retry                |
+| WL-E2E-09 | Network failure and real retry         |
 | WL-E2E-10 | HTTP 401 and real session revalidation |
-| WL-E2E-11 | Out-of-range page and real recovery |
+| WL-E2E-11 | Out-of-range page and real recovery    |
 
 ### Test data
 
@@ -2112,11 +2112,11 @@ during a complete E2E run.
 
 ### Expected inventory
 
-| Suite | Expected cases |
-|---|---:|
-| Existing workspace creation E2E | 7 |
-| New workspace listing E2E | 12 |
-| Combined workspace E2E | 19 |
+| Suite                           | Expected cases |
+| ------------------------------- | -------------: |
+| Existing workspace creation E2E |              7 |
+| New workspace listing E2E       |             12 |
+| Combined workspace E2E          |             19 |
 
 ### Verification
 
@@ -2158,44 +2158,44 @@ or dependency changes were required.
 
 ### Automated regression
 
-| Verification | Result |
-|---|---|
-| Backend build | Passed |
-| Workspace backend regression | Passed (188/188) |
-| Full backend regression | Passed |
-| Workspace frontend regression | Passed (144/144) |
-| Authentication regression | Passed |
-| Authentication route smoke tests | Passed |
-| Full workspace Playwright E2E | Passed (19/19) |
-| ESLint | Passed |
-| TypeScript | Passed |
-| Production build | Passed |
-| Pending EF Core model changes | None |
+| Verification                     | Result           |
+| -------------------------------- | ---------------- |
+| Backend build                    | Passed           |
+| Workspace backend regression     | Passed (188/188) |
+| Full backend regression          | Passed           |
+| Workspace frontend regression    | Passed (144/144) |
+| Authentication regression        | Passed           |
+| Authentication route smoke tests | Passed           |
+| Full workspace Playwright E2E    | Passed (19/19)   |
+| ESLint                           | Passed           |
+| TypeScript                       | Passed           |
+| Production build                 | Passed           |
+| Pending EF Core model changes    | None             |
 
 ### Manual acceptance
 
-| ID | Scenario | Result |
-|---|---|---|
-| M01 | Guest protection | Passed |
-| M02 | Authenticated listing | Passed |
-| M03 | Dashboard navigation | Passed |
-| M04 | Creation navigation | Passed |
-| M05 | Persisted workspace data | Passed |
-| M06 | Workspace card details | Passed |
-| M07 | Stable newest-first sorting | Passed |
-| M08 | Page size selection | Passed |
-| M09 | Next and previous pagination | Passed |
-| M10 | Page size reset | Passed |
-| M11 | Loading state | Passed |
-| M12 | Network failure | Passed |
-| M13 | Retry recovery | Passed |
-| M14 | Empty membership state | Passed |
-| M15 | Responsive layout | Passed |
-| M16 | Keyboard accessibility | Passed |
-| M17 | Account isolation | Passed |
+| ID  | Scenario                      | Result |
+| --- | ----------------------------- | ------ |
+| M01 | Guest protection              | Passed |
+| M02 | Authenticated listing         | Passed |
+| M03 | Dashboard navigation          | Passed |
+| M04 | Creation navigation           | Passed |
+| M05 | Persisted workspace data      | Passed |
+| M06 | Workspace card details        | Passed |
+| M07 | Stable newest-first sorting   | Passed |
+| M08 | Page size selection           | Passed |
+| M09 | Next and previous pagination  | Passed |
+| M10 | Page size reset               | Passed |
+| M11 | Loading state                 | Passed |
+| M12 | Network failure               | Passed |
+| M13 | Retry recovery                | Passed |
+| M14 | Empty membership state        | Passed |
+| M15 | Responsive layout             | Passed |
+| M16 | Keyboard accessibility        | Passed |
+| M17 | Account isolation             | Passed |
 | M18 | Cross-tab logout revalidation | Passed |
 | M19 | Workspace creation regression | Passed |
-| M20 | Onboarding regression | Passed |
+| M20 | Onboarding regression         | Passed |
 
 Manual acceptance: 20/20 passed.
 
@@ -2209,16 +2209,16 @@ Manual acceptance: 20/20 passed.
 
 ### Database integrity
 
-| ID | Verification | Result |
-|---|---|---|
-| DB-01 | Duplicate memberships | Passed |
+| ID    | Verification                 | Result |
+| ----- | ---------------------------- | ------ |
+| DB-01 | Duplicate memberships        | Passed |
 | DB-02 | Orphan workspace memberships | Passed |
-| DB-03 | Orphan user memberships | Passed |
-| DB-04 | Invalid workspace roles | Passed |
-| DB-05 | Invalid workspace data | Passed |
-| DB-06 | Orphan workspace creators | Passed |
+| DB-03 | Orphan user memberships      | Passed |
+| DB-04 | Invalid workspace roles      | Passed |
+| DB-05 | Invalid workspace data       | Passed |
+| DB-06 | Orphan workspace creators    | Passed |
 | DB-07 | Database and API consistency | Passed |
-| DB-08 | Database constraints | Passed |
+| DB-08 | Database constraints         | Passed |
 
 Database integrity: 8/8 passed.
 
@@ -2282,15 +2282,15 @@ are not claimed.
 
 Results reported during Task 25.02.12:
 
-| Suite | Result |
-|---|---|
-| Backend workspace regression | 188/188 |
+| Suite                         | Result  |
+| ----------------------------- | ------- |
+| Backend workspace regression  | 188/188 |
 | Frontend workspace regression | 144/144 |
-| Playwright E2E | 19/19 |
-| Combined workspace inventory | 351/351 |
-| Manual acceptance | 20/20 |
-| HTTP security checks | 10/10 |
-| Database integrity | 8/8 |
+| Playwright E2E                | 19/19   |
+| Combined workspace inventory  | 351/351 |
+| Manual acceptance             | 20/20   |
+| HTTP security checks          | 10/10   |
+| Database integrity            | 8/8     |
 
 ### Accepted limitations
 
@@ -2324,3 +2324,101 @@ Merge execution and production deployment approval
 are not claimed.
 
 Task 25.02 implementation and review are complete.
+
+## Task 25.03 — Workspace Selection and Context
+
+### Task 25.03.01 — Architecture and Context API Contracts
+
+Scope: Architecture and documentation.
+
+### Design Deliverables
+
+- Session-scoped workspace context architecture.
+- Server-side authentication session lifecycle.
+- PostgreSQL persistence design.
+- GET, PUT and DELETE API contracts.
+- Membership authorization rules.
+- Atomic optimistic concurrency.
+- Frontend integration design.
+- Context restoration and synchronization.
+- Acceptance test plan.
+
+### Implementation Roadmap
+
+| Task     | Description                          |
+| -------- | ------------------------------------ |
+| 25.03.01 | Architecture and API contracts       |
+| 25.03.02 | DTOs and validation                  |
+| 25.03.03 | Membership validation                |
+| 25.03.04 | Context persistence and service      |
+| 25.03.05 | Controller and API integration       |
+| 25.03.06 | Frontend types and API client        |
+| 25.03.07 | Workspace Context Provider           |
+| 25.03.08 | Workspace card selection             |
+| 25.03.09 | Workspace Switcher UI                |
+| 25.03.10 | Workspace Switcher integration       |
+| 25.03.11 | Context restoration and route guards |
+| 25.03.12 | Onboarding integration               |
+| 25.03.13 | Workspace authorization              |
+| 25.03.14 | Session isolation                    |
+| 25.03.15 | Concurrency and race conditions      |
+| 25.03.16 | Backend automated and security tests |
+| 25.03.17 | Frontend automated tests             |
+| 25.03.18 | E2E and manual regression tests      |
+| 25.03.19 | Documentation                        |
+| 25.03.20 | Final GitHub review                  |
+
+### Implementation Dependency
+
+Trusted session identity and server-side session lifecycle
+must be available before context persistence and mutation
+endpoints are enabled.
+
+The detailed implementation order must respect this dependency.
+
+### Acceptance Test Plan
+
+| ID     | Scenario                              |
+| ------ | ------------------------------------- |
+| CTX-01 | Read initial empty context            |
+| CTX-02 | Select an authorized workspace        |
+| CTX-03 | Switch active workspace               |
+| CTX-04 | Clear workspace selection             |
+| CTX-05 | Restore context after reload          |
+| CTX-06 | Reject unauthorized workspace         |
+| CTX-07 | Reject revoked membership             |
+| CTX-08 | Reject disabled workspace             |
+| CTX-09 | Reject unauthenticated requests       |
+| CTX-10 | Reject invalid CSRF token             |
+| CTX-11 | Reject stale context version          |
+| CTX-12 | Reject missing context version        |
+| CTX-13 | Isolate independent sessions          |
+| CTX-14 | Revoke context during logout          |
+| CTX-15 | Reject expired sessions               |
+| CTX-16 | Handle concurrent mutations           |
+| CTX-17 | Synchronize browser tabs              |
+| CTX-18 | Prevent cross-workspace leakage       |
+| CTX-19 | Reconcile invalid selected membership |
+| CTX-20 | Preserve monotonic context versions   |
+| CTX-21 | Reject malformed context versions     |
+| CTX-22 | Preserve version during valid no-op   |
+| CTX-23 | Ignore stale frontend responses       |
+| CTX-24 | Prevent pending mutation redirection  |
+
+### Validation Status
+
+The scenarios above are planned acceptance criteria.
+
+No automated test execution is claimed for this design task.
+
+### Completion Criteria
+
+- Architecture documented.
+- API contracts documented.
+- Database design documented.
+- Security requirements documented.
+- Frontend integration documented.
+- Acceptance scenarios documented.
+- No production code changes.
+- Documentation committed and pushed.
+- Final repository review approved.
