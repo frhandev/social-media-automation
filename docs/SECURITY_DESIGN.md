@@ -1,5 +1,49 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
+## Current Workspace Security Status
+
+Workspace context security is implemented through Task 25.03.15.
+
+### Implemented Controls
+
+- Authenticated session validation.
+- Session-bound workspace context.
+- Active workspace membership validation.
+- Object-level authorization for workspace selection.
+- CSRF protection for context mutations.
+- Context version validation and conflict handling.
+- Server-side protected-route verification.
+- Client-side context recovery and state isolation.
+- Stale-response and asynchronous navigation safeguards.
+
+### Security Boundaries
+
+Backend authorization is the authoritative security boundary.
+
+Frontend route guards, hidden content, inert elements and React component keys are defense-in-depth mechanisms.
+
+Retained components may continue executing effects during temporary verification. Future resource implementations must cancel or isolate workspace-scoped requests and external caches.
+
+### Residual Risks
+
+- Aborting a browser request does not roll back a committed backend mutation.
+- Routine authentication revalidation can interrupt pending operations.
+- Workspace membership authorization does not establish authorization for arbitrary business resources.
+- Production cookie, proxy, key management and deployment configuration require separate verification.
+
+### Mandatory Resource Authorization Requirements
+
+Every future workspace-owned resource API must validate:
+
+1. The authenticated session.
+2. Active workspace membership.
+3. Resource ownership within the authorized workspace.
+4. Operation-specific permissions.
+
+Cross-tenant access tests must accompany the corresponding resource implementation.
+
+Historical security design statements remain available as development records. This section defines the current workspace context security status.
+
 ## Workspace listing security — current through Task 25.02.13
 
 - Backend authorization derives the user ID from the authenticated Identity principal and verifies the existing user. Active membership and non-disabled workspace predicates scope both items and totals. Caller-supplied user IDs, role or tenant headers cannot change that scope; creator identity alone grants no listing access.

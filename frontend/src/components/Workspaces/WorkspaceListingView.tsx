@@ -380,11 +380,6 @@ export default function WorkspaceListingView({
             disabled={!pagination?.canGoNext}
             aria-label="Next workspace page"
             onClick={() => {
-              console.log("[DEBUG] Next clicked", {
-                responsePage: response?.page,
-                canGoNext: pagination?.canGoNext,
-              });
-
               if (response && pagination?.canGoNext) {
                 onPageChange(response.page + 1);
               }

@@ -1,5 +1,27 @@
 # SocialFlow AI — REST API Contracts v1
 
+## Current Workspace Context Contract Status
+
+The workspace context API and frontend integration are implemented through Task 25.03.15.
+
+The following endpoints remain unchanged:
+
+- GET /api/v1/workspaces/context
+- PUT /api/v1/workspaces/context
+- DELETE /api/v1/workspaces/context
+
+Unsafe context mutations require the existing CSRF token and X-Workspace-Context-Version header.
+
+The backend remains authoritative for session validity, membership authorization and context version validation.
+
+The frontend implements context restoration, workspace selection, switching, reconciliation and protected-route integration.
+
+Earlier pending frontend integration statements are historical and are superseded by this implementation status.
+
+No API contract changes are introduced by Tasks 25.03.16–25.03.20.
+
+Business resource endpoints must independently enforce workspace ownership and operation-specific authorization.
+
 ## Current contract status — Task 25.02.13 (2026-12-18)
 
 The implemented workspace API surface includes:

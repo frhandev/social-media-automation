@@ -1,5 +1,45 @@
 # Frontend Sitemap & User Flow
 
+## Current Workspace Context Flow
+
+The authenticated application uses server-side session verification followed by active workspace context verification.
+
+### Route Resolution
+
+| Condition                         | Destination           |
+| --------------------------------- | --------------------- |
+| Unauthenticated session           | /login                |
+| No active memberships             | /workspaces/new       |
+| Membership without active context | /workspaces           |
+| Verified active context           | Protected application |
+| Unavailable server verification   | /session-unavailable  |
+
+Workspace listing and creation remain accessible to authenticated users without requiring an active workspace.
+
+### Client Lifecycle
+
+ProtectedSessionGate verifies the authenticated account.
+
+WorkspaceGuard verifies the client workspace context and scopes mounted application state to the admitted workspace identifier.
+
+Temporary verification hides retained content and disables interaction.
+
+A confirmed workspace change, cleared context or verification error removes previously admitted workspace state.
+
+### Workspace Selection and Recovery
+
+Workspace selection and clearing use versioned backend mutations.
+
+Failed or uncertain mutations are reconciled through the authoritative context endpoint.
+
+Creation recovery does not automatically repeat workspace creation.
+
+Session-bound operation guards prevent stale asynchronous navigation.
+
+Routine authentication revalidation may invalidate the workspace switcher list.
+
+This flow supersedes earlier preview and pending descriptions of workspace context integration.
+
 ## Current routing and integration — Task 25.02.13 (2026-12-18)
 
 The authenticated `/workspaces` route uses real server-side pagination. An existing active membership is not required to enter the listing.
