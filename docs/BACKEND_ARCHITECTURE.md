@@ -714,3 +714,17 @@ AuthenticationSessionService provides server-generated session identifiers and t
 The existing authentication cookie issuance, renewal and logout pipeline has not yet been integrated with the new session service.
 
 No context HTTP endpoint may be enabled until trusted session lifecycle integration is complete.
+
+### Authentication Session Integration
+
+AuthenticationService coordinates password validation, session creation and cookie issuance.
+
+SessionClaims provides centralized extraction of trusted user and session identifiers.
+
+AuthenticationSessionService manages session creation, validation, renewal and revocation.
+
+SessionCookieEvents coordinates database-backed session validation with ASP.NET Core Identity cookie authentication.
+
+Session and context renewal follow the existing database locking order.
+
+No workspace context HTTP endpoints are introduced by this implementation.

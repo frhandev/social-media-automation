@@ -1218,4 +1218,267 @@ public sealed class WorkspaceQueryTests : IAsyncLifetime
 
         Assert.Null(stored.WorkspaceId);
     }
+
+    [Fact]
+    public async Task Session_Validate_AcceptsActiveSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        Assert.True(await service.ValidateAsync(
+            userId,
+            sessionId));
+    }
+
+    [Fact]
+    public async Task Session_Validate_RejectsForeignSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        Assert.False(await service.ValidateAsync(
+            otherUserId,
+            sessionId));
+    }
+
+    [Fact]
+    public async Task Session_Renew_UpdatesBothExpirations()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        var expiration = DateTime.UtcNow.AddHours(8);
+
+        Assert.True(await service.RenewAsync(
+            userId,
+            sessionId,
+            expiration));
+
+        var session = await db.AuthenticationSessions
+            .AsNoTracking()
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        var context = await db.WorkspaceContexts
+            .AsNoTracking()
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(
+            session.ExpiresAtUtc,
+            context.ExpiresAtUtc);
+
+        Assert.Equal(
+            expiration,
+            session.ExpiresAtUtc,
+            TimeSpan.FromMilliseconds(1));
+
+        Assert.Equal(0L, context.ContextVersion);
+    }
+
+    [Fact]
+    public async Task Session_Renew_RejectsRevokedSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        await service.RevokeAsync(userId, sessionId);
+
+        var renewed = await service.RenewAsync(
+            userId,
+            sessionId,
+            DateTime.UtcNow.AddHours(8));
+
+        Assert.False(renewed);
+
+        Assert.False(await service.ValidateAsync(
+            userId,
+            sessionId));
+    }
+
+    [Fact]
+    public async Task Session_Renew_RejectsExpiredSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var expiredAt = DateTime.UtcNow.AddHours(-1);
+
+        await db.AuthenticationSessions
+            .Where(item =>
+                item.SessionId == sessionId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(
+                    item => item.IssuedAtUtc,
+                    expiredAt.AddHours(-1))
+                .SetProperty(
+                    item => item.ExpiresAtUtc,
+                    expiredAt));
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        Assert.False(await service.RenewAsync(
+            userId,
+            sessionId,
+            DateTime.UtcNow.AddHours(8)));
+    }
+
+    [Fact]
+    public async Task Session_Renew_DoesNotShortenExpiration()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        var later = DateTime.UtcNow.AddHours(8);
+        var earlier = DateTime.UtcNow.AddHours(4);
+
+        Assert.True(await service.RenewAsync(
+            userId,
+            sessionId,
+            later));
+
+        Assert.True(await service.RenewAsync(
+            userId,
+            sessionId,
+            earlier));
+
+        var session = await db.AuthenticationSessions
+            .AsNoTracking()
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(
+            later,
+            session.ExpiresAtUtc,
+            TimeSpan.FromMilliseconds(1));
+    }
+
+    [Fact]
+    public async Task Session_ConcurrentRenewAndRevoke_RemainsRevoked()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var renewDb = CreateContext();
+        await using var revokeDb = CreateContext();
+
+        var renewService =
+            new AuthenticationSessionService(
+                renewDb,
+                TimeProvider.System);
+
+        var revokeService =
+            new AuthenticationSessionService(
+                revokeDb,
+                TimeProvider.System);
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        await Task.WhenAll(
+            renewService.RenewAsync(
+                userId,
+                sessionId,
+                DateTime.UtcNow.AddHours(8),
+                timeout.Token),
+
+            revokeService.RevokeAsync(
+                userId,
+                sessionId,
+                timeout.Token));
+
+        await using var verificationDb = CreateContext();
+
+        var session = await verificationDb
+            .AuthenticationSessions
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        var context = await verificationDb
+            .WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.NotNull(session.RevokedAtUtc);
+        Assert.NotNull(context.RetiredAtUtc);
+    }
+
+
+    [Fact]
+    public async Task Session_MembershipRevokedBeforeSelection_IsRejected()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var writerDb = CreateContext();
+
+        await using var transaction =
+            await writerDb.Database.BeginTransactionAsync();
+
+        await writerDb.WorkspaceMembers
+            .Where(item =>
+                item.UserId == userId &&
+                item.WorkspaceId == ownerWorkspaceId)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(
+                    item => item.RevokedAtUtc,
+                    (DateTime?)DateTime.UtcNow));
+
+        await using var selectionDb = CreateContext();
+
+        var service = CreateContextService(selectionDb);
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        var selectionTask = service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0,
+            timeout.Token);
+
+        await transaction.CommitAsync(timeout.Token);
+
+        var result = await selectionTask;
+
+        Assert.Equal(
+            WorkspaceContextStatus.WorkspaceUnavailable,
+            result.Status);
+
+        await using var verificationDb = CreateContext();
+
+        var stored = await verificationDb.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(0L, stored.ContextVersion);
+        Assert.Null(stored.WorkspaceId);
+    }
 }

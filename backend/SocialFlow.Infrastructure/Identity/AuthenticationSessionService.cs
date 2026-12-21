@@ -113,4 +113,123 @@ public sealed class AuthenticationSessionService(
 
         await transaction.CommitAsync(cancellationToken);
     }
+
+    public async Task<bool> ValidateAsync(
+    Guid userId,
+    Guid sessionId,
+    CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty ||
+            sessionId == Guid.Empty)
+        {
+            return false;
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        return await db.WorkspaceContexts
+            .AsNoTracking()
+            .AnyAsync(context =>
+                context.SessionId == sessionId &&
+                context.UserId == userId &&
+                context.RetiredAtUtc == null &&
+                context.ExpiresAtUtc > now &&
+                context.Session.RevokedAtUtc == null &&
+                context.Session.ExpiresAtUtc > now &&
+                context.ExpiresAtUtc <=
+                    context.Session.ExpiresAtUtc,
+                cancellationToken);
+    }
+
+    public async Task<bool> RenewAsync(
+    Guid userId,
+    Guid sessionId,
+    DateTime expiresAtUtc,
+    CancellationToken cancellationToken = default)
+    {
+        if (userId == Guid.Empty ||
+            sessionId == Guid.Empty ||
+            expiresAtUtc.Kind != DateTimeKind.Utc)
+        {
+            return false;
+        }
+
+        await using var transaction =
+            await db.Database.BeginTransactionAsync(
+                cancellationToken);
+
+        var sessions = await db.AuthenticationSessions
+            .FromSqlInterpolated($"""
+            SELECT *
+            FROM "AuthenticationSessions"
+            WHERE "SessionId" = {sessionId}
+              AND "UserId" = {userId}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var session = sessions.SingleOrDefault();
+
+        var contexts = await db.WorkspaceContexts
+            .FromSqlInterpolated($"""
+            SELECT *
+            FROM "WorkspaceContexts"
+            WHERE "SessionId" = {sessionId}
+              AND "UserId" = {userId}
+            FOR UPDATE
+            """)
+            .AsNoTracking()
+            .ToListAsync(cancellationToken);
+
+        var context = contexts.SingleOrDefault();
+
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        if (session is null ||
+            context is null ||
+            session.RevokedAtUtc is not null ||
+            context.RetiredAtUtc is not null ||
+            session.ExpiresAtUtc <= now ||
+            context.ExpiresAtUtc <= now ||
+            context.ExpiresAtUtc > session.ExpiresAtUtc ||
+            expiresAtUtc <= now)
+        {
+            return false;
+        }
+
+        var newExpiration =
+            expiresAtUtc > session.ExpiresAtUtc
+                ? expiresAtUtc
+                : session.ExpiresAtUtc;
+
+        var sessionRows = await db.AuthenticationSessions
+            .Where(item =>
+                item.SessionId == sessionId &&
+                item.UserId == userId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(
+                    item => item.ExpiresAtUtc,
+                    newExpiration),
+                cancellationToken);
+
+        var contextRows = await db.WorkspaceContexts
+            .Where(item =>
+                item.SessionId == sessionId &&
+                item.UserId == userId)
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(
+                    item => item.ExpiresAtUtc,
+                    newExpiration),
+                cancellationToken);
+
+        if (sessionRows != 1 || contextRows != 1)
+        {
+            return false;
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+
+        return true;
+    }
 }

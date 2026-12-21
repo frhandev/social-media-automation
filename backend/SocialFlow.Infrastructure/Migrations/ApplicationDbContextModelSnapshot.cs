@@ -449,7 +449,7 @@ namespace SocialFlow.Infrastructure.Migrations
                     b.HasOne("SocialFlow.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
@@ -473,7 +473,7 @@ namespace SocialFlow.Infrastructure.Migrations
                         .WithOne()
                         .HasForeignKey("SocialFlow.Domain.Workspaces.WorkspaceContext", "SessionId", "UserId")
                         .HasPrincipalKey("SocialFlow.Domain.Authentication.AuthenticationSession", "SessionId", "UserId")
-                        .OnDelete(DeleteBehavior.Restrict)
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
                     b.Navigation("Session");

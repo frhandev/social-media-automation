@@ -960,3 +960,27 @@ The existing eight-hour sliding authentication cookie policy is unchanged.
 Session issuance, renewal, security-stamp validation and logout integration remain mandatory prerequisites to exposing context endpoints.
 
 Concurrency tests covering simultaneous context mutations are included. Additional deterministic revocation and expiration race tests are required before production security approval.
+
+### Authentication Session Lifecycle — Task 25.03.04
+
+Successful password authentication creates a server-generated authentication session and an initial empty workspace context.
+
+The protected authentication ticket contains a dedicated socialflow:session_id claim.
+
+Authenticated requests validate session ownership, expiration, revocation and context retirement.
+
+Logout revokes the server-side session and retires its workspace context.
+
+Sliding expiration coordinates authentication session and workspace context expiration.
+
+Session renewal cannot reactivate expired or revoked sessions.
+
+ASP.NET Core Identity security-stamp validation remains enabled.
+
+The session claim is preserved when Identity refreshes the principal.
+
+The existing eight-hour sliding cookie policy is retained.
+
+Legacy authentication tickets without a session claim require reauthentication.
+
+HTTP-level cookie lifecycle and deterministic authorization race tests remain required before final security approval.

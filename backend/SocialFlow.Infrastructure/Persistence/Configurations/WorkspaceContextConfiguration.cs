@@ -56,7 +56,7 @@ public sealed class WorkspaceContextConfiguration
                     session.SessionId,
                     session.UserId
                 })
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne(context => context.Workspace)
             .WithMany()

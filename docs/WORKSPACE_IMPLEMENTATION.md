@@ -2558,3 +2558,31 @@ Actual results remain pending local developer execution.
 - HTTP controller integration.
 
 No frontend changes or public context endpoints are introduced.
+
+### Task 25.03.04 — Authentication Lifecycle Integration
+
+**Status:** Implementation prepared — verification pending.
+
+#### Implemented Components
+
+- Trusted session claim extraction.
+- Session creation during login.
+- Session revocation during logout.
+- Database-backed session validation.
+- Coordinated sliding expiration.
+- Security-stamp principal refresh integration.
+- Legacy cookie rejection.
+- Eight additional PostgreSQL integration test cases.
+
+#### Verification Requirements
+
+- Successful backend build without warnings.
+- All session service tests pass.
+- All context persistence tests pass.
+- Existing authentication regression tests pass.
+- Manual authentication acceptance tests pass.
+- HTTP-level cookie lifecycle tests pass.
+- Deterministic authorization race tests pass.
+- Final GitHub code review approved.
+
+Task 25.03.05 remains blocked until the remaining verification requirements are satisfied.

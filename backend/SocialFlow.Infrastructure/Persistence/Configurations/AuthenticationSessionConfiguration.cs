@@ -37,7 +37,7 @@ public sealed class AuthenticationSessionConfiguration
         builder.HasOne<ApplicationUser>()
             .WithMany()
             .HasForeignKey(session => session.UserId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasIndex(session => session.UserId);
 
