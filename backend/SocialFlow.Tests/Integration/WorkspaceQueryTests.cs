@@ -7,6 +7,7 @@ using Testcontainers.PostgreSql;
 using Microsoft.Extensions.DependencyInjection;
 using SocialFlow.Application.Workspaces;
 using SocialFlow.Tests.Infrastructure;
+using SocialFlow.Application.Authentication;
 
 namespace SocialFlow.Tests.Integration;
 
@@ -726,5 +727,495 @@ public sealed class WorkspaceQueryTests : IAsyncLifetime
         Assert.NotNull(result);
         Assert.Equal(ownerWorkspaceId, result.Id);
         Assert.Equal("owner", result.Role);
+    }
+
+    private static IWorkspaceContextService CreateContextService(
+    ApplicationDbContext db)
+    {
+        return new WorkspaceContextService(
+            db,
+            new WorkspaceService(db),
+            TimeProvider.System);
+    }
+
+    private async Task<Guid> CreateTestSessionAsync(
+        Guid? sessionUserId = null)
+    {
+        await using var db = CreateContext();
+
+        IAuthenticationSessionService service =
+            new AuthenticationSessionService(
+                db,
+                TimeProvider.System);
+
+        return await service.CreateAsync(
+            sessionUserId ?? userId,
+            DateTime.UtcNow.AddHours(1));
+    }
+    [Fact]
+    public async Task Context_NewSession_StartsEmpty()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        var result = await service.GetAsync(
+            userId,
+            sessionId);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            result.Status);
+
+        Assert.NotNull(result.Context);
+        Assert.Equal(0L, result.Context.ContextVersion);
+        Assert.Null(result.Context.ActiveWorkspace);
+    }
+
+    [Fact]
+    public async Task Context_Select_PersistsWorkspace()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using (var db = CreateContext())
+        {
+            var result = await CreateContextService(db)
+                .SelectAsync(
+                    userId,
+                    sessionId,
+                    ownerWorkspaceId,
+                    0);
+
+            Assert.Equal(
+                WorkspaceContextStatus.Success,
+                result.Status);
+
+            Assert.NotNull(result.Context);
+            Assert.Equal(1L, result.Context.ContextVersion);
+        }
+
+        await using var reader = CreateContext();
+
+        var stored = await reader.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(ownerWorkspaceId, stored.WorkspaceId);
+        Assert.Equal(1L, stored.ContextVersion);
+    }
+
+    [Fact]
+    public async Task Context_Switch_IncrementsVersion()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var adminId = await db.Workspaces
+            .Where(item => item.Name == "Admin Studio")
+            .Select(item => item.Id)
+            .SingleAsync();
+
+        var service = CreateContextService(db);
+
+        var first = await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            first.Status);
+
+        var second = await service.SelectAsync(
+            userId,
+            sessionId,
+            adminId,
+            1);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            second.Status);
+
+        Assert.NotNull(second.Context);
+        Assert.Equal(2L, second.Context.ContextVersion);
+
+        Assert.Equal(
+            adminId,
+            second.Context.ActiveWorkspace!.Id);
+
+        Assert.Equal(
+            "admin",
+            second.Context.ActiveWorkspace.Role);
+    }
+
+    [Fact]
+    public async Task Context_RepeatedSelection_IsNoOp()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0);
+
+        var result = await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            1);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            result.Status);
+
+        Assert.Equal(1L, result.Context!.ContextVersion);
+    }
+
+    [Fact]
+    public async Task Context_Clear_PreservesVersionHistory()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0);
+
+        var result = await service.ClearAsync(
+            userId,
+            sessionId,
+            1);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            result.Status);
+
+        Assert.Equal(2L, result.Context!.ContextVersion);
+        Assert.Null(result.Context.ActiveWorkspace);
+
+        var repeated = await service.ClearAsync(
+            userId,
+            sessionId,
+            2);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            repeated.Status);
+
+        Assert.Equal(
+            2L,
+            repeated.Context!.ContextVersion);
+    }
+
+    [Fact]
+    public async Task Context_StaleVersion_ReturnsConflict()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0);
+
+        var result = await service.ClearAsync(
+            userId,
+            sessionId,
+            0);
+
+        Assert.Equal(
+            WorkspaceContextStatus.VersionConflict,
+            result.Status);
+
+        Assert.Null(result.Context);
+    }
+
+    [Theory]
+    [InlineData("Private Studio")]
+    [InlineData("Former Studio")]
+    [InlineData("Disabled Studio")]
+    public async Task Context_RejectsUnavailableWorkspace(
+    string workspaceName)
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var workspaceId = await db.Workspaces
+            .Where(item => item.Name == workspaceName)
+            .Select(item => item.Id)
+            .SingleAsync();
+
+        var result = await CreateContextService(db)
+            .SelectAsync(
+                userId,
+                sessionId,
+                workspaceId,
+                0);
+
+        Assert.Equal(
+            WorkspaceContextStatus.WorkspaceUnavailable,
+            result.Status);
+
+        var stored = await db.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(0L, stored.ContextVersion);
+        Assert.Null(stored.WorkspaceId);
+    }
+
+    [Fact]
+    public async Task Context_Sessions_AreIsolated()
+    {
+        var firstSession = await CreateTestSessionAsync();
+        var secondSession = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        await service.SelectAsync(
+            userId,
+            firstSession,
+            ownerWorkspaceId,
+            0);
+
+        var second = await service.GetAsync(
+            userId,
+            secondSession);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            second.Status);
+
+        Assert.Equal(0L, second.Context!.ContextVersion);
+        Assert.Null(second.Context.ActiveWorkspace);
+    }
+
+    [Fact]
+    public async Task Context_RejectsForeignSession()
+    {
+        var sessionId = await CreateTestSessionAsync(
+            otherUserId);
+
+        await using var db = CreateContext();
+
+        var result = await CreateContextService(db)
+            .GetAsync(userId, sessionId);
+
+        Assert.Equal(
+            WorkspaceContextStatus.InvalidSession,
+            result.Status);
+    }
+
+    [Fact]
+    public async Task Context_RejectsRevokedSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var sessions = new AuthenticationSessionService(
+            db,
+            TimeProvider.System);
+
+        await sessions.RevokeAsync(userId, sessionId);
+
+        var result = await CreateContextService(db)
+            .GetAsync(userId, sessionId);
+
+        Assert.Equal(
+            WorkspaceContextStatus.InvalidSession,
+            result.Status);
+    }
+
+    [Fact]
+    public async Task Context_RejectsExpiredSession()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var expiredAt = DateTime.UtcNow.AddHours(-1);
+        var issuedAt = expiredAt.AddHours(-1);
+
+        await db.AuthenticationSessions
+            .Where(item => item.SessionId == sessionId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(
+                    item => item.IssuedAtUtc,
+                    issuedAt)
+                .SetProperty(
+                    item => item.ExpiresAtUtc,
+                    expiredAt));
+
+        var result = await CreateContextService(db)
+            .GetAsync(userId, sessionId);
+
+        Assert.Equal(
+            WorkspaceContextStatus.InvalidSession,
+            result.Status);
+    }
+
+    [Fact]
+    public async Task Context_Get_HidesRevokedWorkspace()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        var service = CreateContextService(db);
+
+        await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            0);
+
+        await db.WorkspaceMembers
+            .Where(item =>
+                item.UserId == userId &&
+                item.WorkspaceId == ownerWorkspaceId)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(
+                    item => item.RevokedAtUtc,
+                    (DateTime?)DateTime.UtcNow));
+
+        var result = await service.GetAsync(
+            userId,
+            sessionId);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            result.Status);
+
+        Assert.Null(result.Context!.ActiveWorkspace);
+        Assert.Equal(1L, result.Context.ContextVersion);
+    }
+
+    [Fact]
+    public async Task Context_ConcurrentMutations_OnlyOneWins()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        Guid adminId;
+
+        await using (var reader = CreateContext())
+        {
+            adminId = await reader.Workspaces
+                .Where(item => item.Name == "Admin Studio")
+                .Select(item => item.Id)
+                .SingleAsync();
+        }
+
+        await using var firstDb = CreateContext();
+        await using var secondDb = CreateContext();
+
+        var firstService = CreateContextService(firstDb);
+        var secondService = CreateContextService(secondDb);
+
+        using var timeout = new CancellationTokenSource(
+            TimeSpan.FromSeconds(30));
+
+        var results = await Task.WhenAll(
+            firstService.SelectAsync(
+                userId,
+                sessionId,
+                ownerWorkspaceId,
+                0,
+                timeout.Token),
+
+            secondService.SelectAsync(
+                userId,
+                sessionId,
+                adminId,
+                0,
+                timeout.Token));
+
+        Assert.Single(results, result =>
+            result.Status == WorkspaceContextStatus.Success);
+
+        Assert.Single(results, result =>
+            result.Status == WorkspaceContextStatus.VersionConflict);
+
+        await using var verificationDb = CreateContext();
+
+        var stored = await verificationDb.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(1L, stored.ContextVersion);
+
+        var winner = results.Single(result =>
+            result.Status == WorkspaceContextStatus.Success);
+
+        Assert.Equal(
+            winner.Context!.ActiveWorkspace!.Id,
+            stored.WorkspaceId);
+    }
+
+    [Fact]
+    public async Task Context_MaxVersion_DoesNotOverflow()
+    {
+        var sessionId = await CreateTestSessionAsync();
+
+        await using var db = CreateContext();
+
+        await db.WorkspaceContexts
+            .Where(item => item.SessionId == sessionId)
+            .ExecuteUpdateAsync(setters =>
+                setters.SetProperty(
+                    item => item.ContextVersion,
+                    WorkspaceContextVersion.MaxValue));
+
+        var service = CreateContextService(db);
+
+        var noOp = await service.ClearAsync(
+            userId,
+            sessionId,
+            WorkspaceContextVersion.MaxValue);
+
+        Assert.Equal(
+            WorkspaceContextStatus.Success,
+            noOp.Status);
+
+        var result = await service.SelectAsync(
+            userId,
+            sessionId,
+            ownerWorkspaceId,
+            WorkspaceContextVersion.MaxValue);
+
+        Assert.Equal(
+            WorkspaceContextStatus.VersionExhausted,
+            result.Status);
+
+        var stored = await db.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(
+            WorkspaceContextVersion.MaxValue,
+            stored.ContextVersion);
+
+        Assert.Null(stored.WorkspaceId);
     }
 }

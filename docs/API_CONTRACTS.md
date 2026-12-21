@@ -1900,8 +1900,7 @@ Errors must follow the existing API error conventions.
   (JavaScript's maximum safe integer). Leading zeroes are accepted.
   Signs, whitespace in the parsed value, commas, duplicate values,
   fractions, exponent notation and overflow are invalid.
-- Missing header maps to 428; a present but malformed header maps to
-  400. The future controller must preserve that distinction and handle
+- Missing header maps to 428; a present but malformed header maps to 400. The future controller must preserve that distinction and handle
   the parser's result before using the parsed version.
 - Responses expose `contextVersion` as a JSON number and always include
   `activeWorkspace`, which may be null. Version 0 is the initial empty
@@ -1929,3 +1928,17 @@ Errors must follow the existing API error conventions.
 - User identity must come from authenticated server-side claims.
 - Workspace context is not a substitute for resource authorization.
 - Unauthorized workspace existence must not be disclosed.
+
+### Persistence Service Behavior — Task 25.03.04
+
+A context read returns the current context version and an active workspace summary only when the stored workspace remains available to the authenticated user.
+
+If the stored workspace becomes unavailable, the response contains activeWorkspace: null without automatically changing the persisted selection or context version.
+
+Current-version no-op mutations preserve the stored version.
+
+State-changing mutations increment the context version exactly once.
+
+Version exhaustion fails closed without resetting the version.
+
+The persistence service has been introduced, but public HTTP endpoints remain disabled pending trusted authentication session lifecycle integration.

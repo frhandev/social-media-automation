@@ -682,3 +682,35 @@ Workspace creator identity alone does not grant access. Current active membershi
 This resolver does not establish an authentication session, persist workspace context or guarantee atomic authorization for subsequent mutations.
 
 No database schema or API contract changes are introduced by Task 25.03.03.
+
+### Task 25.03.04 — Workspace Context Service
+
+The Application layer defines IWorkspaceContextService and IAuthenticationSessionService.
+
+The Infrastructure layer implements both contracts using ApplicationDbContext.
+
+WorkspaceContextService supports:
+
+- Reading the current session context.
+- Selecting and switching workspaces.
+- Clearing the selected workspace.
+- Current-version no-op operations.
+- Stale-version conflict detection.
+- Context version exhaustion handling.
+
+Transactions acquire locks in the following order:
+
+1. Authentication session.
+2. Workspace context.
+3. Target workspace.
+4. Target workspace membership.
+
+The existing membership validator is reused within the same scoped DbContext.
+
+GET operations hide unavailable workspaces without automatically changing the persisted selection or context version.
+
+AuthenticationSessionService provides server-generated session identifiers and transactional revocation.
+
+The existing authentication cookie issuance, renewal and logout pipeline has not yet been integrated with the new session service.
+
+No context HTTP endpoint may be enabled until trusted session lifecycle integration is complete.

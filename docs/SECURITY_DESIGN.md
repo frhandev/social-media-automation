@@ -940,3 +940,23 @@ a pending resource mutation to a different workspace.
 - Stale membership
 - Concurrent context updates
 - Cross-workspace mutation errors
+
+### Workspace Context Transaction Security — Task 25.03.04
+
+Workspace context operations validate session ownership, expiration, revocation and retirement.
+
+Membership and workspace rows are locked during selection transactions to coordinate authorization with persistence.
+
+Conditional updates enforce the expected context version and maximum supported version.
+
+Session revocation acquires the same session lock used by context operations.
+
+Workspace context remains separate from resource-level authorization.
+
+The persistence service must only receive session identifiers obtained from trusted server-side authentication infrastructure.
+
+The existing eight-hour sliding authentication cookie policy is unchanged.
+
+Session issuance, renewal, security-stamp validation and logout integration remain mandatory prerequisites to exposing context endpoints.
+
+Concurrency tests covering simultaneous context mutations are included. Additional deterministic revocation and expiration race tests are required before production security approval.

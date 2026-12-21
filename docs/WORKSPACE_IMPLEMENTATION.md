@@ -2522,3 +2522,39 @@ Membership resolution is a point-in-time authorization check. Future context mut
 - Documentation updated.
 - Changes committed and pushed.
 - Final GitHub review approved.
+
+### Task 25.03.04 — Context Service & Persistence
+
+**Status:** Implementation prepared — local verification pending.
+
+#### Implemented Components
+
+- AuthenticationSession entity.
+- WorkspaceContext entity.
+- EF Core entity configurations.
+- ApplicationDbContext integration.
+- Authentication session service.
+- Workspace context service.
+- Transactional context mutations.
+- Ordered database row locking.
+- Conditional context version updates.
+- Dependency injection registration.
+
+#### Testing
+
+Sixteen new PostgreSQL integration test cases cover session creation, context selection, switching, clearing, no-op operations, stale versions, unavailable workspaces, session isolation, revoked sessions, expired sessions, concurrent mutations and version exhaustion.
+
+Expected result: all new tests and existing regression tests pass.
+
+Actual results remain pending local developer execution.
+
+#### Remaining Prerequisites
+
+- Trusted authentication session claim issuance.
+- Cookie renewal and session expiration coordination.
+- Authentication session revocation during logout.
+- Security-stamp integration.
+- Additional deterministic authorization race tests.
+- HTTP controller integration.
+
+No frontend changes or public context endpoints are introduced.

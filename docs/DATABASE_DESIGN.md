@@ -416,3 +416,27 @@ session, unavailable context or version conflict as appropriate.
 ### Migration Status
 
 No database migration is introduced by Tasks 25.03.01 or 25.03.02.
+
+### Task 25.03.04 — Persistence Implementation
+
+The AuthenticationSessions and WorkspaceContexts entities and EF Core configurations have been introduced.
+
+The schema includes:
+
+- Session-scoped workspace context.
+- Composite session ownership foreign key.
+- Context version range constraints.
+- Initial context state constraint.
+- Expiration and retirement constraints.
+- Restricted foreign key deletion.
+- Session and workspace lookup indexes.
+
+Context creation is coordinated with authentication session creation through a single SaveChanges operation.
+
+Context mutations use a database transaction, ordered row locking and conditional version updates.
+
+Session expiration and context expiration are validated by the service. Cross-table expiration consistency is not enforced by a database check constraint.
+
+The AddWorkspaceContextPersistence migration must be generated and verified locally.
+
+Authentication cookie lifecycle integration remains pending.

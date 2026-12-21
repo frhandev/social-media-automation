@@ -55,6 +55,17 @@ public static class DependencyInjection
             serviceProvider => serviceProvider
                 .GetRequiredService<WorkspaceService>());
 
+        services.AddSingleton<TimeProvider>(
+            TimeProvider.System);
+
+        services.AddScoped<
+            IAuthenticationSessionService,
+            AuthenticationSessionService>();
+
+        services.AddScoped<
+            IWorkspaceContextService,
+            WorkspaceContextService>();
+
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(
                 name: "postgresql",
