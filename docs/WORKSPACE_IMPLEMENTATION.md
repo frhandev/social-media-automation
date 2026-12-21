@@ -2422,3 +2422,53 @@ No automated test execution is claimed for this design task.
 - No production code changes.
 - Documentation committed and pushed.
 - Final repository review approved.
+
+### Task 25.03.02 — DTOs and Input Validation
+
+Scope: Application-layer contract types, pure validation and unit tests.
+Local test execution and final GitHub review are pending.
+
+#### Deliverables
+
+- SelectWorkspaceRequest: nullable required UUID with Guid.Empty
+  validation and per-type rejection of unmapped JSON properties.
+- ActiveWorkspaceResponse: restricted id/name/role summary using the
+  existing lowercase role values.
+- WorkspaceContextResponse: safe numeric context version and explicitly
+  nullable active workspace; version zero only allows an empty context.
+- WorkspaceContextVersion: header name, safe integer range and pure
+  parser with distinct Missing, Invalid and Valid outcomes.
+- WorkspaceContextDtoTests and WorkspaceContextVersionTests.
+
+#### Contract Decisions
+
+- Keep role as the context property, with owner/admin/member values
+  consistent with workspace listing.
+- Keep ContextVersion independent of Workspace.Version. Permit
+  0–9007199254740991 inclusive and preserve positive values on clear.
+- Accept one digit-only header value; distinguish an absent header
+  (future 428) from invalid or multiple values (future 400).
+- Preserve selection privacy with a uniform 404 for unavailable
+  workspaces on the future context selection endpoint.
+- No controller, HTTP status mapping, membership authorization, session
+  lifecycle implementation, CAS, migration or frontend changes in this task.
+
+#### Verification
+
+The new xUnit tests cover DTO validation, JSON contracts, rejection of
+unmapped properties, empty and selected responses, role values, safe
+integer boundaries and header parsing. HTTP error mapping, CSRF, current
+membership validation, and concurrency require later integration tests.
+Existing workspace regression tests must also pass. No execution result
+is claimed before developer confirmation.
+
+#### Completion Criteria
+
+- Application and test projects build.
+- Both new unit-test classes and existing workspace regression tests pass.
+- Documentation reflects the implemented contract.
+- Only the intended files are committed and pushed.
+- Final repository review approved.
+
+Trusted server-side sessions and approved session-lifetime policy remain
+prerequisites to enabling context persistence and mutation endpoints.

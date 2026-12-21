@@ -285,7 +285,7 @@ UNIQUE (workspace_id, post_id, social_account_id)
 
 Application authorization must additionally query `WHERE workspace_id = @resolvedWorkspaceId` and check active `WorkspaceMembers(user_id, workspace_id)` and role **before** every access; a foreign key does not authenticate the caller. Defense-in-depth PostgreSQL RLS may be evaluated later, but no claim is made that RLS is enabled in the MVP.
 
-**Tenant-escape tests:** create users A/B in workspaces W1/W2, enumerate `GET/PATCH/DELETE` by known foreign media/post/publication IDs, send wrong `X-Workspace-Id`, manipulate body IDs and try cross-workspace FKs; expect `403` for selecting an unauthorized workspace and `404` for missing/foreign resources within an authorized workspace. Worker queries must also always carry `workspace_id`.
+**Tenant-escape tests:** create users A/B in workspaces W1/W2, enumerate `GET/PATCH/DELETE` by known foreign media/post/publication IDs, send wrong `X-Workspace-Id`, manipulate body IDs and try cross-workspace FKs; expect `404` for an unavailable workspace on the Task 25.03 context selection endpoint (including an unauthorized workspace), and `404` for missing/foreign resources within an authorized workspace. Other role-based denials within an authorized workspace remain subject to their endpoint contracts. Worker queries must also always carry `workspace_id`.
 
 ## 5. Delete behavior and retention
 
@@ -364,7 +364,10 @@ Stores the selected workspace for each authentication session.
 
 ### Constraints
 
-- ContextVersion must be non-negative.
+- ContextVersion must be in the inclusive range 0–9007199254740991
+  (2^53 − 1), matching the JSON numeric API and JavaScript safe integers.
+  `BIGINT` remains the storage type. Add a database check constraint in
+  the persistence task; version 0 represents the initial empty context.
 - Context ownership must match session ownership.
 - Enforce ownership using a composite session foreign key
   or an equivalent database-enforced constraint.
@@ -398,7 +401,11 @@ WHERE
     AND "ExpiresAtUtc" > CURRENT_TIMESTAMP;
 ```
 
-This SQL illustrates version checking only.
+This SQL illustrates version checking only. The production CAS update
+must additionally guard `ContextVersion < 9007199254740991` before an
+increment. A current-version no-op requires no increment. A required
+increment at the maximum must fail closed (internal error), not wrap or
+reset the version, and must not be misclassified as a stale version.
 
 The final implementation must additionally coordinate active
 session and membership validation within the transaction.
@@ -408,4 +415,4 @@ session, unavailable context or version conflict as appropriate.
 
 ### Migration Status
 
-No database migration is introduced by Task 25.03.01.
+No database migration is introduced by Tasks 25.03.01 or 25.03.02.

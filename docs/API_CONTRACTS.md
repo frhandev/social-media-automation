@@ -1782,7 +1782,8 @@ Frontend API client and real listing UI integration are implemented (Tasks 25.02
 
 ## Workspace Context API — Task 25.03
 
-Status: Planned — implementation pending.
+Status: Contract DTOs and version validation defined in Task 25.03.02;
+HTTP endpoints, session lifecycle, persistence and integration remain planned.
 
 ### Base Endpoint
 
@@ -1813,13 +1814,16 @@ When a workspace is selected:
   "activeWorkspace": {
     "id": "550e8400-e29b-41d4-a716-446655440000",
     "name": "Personal Workspace",
-    "role": "Owner"
+    "role": "owner"
   }
 }
 ```
 
 The workspace role must be resolved from current membership
-data rather than trusted from the client.
+data rather than trusted from the client. The context summary uses
+`role` (not the listing DTO's `currentUserRole`) with the same lowercase
+values: `owner`, `admin`, or `member`. This summary does not expose
+workspace entity versions or session/user identifiers.
 
 ### GET /api/v1/workspaces/context
 
@@ -1850,6 +1854,14 @@ Request:
 ```
 
 Success: 200 OK with the updated context.
+
+The request is represented by `SelectWorkspaceRequest`.
+`workspaceId` must be a valid, non-empty UUID. Missing or null IDs,
+invalid UUIDs and unmapped JSON properties are invalid. The context
+version is supplied only in the required header, never in the body.
+The selection DTO rejects unknown properties locally; existing APIs
+retain their existing JSON settings. A missing or null request body
+must also be rejected at the HTTP boundary.
 
 The server must validate active membership and workspace status.
 
@@ -1883,7 +1895,23 @@ Errors must follow the existing API error conventions.
 
 ### Concurrency Rules
 
-- The version header must contain a non-negative integer.
+- `X-Workspace-Context-Version` must contain exactly one value made
+  of ASCII decimal digits, within 0 through 9007199254740991 inclusive
+  (JavaScript's maximum safe integer). Leading zeroes are accepted.
+  Signs, whitespace in the parsed value, commas, duplicate values,
+  fractions, exponent notation and overflow are invalid.
+- Missing header maps to 428; a present but malformed header maps to
+  400. The future controller must preserve that distinction and handle
+  the parser's result before using the parsed version.
+- Responses expose `contextVersion` as a JSON number and always include
+  `activeWorkspace`, which may be null. Version 0 is the initial empty
+  state; a cleared context may be empty with a positive version.
+- The future persistence service must enforce the same range and reject
+  an increment beyond the maximum without resetting or wrapping the
+  version. If exhausted, a current-version no-op remains valid; a
+  required increment fails closed with an internal error (500).
+- Header syntax validation does not compare an expected version with
+  stored state and does not authorize a workspace.
 - The expected version must match the stored context version.
 - Version validation and updates must be atomic.
 - Stale versions return 409 Conflict.
