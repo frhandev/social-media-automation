@@ -44,6 +44,7 @@ function WorkspaceListingContent({
   const [completed, setCompleted] = useState<CompletedListing | null>(null);
 
   useEffect(() => {
+    console.log("[DEBUG] Loading listing:", request);
     let disposed = false;
 
     void loader.start(request).then((result) => {
@@ -103,6 +104,8 @@ export default function WorkspaceListing({ serverUserId }: Props) {
   }
 
   function handlePageChange(page: number) {
+    console.log("[DEBUG] Page change:", page);
+
     setRequest((previous) => ({
       ...previous,
       page,

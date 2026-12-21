@@ -1178,3 +1178,59 @@ permission systems remain outside the
 approved MVP scope.
 
 Production security approval is not claimed.
+
+## Workspace Tenant Isolation and Concurrency — Tasks 25.03.14–25.03.15
+
+### Authorization Boundary
+
+Workspace access is enforced by backend authentication and active membership validation.
+
+The authenticated user and session identifiers are derived from trusted server-side claims.
+
+Client-provided workspace identifiers are treated as untrusted resource references.
+
+### Object-Level Authorization
+
+Workspace listing is restricted to active memberships belonging to the authenticated user.
+
+Workspace selection requires an existing, enabled workspace and a valid, non-revoked membership.
+
+Foreign and nonexistent workspace identifiers return HTTP 404.
+
+Rejected selection requests must not modify the active workspace or context version.
+
+### Session Isolation
+
+Workspace context belongs to an authenticated session.
+
+Separate sessions must not inherit each other's active workspace selections.
+
+Frontend asynchronous navigation is guarded against session changes and component disposal.
+
+### Concurrency
+
+Context mutations require the expected context version.
+
+Stale mutations return HTTP 409.
+
+Failed or uncertain mutations are reconciled through an authoritative GET request.
+
+Mutations are not automatically replayed.
+
+### Client State Isolation
+
+The protected application subtree is keyed by the verified workspace identifier.
+
+Confirmed workspace changes and unavailable context states remove previously mounted workspace state.
+
+Temporary verification states hide and disable interaction with retained content.
+
+These client-side controls are defense-in-depth mechanisms and do not replace backend authorization.
+
+### Future Resource Requirements
+
+Every workspace-owned resource endpoint must enforce workspace membership, resource ownership and operation-specific authorization.
+
+Resource queries must be scoped to the authorized workspace.
+
+Resource-specific requests and caches must be invalidated or isolated when workspace context changes.

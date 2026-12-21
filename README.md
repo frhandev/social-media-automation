@@ -14,31 +14,31 @@ A Computer Engineering graduation project for managing, scheduling, publishing a
 
 Historical documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 was completed in the prior milestone review; the workspace-management branch was merged into main via [PR #19](https://github.com/frhandev/social-media-automation/pull/19) (merge commit `b3bfafc`). Production deployment is not approved by this record.
 
-| Capability | Current status |
-|---|---|
-| Identity, registration, login, logout and current user | Implemented |
-| Password recovery and email confirmation | Implemented with local Mailpit verification |
-| Workspace creation, owner membership and PostgreSQL persistence | Implemented |
-| Workspace status and first-workspace onboarding | Implemented |
-| Authenticated workspace listing, pagination and navigation | Implemented |
-| Workspace selection, settings and reusable tenant authorization | Planned |
+| Capability                                                                       | Current status                                  |
+| -------------------------------------------------------------------------------- | ----------------------------------------------- |
+| Identity, registration, login, logout and current user                           | Implemented                                     |
+| Password recovery and email confirmation                                         | Implemented with local Mailpit verification     |
+| Workspace creation, owner membership and PostgreSQL persistence                  | Implemented                                     |
+| Workspace status and first-workspace onboarding                                  | Implemented                                     |
+| Authenticated workspace listing, pagination and navigation                       | Implemented                                     |
+| Workspace selection, settings and reusable tenant authorization                  | Planned                                         |
 | Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
-| YouTube, TikTok, Instagram OAuth and publishing | Planned |
-| AI generation, background publishing and real analytics | Planned |
+| YouTube, TikTok, Instagram OAuth and publishing                                  | Planned                                         |
+| AI generation, background publishing and real analytics                          | Planned                                         |
 
 The first planned publishing integration is YouTube. No live social platform integration is claimed at this milestone.
 
 ## Technology stack
 
-| Layer | Technologies |
-|---|---|
-| Frontend | Next.js 16.5.1, React 19.2.8, TypeScript |
-| Styling | Tailwind CSS v4, shadcn/ui components, Lucide |
-| Backend | ASP.NET Core Web API, .NET 10, C# |
-| Persistence | Entity Framework Core 10, PostgreSQL 18 |
-| Identity | ASP.NET Core Identity, cookie authentication, antiforgery |
-| Local infrastructure | Docker Compose, PostgreSQL, Mailpit |
-| Tests | xUnit, WebApplicationFactory, PostgreSQL Testcontainers, Node test runner, Playwright Chromium |
+| Layer                | Technologies                                                                                   |
+| -------------------- | ---------------------------------------------------------------------------------------------- |
+| Frontend             | Next.js 16.5.1, React 19.2.8, TypeScript                                                       |
+| Styling              | Tailwind CSS v4, shadcn/ui components, Lucide                                                  |
+| Backend              | ASP.NET Core Web API, .NET 10, C#                                                              |
+| Persistence          | Entity Framework Core 10, PostgreSQL 18                                                        |
+| Identity             | ASP.NET Core Identity, cookie authentication, antiforgery                                      |
+| Local infrastructure | Docker Compose, PostgreSQL, Mailpit                                                            |
+| Tests                | xUnit, WebApplicationFactory, PostgreSQL Testcontainers, Node test runner, Playwright Chromium |
 
 The shadcn CLI and Playwright test runner are development dependencies. Hangfire, OpenAI API, FFmpeg/ffprobe and automated CI are planned, not implemented production capabilities.
 
@@ -115,18 +115,32 @@ The [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) document is the
 
 ## Documentation
 
-| Document | Purpose |
-|---|---|
-| [Project Requirements](docs/PROJECT_REQUIREMENTS.md) | Target scope and acceptance criteria |
-| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md) | Implemented architecture and future design |
-| [Backend Setup](docs/BACKEND_SETUP.md) | Configuration, migrations and verification |
-| [Database Design](docs/DATABASE_DESIGN.md) | Implemented schema and planned entities |
-| [API Contracts](docs/API_CONTRACTS.md) | Current and planned API contracts |
-| [Security Design](docs/SECURITY_DESIGN.md) | Security controls and remaining gates |
-| [Frontend Flow](docs/FRONTEND_FLOW.md) | Route protection and application workflows |
-| [Frontend Audit](docs/FRONTEND_AUDIT.md) | Historical frontend refinement review |
+| Document                                                     | Purpose                                          |
+| ------------------------------------------------------------ | ------------------------------------------------ |
+| [Project Requirements](docs/PROJECT_REQUIREMENTS.md)         | Target scope and acceptance criteria             |
+| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md)         | Implemented architecture and future design       |
+| [Backend Setup](docs/BACKEND_SETUP.md)                       | Configuration, migrations and verification       |
+| [Database Design](docs/DATABASE_DESIGN.md)                   | Implemented schema and planned entities          |
+| [API Contracts](docs/API_CONTRACTS.md)                       | Current and planned API contracts                |
+| [Security Design](docs/SECURITY_DESIGN.md)                   | Security controls and remaining gates            |
+| [Frontend Flow](docs/FRONTEND_FLOW.md)                       | Route protection and application workflows       |
+| [Frontend Audit](docs/FRONTEND_AUDIT.md)                     | Historical frontend refinement review            |
 | [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) | Workspace task history and verification evidence |
 
 ## Development strategy and security
 
 Frontend-first development, incremental backend implementation and real frontend/backend integration per module. Review and test each milestone before moving to the next. Keep credentials, cookies, email tokens and environment files out of Git. Production data protection key persistence, distributed session revocation and rate limiting, trusted proxies, real mail delivery, tenant-scoped resource authorization and deployment hardening remain future work. A clean dependency advisory audit is not proof that the application is vulnerability-free.
+
+### Workspace Management Progress
+
+- Workspace foundation and creation.
+- Membership-scoped workspace listing and pagination.
+- Session-bound workspace selection and context restoration.
+- Workspace switching.
+- Server-side and client-side route protection.
+- Workspace-scoped UI state isolation.
+- Context recovery and concurrency handling.
+
+Consolidated verification for Tasks 25.03.11–25.03.15 is pending.
+
+Workspace-owned business resources remain subject to their respective implementation and authorization milestones.

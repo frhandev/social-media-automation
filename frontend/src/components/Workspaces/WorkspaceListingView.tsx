@@ -33,6 +33,7 @@ import WorkspaceCard from "./WorkspaceCard";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWorkspace } from "@/context/WorkspaceContext";
+import { useSessionOperation } from "@/hooks/useSessionOperation";
 
 type Props = {
   state: ListingState;
@@ -50,6 +51,8 @@ export default function WorkspaceListingView({
   onRetry,
 }: Props) {
   const router = useRouter();
+
+  const { begin } = useSessionOperation();
 
   const {
     state: contextState,
@@ -72,13 +75,19 @@ export default function WorkspaceListingView({
       return;
     }
 
+    const isCurrent = begin();
+
+    if (!isCurrent) {
+      return;
+    }
+
     selectionLock.current = true;
     setSelectingId(workspaceId);
 
     try {
       const selected = await select(workspaceId);
 
-      if (selected) {
+      if (selected && isCurrent()) {
         router.push("/dashboard");
       }
     } finally {
@@ -190,7 +199,7 @@ export default function WorkspaceListingView({
           </p>
         )}
 
-        {contextError && (
+        {(contextError || contextState.status === "error") && (
           <div
             role="alert"
             className="space-y-3 rounded-lg border border-destructive bg-card p-4"
@@ -201,7 +210,10 @@ export default function WorkspaceListingView({
                 aria-hidden="true"
               />
 
-              <p className="text-sm text-foreground">{contextError}</p>
+              <p className="text-sm text-foreground">
+                {contextError ??
+                  "Unable to load workspace context. Please try again."}
+              </p>
             </div>
 
             {contextState.status === "error" && (
@@ -368,6 +380,11 @@ export default function WorkspaceListingView({
             disabled={!pagination?.canGoNext}
             aria-label="Next workspace page"
             onClick={() => {
+              console.log("[DEBUG] Next clicked", {
+                responsePage: response?.page,
+                canGoNext: pagination?.canGoNext,
+              });
+
               if (response && pagination?.canGoNext) {
                 onPageChange(response.page + 1);
               }

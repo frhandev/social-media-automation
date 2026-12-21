@@ -6,6 +6,10 @@ const origin = "http://localhost:3000";
 
 const endpoint = "/api/v1/workspaces";
 
+const contextEndpoint = "/api/v1/workspaces/context";
+
+const contextRoute = "**/api/v1/workspaces/context";
+
 const listingRoute = /\/api\/v1\/workspaces(?:\?.*)?$/;
 
 const runId = randomUUID().slice(0, 12);
@@ -177,6 +181,10 @@ function pagination(page) {
   });
 }
 
+function workspaceRoot(page) {
+  return page.locator("[data-workspace-id]");
+}
+
 function listingResponse(page, requestedPage, size) {
   return page.waitForResponse((response) => {
     const url = new URL(response.url());
@@ -188,6 +196,48 @@ function listingResponse(page, requestedPage, size) {
       url.searchParams.get("pageSize") === String(size)
     );
   });
+}
+
+function waitForContextResponse(page, method) {
+  return page.waitForResponse((response) => {
+    return (
+      new URL(response.url()).pathname === contextEndpoint &&
+      response.request().method() === method
+    );
+  });
+}
+
+async function readContext(api) {
+  const response = await api.get(contextEndpoint);
+
+  expect(response.status()).toBe(200);
+
+  return response.json();
+}
+
+async function clearContext(api) {
+  const current = await readContext(api);
+
+  const csrfToken = await getCsrf(api);
+
+  const response = await api.delete(contextEndpoint, {
+    headers: {
+      "X-CSRF-TOKEN": csrfToken,
+      "X-Workspace-Context-Version": String(current.contextVersion),
+    },
+  });
+
+  expect(response.status()).toBe(200);
+
+  const result = await response.json();
+
+  expect(result.activeWorkspace).toBeNull();
+
+  expect(result.contextVersion).toBe(
+    current.contextVersion + (current.activeWorkspace === null ? 0 : 1),
+  );
+
+  return result;
 }
 
 async function openListing(page) {
@@ -253,6 +303,16 @@ async function problem(route, status, code) {
       detail: "Private listing diagnostic",
     }),
   });
+}
+
+async function failContext(route) {
+  if (route.request().method() === "GET") {
+    await problem(route, 503, "HTTP_ERROR");
+
+    return;
+  }
+
+  await route.continue();
 }
 
 function deferred() {
@@ -350,6 +410,7 @@ test("WL-E2E-02: page size and pagination use real backend data", async ({
 
   expect(firstData.totalItems).toBe(7);
   expect(firstData.totalPages).toBe(2);
+
   expect(firstData.items).toEqual(workspacesA.slice(0, 6));
 
   await assertCards(page, firstData.items);
@@ -408,7 +469,7 @@ test("WL-E2E-02: page size and pagination use real backend data", async ({
 });
 
 // --------------------------------------------------
-// WL-E2E-03 - Real empty membership
+// WL-E2E-03 - Real empty membership and onboarding
 // --------------------------------------------------
 
 test("WL-E2E-03: user without memberships receives the real empty state", async ({
@@ -416,6 +477,20 @@ test("WL-E2E-03: user without memberships receives the real empty state", async 
   context,
 }) => {
   await authenticate(context, accountC);
+
+  // Protected routes must redirect users without
+  // memberships to workspace onboarding.
+
+  await page.goto("/dashboard");
+
+  await expect(page).toHaveURL(`${origin}/workspaces/new`);
+
+  await expect(
+    page.getByRole("heading", {
+      name: "Create your workspace.",
+      exact: true,
+    }),
+  ).toBeVisible();
 
   const pending = listingResponse(page, 1, 20);
 
@@ -504,9 +579,11 @@ test("WL-E2E-04: independent browser contexts isolate account data", async ({
     ]);
 
     expect(dataA.totalItems).toBe(7);
+
     expect(dataB.totalItems).toBe(1);
 
     expect(dataA.items).toEqual(workspacesA);
+
     expect(dataB.items).toEqual(workspacesB);
   } finally {
     await Promise.all([contextA.close(), contextB.close()]);
@@ -520,6 +597,14 @@ test("WL-E2E-04: independent browser contexts isolate account data", async ({
 test("WL-E2E-05: guest cannot access the workspace listing", async ({
   page,
 }) => {
+  // Protected application routes require authentication.
+
+  await page.goto("/dashboard");
+
+  await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+
+  await expect(workspaceRoot(page)).toHaveCount(0);
+
   await page.goto("/workspaces");
 
   await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
@@ -532,7 +617,8 @@ test("WL-E2E-05: guest cannot access the workspace listing", async ({
 });
 
 // --------------------------------------------------
-// WL-E2E-06 - Dashboard navigation
+// WL-E2E-06 - Selection, switching, state isolation
+// and context restoration
 // --------------------------------------------------
 
 test("WL-E2E-06: workspace selection, switching and restoration work", async ({
@@ -542,47 +628,31 @@ test("WL-E2E-06: workspace selection, switching and restoration work", async ({
   await authenticate(context, accountA);
 
   const first = workspacesA[0];
+
   const second = workspacesA[1];
 
-  const endpoint = "/api/v1/workspaces/context";
-
-  async function readContext() {
-    const response = await page.request.get(endpoint);
-
-    expect(response.status()).toBe(200);
-
-    return response.json();
-  }
-
-  function waitForSelection() {
-    return page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === endpoint &&
-        response.request().method() === "PUT",
-    );
-  }
-
-  const initial = await readContext();
+  const initial = await readContext(page.request);
 
   await openListing(page);
 
   await assertCards(page, workspacesA);
 
-  const selecting = waitForSelection();
+  const firstSelection = list(page).getByRole("button", {
+    name: new RegExp(`^(Select|Open) ${first.name}$`),
+  });
 
-  await list(page)
-    .getByRole("button", {
-      name: new RegExp(`^(Select|Open) ${first.name}$`),
-    })
-    .click();
+  await expect(firstSelection).toBeEnabled();
 
-  const selectionResponse = await selecting;
+  const [selectionResponse] = await Promise.all([
+    waitForContextResponse(page, "PUT"),
+    firstSelection.click(),
+  ]);
 
   expect(selectionResponse.status()).toBe(200);
 
   await expect(page).toHaveURL(`${origin}/dashboard`);
 
-  const selected = await readContext();
+  const selected = await readContext(page.request);
 
   expect(selected.activeWorkspace.id).toBe(first.id);
 
@@ -592,38 +662,79 @@ test("WL-E2E-06: workspace selection, switching and restoration work", async ({
 
   const sidebar = page.locator("aside");
 
-  await sidebar
-    .getByRole("button", {
-      name: first.name,
-      exact: true,
-    })
-    .click();
+  const firstWorkspaceButton = sidebar.getByRole("button", {
+    name: first.name,
+    exact: true,
+  });
 
-  const switching = waitForSelection();
+  await expect(firstWorkspaceButton).toBeVisible();
 
-  await sidebar
-    .getByRole("button", {
+  // Verify the initial workspace-scoped application root.
+
+  const root = workspaceRoot(page);
+
+  await expect(root).toHaveAttribute(
+    "data-workspace-id",
+    first.id.toLowerCase(),
+  );
+
+  await expect(root).toBeVisible();
+
+  const previousRoot = await root.elementHandle();
+
+  expect(previousRoot).not.toBeNull();
+
+  try {
+    await firstWorkspaceButton.click();
+
+    const switchButton = sidebar.getByRole("button", {
       name: `Switch to ${second.name}`,
       exact: true,
-    })
-    .click();
+    });
 
-  const switchResponse = await switching;
+    await expect(switchButton).toBeEnabled();
 
-  expect(switchResponse.status()).toBe(200);
+    const [switchResponse] = await Promise.all([
+      waitForContextResponse(page, "PUT"),
+      switchButton.click(),
+    ]);
 
-  await expect(
-    sidebar.getByRole("button", {
-      name: second.name,
-      exact: true,
-    }),
-  ).toBeVisible();
+    expect(switchResponse.status()).toBe(200);
 
-  const switched = await readContext();
+    await expect(
+      sidebar.getByRole("button", {
+        name: second.name,
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    // Verify that the new workspace has its own
+    // application subtree.
+
+    await expect(root).toHaveAttribute(
+      "data-workspace-id",
+      second.id.toLowerCase(),
+    );
+
+    await expect(root).toBeVisible();
+
+    // The previous workspace root must be detached,
+    // not merely hidden or renamed.
+
+    expect(await previousRoot.evaluate((element) => element.isConnected)).toBe(
+      false,
+    );
+  } finally {
+    await previousRoot?.dispose();
+  }
+
+  const switched = await readContext(page.request);
 
   expect(switched.activeWorkspace.id).toBe(second.id);
 
   expect(switched.contextVersion).toBe(selected.contextVersion + 1);
+
+  // Verify context restoration after a full reload.
 
   await page.reload();
 
@@ -634,7 +745,12 @@ test("WL-E2E-06: workspace selection, switching and restoration work", async ({
     }),
   ).toBeVisible();
 
-  expect(await readContext()).toEqual(switched);
+  await expect(root).toHaveAttribute(
+    "data-workspace-id",
+    second.id.toLowerCase(),
+  );
+
+  expect(await readContext(page.request)).toEqual(switched);
 
   await sidebar
     .getByRole("link", {
@@ -661,7 +777,12 @@ test("WL-E2E-06: workspace selection, switching and restoration work", async ({
 
   await expect(page).toHaveURL(`${origin}/dashboard`);
 
-  expect(await readContext()).toEqual(switched);
+  await expect(root).toHaveAttribute(
+    "data-workspace-id",
+    second.id.toLowerCase(),
+  );
+
+  expect(await readContext(page.request)).toEqual(switched);
 });
 
 // --------------------------------------------------
@@ -681,6 +802,7 @@ test("WL-E2E-07: loading controls remain safe during a delayed real response", a
   await page.route(listingRoute, async (route) => {
     if (route.request().method() !== "GET") {
       await route.continue();
+
       return;
     }
 
@@ -745,6 +867,7 @@ test("WL-E2E-08: server failure is sanitized and retry uses the real API", async
   await page.route(listingRoute, async (route) => {
     if (route.request().method() !== "GET") {
       await route.continue();
+
       return;
     }
 
@@ -752,6 +875,7 @@ test("WL-E2E-08: server failure is sanitized and retry uses the real API", async
 
     if (attempts === 1) {
       await problem(route, 500, "INTERNAL_ERROR");
+
       return;
     }
 
@@ -800,6 +924,7 @@ test("WL-E2E-09: network failure allows explicit recovery", async ({
   await page.route(listingRoute, async (route) => {
     if (route.request().method() !== "GET") {
       await route.continue();
+
       return;
     }
 
@@ -807,6 +932,7 @@ test("WL-E2E-09: network failure allows explicit recovery", async ({
 
     if (attempts === 1) {
       await route.abort("failed");
+
       return;
     }
 
@@ -852,6 +978,7 @@ test("WL-E2E-10: HTTP 401 requires session verification before recovery", async 
   await page.route(listingRoute, async (route) => {
     if (route.request().method() !== "GET") {
       await route.continue();
+
       return;
     }
 
@@ -859,6 +986,7 @@ test("WL-E2E-10: HTTP 401 requires session verification before recovery", async 
 
     if (attempts === 1) {
       await problem(route, 401, "UNAUTHORIZED");
+
       return;
     }
 
@@ -919,6 +1047,7 @@ test("WL-E2E-11: unavailable page recovers to a valid real page", async ({
   await page.route(listingRoute, async (route) => {
     if (route.request().method() !== "GET") {
       await route.continue();
+
       return;
     }
 
@@ -1038,7 +1167,9 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
       window.dispatchEvent(new Event("focus"));
     });
 
-    await expect(otherTab).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 20_000 });
+    await expect(otherTab).toHaveURL(/\/login(?:\?.*)?$/, {
+      timeout: 20_000,
+    });
 
     await expect(list(otherTab)).toHaveCount(0);
 
@@ -1048,7 +1179,9 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
       window.dispatchEvent(new Event("focus"));
     });
 
-    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 20_000 });
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, {
+      timeout: 20_000,
+    });
 
     await expect(list(page)).toHaveCount(0);
 
@@ -1060,4 +1193,208 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
   } finally {
     await otherTab.close();
   }
+});
+
+// --------------------------------------------------
+// WL-E2E-13 - Active workspace route protection
+// and application state recovery
+// --------------------------------------------------
+
+test("WL-E2E-13: active workspace is required and context failure is recoverable", async ({
+  page,
+  context,
+}) => {
+  await authenticate(context, accountB);
+
+  // 1. Establish a known initial context.
+
+  const initial = await clearContext(page.request);
+
+  expect(initial.activeWorkspace).toBeNull();
+
+  // 2. Membership alone must not grant access.
+
+  await page.goto("/dashboard");
+
+  await expect(page).toHaveURL(`${origin}/workspaces`);
+
+  await assertCards(page, workspacesB);
+
+  const dashboardHeading = page.getByRole("heading", {
+    name: "Upcoming content",
+    exact: true,
+  });
+
+  await expect(dashboardHeading).toBeHidden();
+
+  await expect(workspaceRoot(page)).toHaveCount(0);
+
+  // 3. Select the real workspace.
+
+  const workspace = workspacesB[0];
+
+  const selectionButton = list(page).getByRole("button", {
+    name: `Select ${workspace.name}`,
+    exact: true,
+  });
+
+  await expect(selectionButton).toBeEnabled();
+
+  const [selectionResponse] = await Promise.all([
+    waitForContextResponse(page, "PUT"),
+    selectionButton.click(),
+  ]);
+
+  expect(selectionResponse.status()).toBe(200);
+
+  const selected = await selectionResponse.json();
+
+  expect(selected.activeWorkspace.id).toBe(workspace.id);
+
+  expect(selected.contextVersion).toBe(initial.contextVersion + 1);
+
+  await expect(page).toHaveURL(`${origin}/dashboard`);
+
+  await expect(dashboardHeading).toBeVisible();
+
+  await expect(workspaceRoot(page)).toHaveAttribute(
+    "data-workspace-id",
+    workspace.id.toLowerCase(),
+  );
+
+  // 4. Simulate a browser-side context failure.
+
+  await page.route(contextRoute, failContext);
+
+  try {
+    // Trigger the existing authentication revalidation.
+
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event("focus"));
+    });
+
+    await expect(
+      page.getByRole("heading", {
+        name: "Workspace unavailable",
+        exact: true,
+      }),
+    ).toBeVisible({
+      timeout: 15_000,
+    });
+
+    await expect(dashboardHeading).toBeHidden();
+
+    // Failed context verification must remove the
+    // previously admitted workspace subtree.
+
+    await expect(workspaceRoot(page)).toHaveCount(0);
+
+    await expect(page.getByText("Private listing diagnostic")).toHaveCount(0);
+  } finally {
+    await page.unroute(contextRoute, failContext);
+  }
+
+  // 5. Recover using the real context API.
+
+  const retry = page.getByRole("button", {
+    name: "Retry context",
+    exact: true,
+  });
+
+  await expect(retry).toBeEnabled();
+
+  const [recoveryResponse] = await Promise.all([
+    waitForContextResponse(page, "GET"),
+    retry.click(),
+  ]);
+
+  expect(recoveryResponse.status()).toBe(200);
+
+  const recovered = await recoveryResponse.json();
+
+  expect(recovered.activeWorkspace.id).toBe(workspace.id);
+
+  expect(recovered.contextVersion).toBe(selected.contextVersion);
+
+  await expect(dashboardHeading).toBeVisible();
+
+  await expect(workspaceRoot(page)).toHaveAttribute(
+    "data-workspace-id",
+    workspace.id.toLowerCase(),
+  );
+
+  await expect(workspaceRoot(page)).toBeVisible();
+
+  await expect(page).toHaveURL(`${origin}/dashboard`);
+
+  // Recovery must not modify the authoritative context.
+
+  expect(await readContext(page.request)).toEqual(selected);
+});
+
+// --------------------------------------------------
+// WL-E2E-14 - Workspace listing context recovery
+// --------------------------------------------------
+
+test("WL-E2E-14: listing recovers from initial context failure", async ({
+  page,
+  context,
+}) => {
+  await authenticate(context, accountB);
+
+  const initial = await readContext(page.request);
+
+  const workspace = workspacesB[0];
+
+  await page.route(contextRoute, failContext);
+
+  const retry = page.getByRole("button", {
+    name: "Retry workspace context",
+    exact: true,
+  });
+
+  const selection = list(page).getByRole("button", {
+    name: new RegExp(`^(Select|Open) ${workspace.name}$`),
+  });
+
+  try {
+    await openListing(page);
+
+    // Workspace membership data can remain visible,
+    // but selection must be disabled.
+
+    await assertCards(page, workspacesB);
+
+    await expect(retry).toBeVisible();
+
+    await expect(selection).toBeDisabled();
+
+    await expect(page.getByText("Private listing diagnostic")).toHaveCount(0);
+  } finally {
+    await page.unroute(contextRoute, failContext);
+  }
+
+  // Recover the context without selecting a workspace
+  // or navigating automatically.
+
+  await expect(retry).toBeEnabled();
+
+  const [recoveryResponse] = await Promise.all([
+    waitForContextResponse(page, "GET"),
+    retry.click(),
+  ]);
+
+  expect(recoveryResponse.status()).toBe(200);
+
+  expect(await recoveryResponse.json()).toEqual(initial);
+
+  await expect(selection).toBeEnabled();
+
+  await expect(retry).toHaveCount(0);
+
+  await expect(page).toHaveURL(`${origin}/workspaces`);
+
+  await expect(workspaceRoot(page)).toHaveCount(0);
+
+  expect(await readContext(page.request)).toEqual(initial);
 });

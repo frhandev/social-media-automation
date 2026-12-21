@@ -2347,3 +2347,21 @@ pending commit, push and final repository review.
 
 Independent CI and production deployment
 approval are not claimed.
+
+### Workspace Context Integration Clarification
+
+The workspace context API contract remains unchanged in Tasks 25.03.11–25.03.15.
+
+GET /api/v1/workspaces/context remains the authoritative source for the active workspace and context version.
+
+PUT and DELETE context operations require the existing CSRF and context-version headers.
+
+HTTP 404 indicates that the requested workspace is unavailable to the authenticated user.
+
+HTTP 409 indicates a context version conflict.
+
+After a failed or uncertain mutation, clients must reconcile through GET before allowing another mutation.
+
+Clients must not automatically replay context mutations.
+
+A successful context mutation does not authorize arbitrary workspace-owned resource operations. Resource endpoints must enforce their own authorization requirements.

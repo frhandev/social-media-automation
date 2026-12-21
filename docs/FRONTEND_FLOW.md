@@ -1770,3 +1770,47 @@ Developer-reported verification:
 
 Detailed execution status is recorded in
 WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Lifecycle and Protected Application Flow
+
+### Protected Route Entry
+
+1. Verify the authenticated session on the server.
+2. Verify the active workspace context.
+3. Redirect unauthenticated users to sign-in.
+4. Redirect users without memberships to workspace onboarding.
+5. Redirect users with memberships but no active workspace to workspace selection.
+6. Render the authenticated application through ProtectedSessionGate and WorkspaceGuard.
+
+### Workspace Creation
+
+1. Submit the workspace creation request.
+2. Display the confirmed creation result.
+3. Allow the user to select the created workspace explicitly.
+4. Recover unavailable context before retrying selection.
+5. Navigate to the dashboard only after confirmed selection and a valid operation lifecycle.
+
+### Workspace Switching
+
+1. Load workspaces available to the authenticated user.
+2. Associate the list response with the current authenticated session.
+3. Submit a versioned workspace selection request.
+4. Reconcile failed or uncertain mutations.
+5. Update the verified active workspace identifier.
+6. Remount the workspace-scoped application subtree when the identifier changes.
+
+### Temporary Revalidation
+
+Retain previously admitted application state while verification is pending.
+
+Hide retained content and disable interaction until context verification completes.
+
+Preserve state when the same workspace remains authorized.
+
+Remove retained state when context becomes unavailable or the active workspace is cleared.
+
+### Recovery
+
+Workspace listing, creation and protected application routes expose explicit context recovery controls.
+
+Context recovery does not repeat workspace creation or selection automatically.

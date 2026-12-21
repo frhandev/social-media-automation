@@ -3404,3 +3404,178 @@ No merge into main is authorized by this task.
 
 The next implementation package must not
 start without explicit approval.
+
+### Task 25.03.11 — Workspace Context Restoration & Lifecycle Management
+
+#### Implementation Status
+
+- Implementation: Completed.
+- Local verification: Passed.
+- Documentation report: Prepared.
+- Commit and push: Pending package completion.
+- Final repository review: Pending.
+
+#### Objective
+
+Improve workspace context lifecycle management, preserve the application component tree during authentication revalidation, and prevent obsolete asynchronous responses from replacing authoritative workspace state.
+
+#### Implementation Summary
+
+The existing Workspace Context Provider was refactored to use a dedicated WorkspaceContextStore integrated through React's useSyncExternalStore.
+
+The provider maintains a stable component tree while synchronizing workspace state with the existing authentication lifecycle.
+
+The existing useWorkspace public interface remains unchanged.
+
+#### Technical Achievements
+
+- Dedicated external workspace context store.
+- Synchronous snapshot-based state management.
+- Stable WorkspaceProvider component structure.
+- Authentication store subscription.
+- Server-authoritative context restoration.
+- Session identity validation.
+- Obsolete request cancellation.
+- Previous-session response rejection.
+- Synchronous mutation guards.
+- Latest context version retrieval.
+- Conflict reconciliation.
+- Mutation protection during reconciliation.
+- Explicit recovery after failed context retrieval.
+- Thirty-second automatic authentication revalidation cooldown.
+
+#### Modified Files
+
+Added:
+
+- frontend/src/lib/workspace-context-store.ts
+- frontend/tests/workspace-context-store.test.mjs
+- frontend/tsconfig.workspace-context-tests.json
+
+Modified:
+
+- frontend/src/context/WorkspaceContext.tsx
+- frontend/src/context/AuthContext.tsx
+- frontend/package.json
+
+Total: six files.
+
+#### Automated Test Results
+
+| ID      | Verification                         | Result |
+| ------- | ------------------------------------ | ------ |
+| CTX-S01 | Unauthenticated request prevention   | Passed |
+| CTX-S02 | Persisted context restoration        | Passed |
+| CTX-S03 | Empty context handling               | Passed |
+| CTX-S04 | Duplicate session request prevention | Passed |
+| CTX-S05 | Logout context invalidation          | Passed |
+| CTX-S06 | Late response after logout           | Passed |
+| CTX-S07 | Previous-session response rejection  | Passed |
+| CTX-S08 | Successful workspace selection       | Passed |
+| CTX-S09 | Overlapping mutation prevention      | Passed |
+| CTX-S10 | Latest context version usage         | Passed |
+| CTX-S11 | HTTP 409 reconciliation              | Passed |
+| CTX-S12 | Mutation lock during reconciliation  | Passed |
+| CTX-S13 | Failed reconciliation handling       | Passed |
+| CTX-S14 | HTTP 401 session revalidation        | Passed |
+| CTX-S15 | Active workspace clearing            | Passed |
+| CTX-S16 | Logout during pending mutation       | Passed |
+| CTX-S17 | Explicit context recovery            | Passed |
+
+Total: 17/17 passed.
+
+#### Manual Verification
+
+| ID      | Verification                              | Result |
+| ------- | ----------------------------------------- | ------ |
+| CTX-M01 | Authentication and context initialization | Passed |
+| CTX-M02 | Workspace card selection                  | Passed |
+| CTX-M03 | Workspace switching                       | Passed |
+| CTX-M04 | Context restoration after reload          | Passed |
+| CTX-M05 | Logout context removal                    | Passed |
+| CTX-M06 | Browser focus revalidation                | Passed |
+| CTX-M07 | Local draft preservation                  | Passed |
+| CTX-M08 | Same-account session isolation            | Passed |
+| CTX-M09 | Different-account context isolation       | Passed |
+
+Total: 9/9 passed.
+
+#### Regression Verification
+
+- Workspace unit regression: Passed.
+- Authentication session regression: Passed.
+- TypeScript compilation: Passed.
+- ESLint: Zero errors.
+- Production build: Passed.
+
+All execution results are developer-reported. Independent test execution and CI verification are not claimed.
+
+#### Engineering Decisions
+
+The implementation reuses the existing authentication store architecture and follows the approved MVP-first, KISS and YAGNI principles.
+
+No additional runtime dependencies, testing libraries, backend modifications or database migrations are required.
+
+#### Known Limitations
+
+- Routine authentication revalidation still triggers workspace context retrieval.
+- Automated tests cover the external store rather than directly rendering the React Provider.
+- The authentication revalidation cooldown does not have dedicated automated coverage.
+- The cooldown limits repeated revalidation but does not eliminate every possible retry cycle.
+- Complete selected-workspace route protection and resource-level tenant isolation remain pending.
+
+#### Conclusion
+
+Task 25.03.11 is locally completed with 26/26 explicitly counted verification cases reported as passed.
+
+The implementation is ready for subsequent package integration.
+
+Commit, push, documentation consolidation and final repository review are deferred until completion of Tasks 25.03.11–25.03.15.
+
+## Tasks 25.03.11–25.03.15 — Workspace Lifecycle, Route Protection and Isolation
+
+### Implementation Summary
+
+- Introduced a session-bound WorkspaceContextStore.
+- Implemented request cancellation and stale-response protection.
+- Restored workspace context through the authoritative backend API.
+- Integrated workspace creation with explicit workspace selection.
+- Preserved duplicate-creation protection during recovery.
+- Implemented server-side active workspace verification.
+- Added client-side route protection and context recovery.
+- Scoped mounted application state to the verified workspace identifier.
+- Preserved component state during successful same-workspace revalidation.
+- Removed workspace-scoped state when context verification failed or the active workspace changed.
+- Added session-bound guards for asynchronous navigation.
+- Prevented stale workspace switcher lists from being displayed after session changes.
+- Completed recovery controls for workspace listing and creation.
+
+### Architecture
+
+The backend remains authoritative for authentication, workspace membership, active context and context version validation.
+
+Frontend context is a presentation and coordination mechanism, not an independent authorization boundary.
+
+No new database tables, migrations, external dependencies or API endpoints were introduced.
+
+### Verification
+
+- Workspace Context Store: 17 expected tests.
+- Workspace Onboarding: 25 expected tests.
+- Workspace E2E: 22 expected tests.
+- Backend authorization and context integration regression.
+- Frontend authentication and workspace regression.
+- TypeScript, ESLint and production build.
+- Manual lifecycle, isolation and concurrency acceptance.
+
+Verification status: Pending consolidated execution.
+
+### Known Limitations
+
+Resource-level authorization for Posts, Media, Publishing and Analytics must be implemented with their respective APIs.
+
+React subtree isolation does not clear external caches or automatically cancel every resource request.
+
+Routine authentication revalidation may invalidate the workspace switcher list and require reopening it.
+
+A new authenticated session must establish its own workspace context.

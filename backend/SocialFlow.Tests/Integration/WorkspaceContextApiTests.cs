@@ -505,6 +505,7 @@ public sealed class WorkspaceContextApiTests : IAsyncLifetime
             current, 0, null);
     }
 
+
     [Fact]
     public async Task Context_ForeignWorkspace_Returns404()
     {
@@ -513,21 +514,37 @@ public sealed class WorkspaceContextApiTests : IAsyncLifetime
         using var other =
             await SignInAsync(OtherEmail);
 
-        var workspace = await CreateWorkspaceAsync(
+        var foreignWorkspace = await CreateWorkspaceAsync(
             owner,
             "Private Workspace");
 
-        using var forbidden =
-            await SelectAsync(
-                other,
-                workspace,
-                "0");
+        var ownWorkspace = await CreateWorkspaceAsync(
+            other,
+            "Authorized Workspace");
 
-        using var unknown =
-            await SelectAsync(
-                other,
-                Guid.NewGuid(),
-                "0");
+        // Establish an authorized active workspace.
+
+        using var selected = await SelectAsync(
+            other,
+            ownWorkspace,
+            "0");
+
+        await AssertContextAsync(
+            selected,
+            1,
+            ownWorkspace);
+
+        // Attempt to select another user's workspace.
+
+        using var forbidden = await SelectAsync(
+            other,
+            foreignWorkspace,
+            "1");
+
+        using var unknown = await SelectAsync(
+            other,
+            Guid.NewGuid(),
+            "1");
 
         Assert.Equal(
             HttpStatusCode.NotFound,
@@ -537,11 +554,25 @@ public sealed class WorkspaceContextApiTests : IAsyncLifetime
             HttpStatusCode.NotFound,
             unknown.StatusCode);
 
+        // Rejected requests must not modify the context.
+
         using var current =
             await other.GetAsync(Endpoint);
 
         await AssertContextAsync(
-            current, 0, null);
+            current,
+            1,
+            ownWorkspace);
+
+        // The foreign owner's session remains unchanged.
+
+        using var ownerContext =
+            await owner.GetAsync(Endpoint);
+
+        await AssertContextAsync(
+            ownerContext,
+            0,
+            null);
     }
 
     [Fact]

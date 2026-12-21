@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSessionOperation } from "@/hooks/useSessionOperation";
+import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/context/WorkspaceContext";
 
 import {
   ArrowRight,
@@ -15,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { useAuth } from "@/context/AuthContext";
+import { useAuth, useAuthStore } from "@/context/AuthContext";
 
 import type { WorkspaceResponse } from "@/lib/api/workspaces";
 
@@ -39,6 +42,26 @@ type Props = {
 
 export default function WorkspaceCreationForm({ serverUserId }: Props) {
   const { session, action } = useAuth();
+
+  const { begin } = useSessionOperation();
+
+  const authStore = useAuthStore();
+
+  const router = useRouter();
+
+  const {
+    state: contextState,
+    pending: contextPending,
+    error: contextError,
+    select,
+    refresh,
+  } = useWorkspace();
+
+  const selectionLock = useRef(false);
+
+  const [selecting, setSelecting] = useState(false);
+
+  const [selectionError, setSelectionError] = useState<string | null>(null);
 
   const id = useId();
 
@@ -155,6 +178,49 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
     setRemaining(remainingSeconds(result.retryAt));
   }
 
+  async function handleContinueToDashboard() {
+    if (
+      !created ||
+      !sessionReady ||
+      contextState.status !== "ready" ||
+      contextPending ||
+      selectionLock.current
+    ) {
+      return;
+    }
+
+    const isCurrent = begin();
+
+    if (!isCurrent) {
+      return;
+    }
+
+    selectionLock.current = true;
+    setSelecting(true);
+    setSelectionError(null);
+
+    try {
+      const selected = await select(created.id);
+
+      if (!isCurrent()) {
+        return;
+      }
+
+      if (!selected) {
+        setSelectionError(
+          "Your workspace was created, but it could not be selected. Please try again.",
+        );
+
+        return;
+      }
+
+      router.replace("/dashboard");
+    } finally {
+      selectionLock.current = false;
+      setSelecting(false);
+    }
+  }
+
   // Successful creation state.
   if (created) {
     return (
@@ -205,15 +271,66 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           </div>
         </dl>
 
+        {contextState.status === "loading" && !selecting && (
+          <p role="status" className="text-xs text-muted-foreground">
+            Checking workspace context...
+          </p>
+        )}
+
+        {(selectionError ||
+          contextError ||
+          contextState.status === "error") && (
+          <div
+            role="alert"
+            className="space-y-3 rounded-md border border-destructive/30 p-3 text-xs leading-6 text-destructive"
+          >
+            {selectionError && <p>{selectionError}</p>}
+
+            {contextError && <p>{contextError}</p>}
+
+            {contextState.status === "error" && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!sessionReady || contextPending || selecting}
+                onClick={() => void refresh()}
+              >
+                Retry context
+              </Button>
+            )}
+          </div>
+        )}
+
         <Button
           type="button"
           variant="brutal"
           size="lg"
           className="w-full"
-          onClick={() => window.location.replace("/dashboard")}
+          disabled={
+            !sessionReady ||
+            selecting ||
+            contextPending ||
+            contextState.status !== "ready"
+          }
+          aria-busy={selecting}
+          onClick={() => void handleContinueToDashboard()}
         >
-          Continue to dashboard
-          <ArrowRight aria-hidden="true" />
+          {selecting ? (
+            <>
+              <Loader2
+                className="size-4 animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              Selecting workspace...
+            </>
+          ) : (
+            <>
+              {selectionError
+                ? "Retry workspace selection"
+                : "Continue to dashboard"}
+              <ArrowRight aria-hidden="true" />
+            </>
+          )}
         </Button>
 
         {sessionReady && (
@@ -383,10 +500,9 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
 
             {unknownOutcome && (
               <p className="mt-2">
-                Check workspace access before submitting again. Access to the
-                dashboard does not confirm which workspace was created. If the
-                outcome remains uncertain, verify the result with an
-                administrator.
+                Your workspace may have been created. Check your existing
+                workspaces before attempting to create another one. If the
+                outcome remains uncertain, contact an administrator.
               </p>
             )}
           </div>
@@ -434,21 +550,12 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
             )}
           </Button>
 
-          {!pending && (
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => window.location.assign("/dashboard")}
-            >
-              {unknownOutcome ? "Check workspace access" : "Back to dashboard"}
-            </Button>
-          )}
-
-          {!pending && !unknownOutcome && sessionReady && (
-            <Button variant="ghost" className="w-full" asChild>
+          {!pending && sessionReady && (
+            <Button variant="outline" className="w-full" asChild>
               <Link href="/workspaces" prefetch={false}>
-                Back to workspaces
+                {unknownOutcome
+                  ? "Check existing workspaces"
+                  : "Back to workspaces"}
               </Link>
             </Button>
           )}

@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { useAuth, useAuthStore } from "@/context/AuthContext";
+import { useSessionOperation } from "@/hooks/useSessionOperation";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -40,6 +43,12 @@ type ListState =
 export default function WorkspaceSwitcher({ onNavigate }: Props) {
   const router = useRouter();
 
+  const authStore = useAuthStore();
+  const { session, action } = useAuth();
+  const { begin } = useSessionOperation();
+
+  const sessionReady = session.status === "authenticated" && action === null;
+
   const { state, activeWorkspace, pending, error, select, refresh } =
     useWorkspace();
 
@@ -49,6 +58,10 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
     status: "idle",
   });
 
+  const [listSession, setListSession] = useState<object | null>(null);
+
+  const listIsCurrent = sessionReady && listSession === session;
+
   const [selectingId, setSelectingId] = useState<string | null>(null);
 
   const requestRef = useRef<AbortController | null>(null);
@@ -56,7 +69,10 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
   const selectionLock = useRef(false);
 
   const selectionDisabled =
-    state.status !== "ready" || pending || selectingId !== null;
+    !sessionReady ||
+    state.status !== "ready" ||
+    pending ||
+    selectingId !== null;
 
   useEffect(() => {
     return () => {
@@ -69,12 +85,25 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
   }, []);
 
   async function loadWorkspaces() {
+    const initial = authStore.getSnapshot();
+
+    if (initial.session.status !== "authenticated" || initial.action !== null) {
+      return;
+    }
+
+    const isCurrent = begin();
+
+    if (!isCurrent) {
+      return;
+    }
+
     requestRef.current?.abort();
 
     const controller = new AbortController();
 
     requestRef.current = controller;
 
+    setListSession(initial.session);
     setList({ status: "loading" });
 
     const timer = setTimeout(() => controller.abort(), 15_000);
@@ -88,7 +117,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
         controller.signal,
       );
 
-      if (requestRef.current !== controller) {
+      if (requestRef.current !== controller || !isCurrent()) {
         return;
       }
 
@@ -97,7 +126,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
         data,
       });
     } catch {
-      if (requestRef.current !== controller) {
+      if (requestRef.current !== controller || !isCurrent()) {
         return;
       }
 
@@ -112,59 +141,61 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
   }
 
   function toggleMenu() {
-    if (pending || selectionLock.current) {
+    if (
+      !sessionReady ||
+      state.status !== "ready" ||
+      pending ||
+      selectionLock.current
+    ) {
       return;
     }
 
-    if (open) {
+    if (open && listIsCurrent) {
       const request = requestRef.current;
 
       requestRef.current = null;
-
       request?.abort();
 
       setOpen(false);
-
       return;
     }
 
     setOpen(true);
-
     void loadWorkspaces();
   }
 
   async function handleSelect(workspaceId: string) {
-    if (selectionDisabled || selectionLock.current) {
+    if (selectionDisabled || selectionLock.current || !listIsCurrent) {
+      return;
+    }
+
+    const isCurrent = begin();
+
+    if (!isCurrent) {
       return;
     }
 
     if (activeWorkspace?.id.toLowerCase() === workspaceId.toLowerCase()) {
       setOpen(false);
-
       onNavigate?.();
-
       return;
     }
 
     selectionLock.current = true;
-
     setSelectingId(workspaceId);
 
     try {
       const selected = await select(workspaceId);
 
-      if (!selected) {
+      if (!selected || !isCurrent()) {
         return;
       }
 
       setOpen(false);
-
       onNavigate?.();
-
       router.refresh();
     } finally {
       selectionLock.current = false;
-
       setSelectingId(null);
     }
   }
@@ -182,8 +213,8 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
         type="button"
         variant="outline"
         className="h-auto w-full justify-between px-3 py-3"
-        aria-expanded={open}
-        disabled={pending || selectingId !== null}
+        aria-expanded={open && listIsCurrent}
+        disabled={selectionDisabled}
         onClick={toggleMenu}
       >
         <span className="flex min-w-0 items-center gap-2">
@@ -211,7 +242,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
         </p>
       )}
 
-      {error && (
+      {(error || state.status === "error") && (
         <div
           role="alert"
           className="space-y-2 rounded-md border border-destructive p-3"
@@ -222,7 +253,9 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
               aria-hidden="true"
             />
 
-            <span className="wrap-anywhere">{error}</span>
+            <span className="wrap-anywhere">
+              {error ?? "Unable to load workspace context. Please try again."}
+            </span>
           </p>
 
           {state.status === "error" && (
@@ -239,7 +272,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
         </div>
       )}
 
-      {open && (
+      {open && listIsCurrent && (
         <section
           aria-label="Switch workspace"
           className="space-y-3 rounded-md border border-border bg-card p-2"
