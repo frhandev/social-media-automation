@@ -4,6 +4,9 @@ using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
 using SocialFlow.Infrastructure.Workspaces;
 using Testcontainers.PostgreSql;
+using Microsoft.Extensions.DependencyInjection;
+using SocialFlow.Application.Workspaces;
+using SocialFlow.Tests.Infrastructure;
 
 namespace SocialFlow.Tests.Integration;
 
@@ -453,5 +456,275 @@ public sealed class WorkspaceQueryTests : IAsyncLifetime
             workspace =>
                 workspace.Id == newWorkspaceId &&
                 workspace.CurrentUserRole == "owner");
+    }
+
+    [Theory]
+    [InlineData("Owner Studio", "owner")]
+    [InlineData("Admin Studio", "admin")]
+    [InlineData("Member Studio", "member")]
+    public async Task ResolveActiveWorkspaceAsync_ReturnsActiveMember(
+    string workspaceName,
+    string expectedRole)
+    {
+        await using var db = CreateContext();
+
+        var workspaceId = await db.Workspaces
+            .Where(workspace => workspace.Name == workspaceName)
+            .Select(workspace => workspace.Id)
+            .SingleAsync();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            workspaceId);
+
+        Assert.NotNull(result);
+        Assert.Equal(workspaceId, result.Id);
+        Assert.Equal(workspaceName, result.Name);
+        Assert.Equal(expectedRole, result.Role);
+
+        Assert.Empty(db.ChangeTracker.Entries());
+    }
+
+    [Theory]
+    [InlineData("Former Studio")]
+    [InlineData("Private Studio")]
+    [InlineData("Disabled Studio")]
+    public async Task ResolveActiveWorkspaceAsync_RejectsUnavailableWorkspace(
+        string workspaceName)
+    {
+        await using var db = CreateContext();
+
+        var workspaceId = await db.Workspaces
+            .Where(workspace => workspace.Name == workspaceName)
+            .Select(workspace => workspace.Id)
+            .SingleAsync();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            workspaceId);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RejectsUnknownWorkspace()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            Guid.NewGuid());
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RejectsUnknownUser()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            Guid.NewGuid(),
+            ownerWorkspaceId);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RejectsUserWithoutMembership()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            emptyUserId,
+            ownerWorkspaceId);
+
+        Assert.Null(result);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task ResolveActiveWorkspaceAsync_RejectsEmptyIdentifiers(
+        bool emptyUser,
+        bool emptyWorkspace)
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            emptyUser ? Guid.Empty : userId,
+            emptyWorkspace ? Guid.Empty : ownerWorkspaceId);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_UsesCurrentRole()
+    {
+        await using var db = CreateContext();
+
+        var workspaceId = await db.Workspaces
+            .Where(workspace => workspace.Name == "Admin Studio")
+            .Select(workspace => workspace.Id)
+            .SingleAsync();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var first = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            workspaceId);
+
+        Assert.NotNull(first);
+        Assert.Equal("admin", first.Role);
+
+        await using (var writerDb = CreateContext())
+        {
+            var membership = await writerDb.WorkspaceMembers
+                .SingleAsync(member =>
+                    member.UserId == userId &&
+                    member.WorkspaceId == workspaceId);
+
+            membership.Role = WorkspaceRole.Member;
+
+            await writerDb.SaveChangesAsync();
+        }
+
+        var second = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            workspaceId);
+
+        Assert.NotNull(second);
+        Assert.Equal("member", second.Role);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RejectsRevokedMembership()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var first = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            ownerWorkspaceId);
+
+        Assert.NotNull(first);
+
+        await using (var writerDb = CreateContext())
+        {
+            var membership = await writerDb.WorkspaceMembers
+                .SingleAsync(member =>
+                    member.UserId == userId &&
+                    member.WorkspaceId == ownerWorkspaceId);
+
+            membership.RevokedAtUtc = DateTime.UtcNow;
+
+            await writerDb.SaveChangesAsync();
+        }
+
+        var second = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            ownerWorkspaceId);
+
+        Assert.Null(second);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RejectsNewlyDisabledWorkspace()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        var first = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            ownerWorkspaceId);
+
+        Assert.NotNull(first);
+
+        await using (var writerDb = CreateContext())
+        {
+            var workspace = await writerDb.Workspaces
+                .SingleAsync(item =>
+                    item.Id == ownerWorkspaceId);
+
+            workspace.DisabledAtUtc = DateTime.UtcNow;
+            workspace.UpdatedAtUtc = DateTime.UtcNow;
+            workspace.Version++;
+
+            await writerDb.SaveChangesAsync();
+        }
+
+        var second = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            ownerWorkspaceId);
+
+        Assert.Null(second);
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_RespectsCancellation()
+    {
+        await using var db = CreateContext();
+
+        IWorkspaceMembershipValidator validator =
+            new WorkspaceService(db);
+
+        using var cancellation = new CancellationTokenSource();
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => validator.ResolveActiveWorkspaceAsync(
+                userId,
+                ownerWorkspaceId,
+                cancellation.Token));
+    }
+
+    [Fact]
+    public async Task ResolveActiveWorkspaceAsync_IsRegisteredInDependencyInjection()
+    {
+        using var factory = new SocialFlowApiFactory(
+            postgres.GetConnectionString());
+
+        using var scope = factory.Services.CreateScope();
+
+        var workspaceService = scope.ServiceProvider
+            .GetRequiredService<IWorkspaceService>();
+
+        var validator = scope.ServiceProvider
+            .GetRequiredService<IWorkspaceMembershipValidator>();
+
+        Assert.Same(workspaceService, validator);
+
+        var result = await validator.ResolveActiveWorkspaceAsync(
+            userId,
+            ownerWorkspaceId);
+
+        Assert.NotNull(result);
+        Assert.Equal(ownerWorkspaceId, result.Id);
+        Assert.Equal("owner", result.Role);
     }
 }

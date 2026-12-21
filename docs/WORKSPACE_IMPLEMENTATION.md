@@ -2472,3 +2472,53 @@ is claimed before developer confirmation.
 
 Trusted server-side sessions and approved session-lifetime policy remain
 prerequisites to enabling context persistence and mutation endpoints.
+
+### Task 25.03.03 — Active Membership Validation
+
+**Status:** Implementation prepared — local verification and final GitHub review pending.
+
+#### Implemented Features
+
+- Added IWorkspaceMembershipValidator.
+- Implemented ResolveActiveWorkspaceAsync in the existing WorkspaceService.
+- Reused the existing QueryActiveMemberships method.
+- Registered both service interfaces against the same scoped WorkspaceService.
+- Added PostgreSQL integration tests for active membership validation.
+
+#### Authorization Rules
+
+Workspace selection requires:
+
+- A non-empty server-verified user identifier.
+- A non-empty workspace identifier.
+- An existing membership matching both identifiers.
+- A non-revoked membership.
+- A non-disabled workspace.
+- A recognized workspace role.
+
+Unavailable workspaces return null without exposing their existence or membership status.
+
+The future context controller must map unavailable workspaces to HTTP 404 after authentication and request validation.
+
+#### Testing
+
+Added 17 integration test cases covering membership roles, unauthorized access, revoked memberships, disabled workspaces, invalid identifiers, current role resolution, cancellation and dependency injection.
+
+Expected result: all new and existing workspace regression tests pass.
+
+Actual execution results remain pending developer confirmation.
+
+#### Scope Boundaries
+
+No context persistence, database migration, HTTP endpoint, authentication session lifecycle implementation or frontend changes were introduced.
+
+Membership resolution is a point-in-time authorization check. Future context mutations must coordinate session validation, membership authorization and atomic persistence.
+
+#### Completion Criteria
+
+- Successful backend build.
+- All 17 new integration test cases pass.
+- Existing workspace regression tests pass.
+- Documentation updated.
+- Changes committed and pushed.
+- Final GitHub review approved.

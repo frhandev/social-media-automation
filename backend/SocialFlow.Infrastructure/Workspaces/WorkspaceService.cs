@@ -11,7 +11,7 @@ namespace SocialFlow.Infrastructure.Workspaces;
 
 public sealed class WorkspaceService(
     ApplicationDbContext db
-) : IWorkspaceService
+) : IWorkspaceService, IWorkspaceMembershipValidator
 {
     public async Task<WorkspaceCreationResult> CreateAsync(
         Guid userId,
@@ -210,6 +210,55 @@ public sealed class WorkspaceService(
                 totalItems);
 
         return new WorkspaceListResult(response);
+    }
+
+    public async Task<ActiveWorkspaceResponse?>
+    ResolveActiveWorkspaceAsync(
+        Guid userId,
+        Guid workspaceId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (userId == Guid.Empty ||
+            workspaceId == Guid.Empty)
+        {
+            return null;
+        }
+
+        var membership = await QueryActiveMemberships(userId)
+            .Where(member =>
+                member.WorkspaceId == workspaceId)
+            .Select(member => new
+            {
+                Id = member.WorkspaceId,
+                Name = member.Workspace.Name,
+                Role = member.Role
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (membership is null)
+        {
+            return null;
+        }
+
+        var role = membership.Role switch
+        {
+            WorkspaceRole.Owner => "owner",
+            WorkspaceRole.Admin => "admin",
+            WorkspaceRole.Member => "member",
+            _ => null
+        };
+
+        if (role is null)
+        {
+            return null;
+        }
+
+        return new ActiveWorkspaceResponse(
+            membership.Id,
+            membership.Name,
+            role);
     }
 
     // Build a read-only query scoped to the current user.

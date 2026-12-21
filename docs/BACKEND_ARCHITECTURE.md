@@ -662,3 +662,23 @@ validate current membership and required permissions.
 
 Session revocation, membership changes and context mutations
 must be coordinated to prevent unauthorized state changes.
+
+### Active Membership Validation — Task 25.03.03
+
+The Application layer defines IWorkspaceMembershipValidator to resolve a workspace available to an authenticated user.
+
+The existing WorkspaceService implements this contract alongside IWorkspaceService.
+
+Both interfaces resolve to the same scoped WorkspaceService instance.
+
+The membership resolver reuses QueryActiveMemberships and additionally filters by the requested WorkspaceId.
+
+The database query projects only the workspace identifier, name and membership role.
+
+A successful lookup returns ActiveWorkspaceResponse. An unavailable workspace returns null.
+
+Workspace creator identity alone does not grant access. Current active membership is required.
+
+This resolver does not establish an authentication session, persist workspace context or guarantee atomic authorization for subsequent mutations.
+
+No database schema or API contract changes are introduced by Task 25.03.03.

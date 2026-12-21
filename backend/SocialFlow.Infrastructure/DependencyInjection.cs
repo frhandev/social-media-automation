@@ -45,9 +45,15 @@ public static class DependencyInjection
             IAuthenticationService,
             AuthenticationService>();
 
-        services.AddScoped<
-            IWorkspaceService,
-            WorkspaceService>();
+        services.AddScoped<WorkspaceService>();
+
+        services.AddScoped<IWorkspaceService>(
+            serviceProvider => serviceProvider
+                .GetRequiredService<WorkspaceService>());
+
+        services.AddScoped<IWorkspaceMembershipValidator>(
+            serviceProvider => serviceProvider
+                .GetRequiredService<WorkspaceService>());
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(
