@@ -325,6 +325,11 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
                     activeWorkspace?.id.toLowerCase() ===
                     workspace.id.toLowerCase();
 
+                  const displayName =
+                    active && activeWorkspace
+                      ? activeWorkspace.name
+                      : workspace.name;
+
                   const selecting = selectingId === workspace.id;
 
                   return (
@@ -335,7 +340,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
                         className="w-full justify-start gap-2"
                         disabled={selectionDisabled}
                         aria-current={active ? "true" : undefined}
-                        aria-label={`Switch to ${workspace.name}`}
+                        aria-label={`Switch to ${displayName}`}
                         onClick={() => {
                           void handleSelect(workspace.id);
                         }}
@@ -357,9 +362,7 @@ export default function WorkspaceSwitcher({ onNavigate }: Props) {
                           />
                         )}
 
-                        <span className="min-w-0 truncate">
-                          {workspace.name}
-                        </span>
+                        <span className="min-w-0 truncate">{displayName}</span>
                       </Button>
                     </li>
                   );

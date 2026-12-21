@@ -1278,3 +1278,69 @@ Every workspace-owned resource endpoint must enforce workspace membership, resou
 Resource queries must be scoped to the authorized workspace.
 
 Resource-specific requests and caches must be invalidated or isolated when workspace context changes.
+
+## Workspace Settings Authorization — Task 25.04.01
+
+Read access is restricted to authenticated users with
+an active Owner, Admin or Member membership in the
+session's active workspace.
+
+Update access is restricted to the workspace Owner.
+
+The backend validates:
+
+- Authenticated user and session identifiers.
+- Session existence, revocation and expiration.
+- Session-bound workspace context.
+- Context retirement and expiration.
+- Route and workspace header consistency.
+- Active workspace status.
+- Active workspace membership.
+- Operation-specific workspace role.
+- Workspace revision for updates.
+- Antiforgery validation for PATCH requests.
+
+Caller-provided user identities, roles and other
+unexpected JSON properties are not accepted.
+
+Unknown roles, revoked memberships, disabled workspaces
+and unauthorized resource targets fail closed.
+
+The existing database lock ordering is retained.
+Authorization and updates occur within the same
+database transaction.
+
+Frontend authorization controls are not security
+boundaries.
+
+These controls apply to workspace settings only and
+do not establish authorization for future media, posts
+or publishing resources.
+
+## Workspace Settings UI Security
+
+Workspace settings are scoped to the active authenticated
+workspace context.
+
+The frontend exposes editing controls only to owners.
+Backend authorization remains the authoritative security
+boundary.
+
+Settings mutations require CSRF protection, a matching
+workspace identifier, and a valid If-Match revision.
+
+Stale or unconfirmed mutations require explicit reload.
+The frontend does not automatically retry mutations.
+
+Workspace settings changes do not increment the workspace
+selection context version.
+
+## Workspace Settings — Final Review Security Clarification
+
+Backend authorization, session and membership checks, CSRF, tenant scope and optimistic concurrency remain authoritative. No security policy is weakened for browser testing.
+
+A background context refresh may temporarily retain previously verified client data; failure clears that context. This does not grant server permissions. Superseded requests must not overwrite newer context state. Aborting a browser request cannot guarantee rollback of a committed mutation.
+
+Admin and Member browser tests simulate role responses to verify presentation behavior only. Actual authorization is covered separately by backend integration tests. Settings E2E account reuse reduces registration traffic without disabling rate limiting. Other E2E fixtures may still hit registration limits.
+
+Client validation is advisory, including browser IANA time-zone support. Future business-resource APIs require their own tenant authorization and tests. Production hardening and independent security certification are outside this milestone.

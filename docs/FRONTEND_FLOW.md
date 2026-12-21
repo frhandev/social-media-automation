@@ -1854,3 +1854,34 @@ Remove retained state when context becomes unavailable or the active workspace i
 Workspace listing, creation and protected application routes expose explicit context recovery controls.
 
 Context recovery does not repeat workspace creation or selection automatically.
+
+## Workspace Settings
+
+The Workspace Settings section loads the active workspace
+through the authenticated Workspace Settings API.
+
+Owners can update the workspace name and IANA time zone.
+Administrators and members have read-only access.
+
+The form supports:
+
+- Loading and error states.
+- Client-side validation.
+- Partial updates.
+- Duplicate submission prevention.
+- Explicit conflict recovery.
+- Session-aware request cancellation.
+- Workspace context synchronization.
+
+The workspace switcher displays the authoritative active
+workspace name from the shared workspace context.
+
+## Workspace Settings — Final Review Clarification
+
+An explicit reload after a conflict or uncertain mutation retrieves authoritative settings and refreshes the active workspace context. Mutations are not automatically replayed. The switcher uses the active context name.
+
+A background context refresh retains the previously verified context until the response arrives. Unlike selection reconciliation, this refresh does not enter the blocking loading state when already ready. A failed refresh clears the context. Selection, session changes and newer refreshes supersede obsolete context requests.
+
+Workspace settings validation shares the creation form's name validator and length limits. Settings accept supported IANA zones beyond the creation form's fixed options. The server remains authoritative.
+
+Earlier task snapshots describing unavailable selection or demo workspace labels are historical, not current behavior.

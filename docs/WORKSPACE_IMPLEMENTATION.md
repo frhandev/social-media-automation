@@ -1,5 +1,57 @@
 # SocialFlow AI — Workspace Implementation
 
+## Task 25.04.01 — Workspace Settings Backend and Authorization
+
+### Baseline
+
+Main baseline:
+e4d3b1b2f2a26dc251d9b4192deead529b28d60f
+
+Feature branch:
+feature/workspace-settings
+
+### Scope
+
+- Workspace settings read endpoint.
+- Owner-only workspace settings update endpoint.
+- Session and active workspace authorization.
+- Membership and role validation.
+- Input validation and mass-assignment protection.
+- Workspace revision validation.
+- Typed frontend API client.
+- Integration and security tests.
+
+### Implementation Boundaries
+
+The existing workspace schema and concurrency token
+are reused.
+
+No new database migration or package dependency
+is required.
+
+Advanced membership management, invitations, custom
+roles, billing, activity logs and workspace deletion
+remain outside the scope.
+
+Settings UI integration and client-side synchronization were subsequently implemented in Task 25.04.02.
+
+### Verification Status
+
+| Verification                         | Status |
+| ------------------------------------ | ------ |
+| Backend build                        | Passed |
+| Workspace settings integration tests | Passed |
+| Backend regression tests             | Passed |
+| Frontend API tests                   | Passed |
+| Frontend workspace regression tests  | Passed |
+| TypeScript and ESLint                | Passed |
+| Frontend production build            | Passed |
+| Dependency advisory checks           | Passed |
+| Manual integration checks            | Passed |
+
+Results must be updated after the developer executes
+and confirms the corresponding local checks.
+
 ## Current Workspace Context Status
 
 **Implementation baseline:** `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1`
@@ -9,7 +61,7 @@
 | 25.03.01–25.03.05 | Implemented and verified locally                   |
 | 25.03.06–25.03.10 | Implemented, verified locally and pushed           |
 | 25.03.11–25.03.15 | Implemented, verified locally and pushed           |
-| 25.03.16–25.03.20 | Final verification and documentation consolidation |
+| 25.03.16–25.03.20 | Merged into main via PR #21                         |
 
 This section supersedes historical pending implementation, commit and push statuses for Tasks 25.03.01–25.03.15.
 
@@ -3607,3 +3659,49 @@ React subtree isolation does not clear external caches or automatically cancel e
 Routine authentication revalidation may invalidate the workspace switcher list and require reopening it.
 
 A new authenticated session must establish its own workspace context.
+
+## Task 25.04.02 — Workspace Settings Frontend
+
+### Implementation Scope
+
+- Real workspace settings data.
+- Owner-only editing controls.
+- Name and time zone validation.
+- Partial PATCH integration.
+- Workspace context synchronization.
+- Workspace switcher name synchronization.
+- Explicit optimistic concurrency recovery.
+- Automated and manual acceptance tests.
+
+### Verification
+
+Before final review fixes, the developer reported 218/218 frontend workspace unit tests, 25/25 workspace E2E tests and 12/12 backend settings tests passed. Final review fixes require separate verification.
+
+### Scope Exclusions
+
+Workspace invitations, member management, billing,
+custom roles, deletion, and audit logs remain outside
+the current MVP scope.
+
+## Task 25.04.02 — Final Review Fixes
+
+- Revalidate active context after explicit settings reload.
+- Reuse workspace name validation and enforce raw input length limits.
+- Cover failed and superseded context refreshes, selection and logout.
+- Check switcher synchronization after save and conflict recovery.
+- Simulate Admin and Member settings responses to verify read-only UI behavior; backend integration tests cover actual authorization.
+- Reduce registration requests in the settings E2E fixture; other suites may still encounter rate limits.
+- Remove unused imports and reconcile current documentation.
+
+No database migration, dependency change or new authorization policy is required. Aborting a request does not undo a committed mutation. Browser time-zone validation is advisory; server validation is authoritative.
+
+### Final Verification
+
+- Frontend workspace unit tests: 228/228 passed.
+- Backend settings tests: 12/12 passed.
+- Settings E2E: 5/5 passed.
+- Full workspace E2E: 27/27 passed (includes settings E2E).
+- Manual acceptance: 10/10 passed.
+- TypeScript, ESLint, production build and backend regression: passed.
+
+Results are developer-confirmed local results; independent CI and merge approval are not claimed.

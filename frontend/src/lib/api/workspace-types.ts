@@ -248,3 +248,16 @@ export function parseWorkspaceContextResponse(
     },
   };
 }
+
+export type UpdateWorkspaceRequest = {
+  name?: string;
+  timeZone?: string;
+};
+
+export const WORKSPACE_ID_HEADER = "X-Workspace-Id";
+
+export function validateWorkspaceSettingsTarget(workspaceId: string): void {
+  if (!isValidUuid(workspaceId)) {
+    throw new RangeError("Invalid workspace identifier.");
+  }
+}

@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-import { useAuth, useAuthStore } from "@/context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 
 import type { WorkspaceResponse } from "@/lib/api/workspaces";
 
@@ -44,8 +44,6 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
   const { session, action } = useAuth();
 
   const { begin } = useSessionOperation();
-
-  const authStore = useAuthStore();
 
   const router = useRouter();
 

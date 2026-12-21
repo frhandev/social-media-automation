@@ -15,6 +15,9 @@ import {
   type WorkspaceResponse,
   type WorkspaceContextResponse,
   type SelectWorkspaceRequest,
+  validateWorkspaceSettingsTarget,
+  WORKSPACE_ID_HEADER,
+  type UpdateWorkspaceRequest,
 } from "./workspace-types";
 
 export type {
@@ -27,6 +30,7 @@ export type {
   ActiveWorkspaceResponse,
   WorkspaceContextResponse,
   SelectWorkspaceRequest,
+  UpdateWorkspaceRequest,
 } from "./workspace-types";
 
 export async function createWorkspace(
@@ -211,4 +215,94 @@ export async function clearWorkspaceContext(
   }
 
   return context;
+}
+
+export async function getWorkspaceSettings(
+  workspaceId: string,
+  signal?: AbortSignal,
+): Promise<WorkspaceResponse> {
+  signal?.throwIfAborted();
+
+  validateWorkspaceSettingsTarget(workspaceId);
+
+  const response = await apiClient<unknown>(
+    `/workspaces/${workspaceId}`,
+    {
+      method: "GET",
+      headers: {
+        [WORKSPACE_ID_HEADER]: workspaceId,
+      },
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const workspace = parseWorkspaceResponse(response, 200);
+
+  if (workspace.id.toLowerCase() !== workspaceId.toLowerCase()) {
+    throw new ApiError("Unexpected workspace settings response.", 200);
+  }
+
+  return workspace;
+}
+
+export async function updateWorkspaceSettings(
+  workspaceId: string,
+  request: UpdateWorkspaceRequest,
+  expectedVersion: number,
+  signal?: AbortSignal,
+): Promise<WorkspaceResponse> {
+  signal?.throwIfAborted();
+
+  validateWorkspaceSettingsTarget(workspaceId);
+
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1) {
+    throw new RangeError("Invalid workspace settings version.");
+  }
+
+  const { name, timeZone } = request;
+
+  if (name === undefined && timeZone === undefined) {
+    throw new RangeError("At least one workspace setting is required.");
+  }
+
+  const csrfToken = await getCsrfToken(signal);
+
+  signal?.throwIfAborted();
+
+  const response = await apiClient<unknown>(
+    `/workspaces/${workspaceId}`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-TOKEN": csrfToken,
+        [WORKSPACE_ID_HEADER]: workspaceId,
+        "If-Match": `"rev-${expectedVersion}"`,
+      },
+      body: JSON.stringify({
+        name,
+        timeZone,
+      }),
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const workspace = parseWorkspaceResponse(response, 200);
+
+  if (
+    workspace.id.toLowerCase() !== workspaceId.toLowerCase() ||
+    workspace.currentUserRole !== "owner" ||
+    (workspace.version !== expectedVersion &&
+      workspace.version !== expectedVersion + 1)
+  ) {
+    throw new ApiError("Unexpected workspace settings update response.", 200);
+  }
+
+  return workspace;
 }

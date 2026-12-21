@@ -10,7 +10,7 @@ Tasks 25.03.01–25.03.15 have been implemented and pushed. Local verification w
 
 The workspace context implementation baseline is commit `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1` on `feature/workspace-context`.
 
-Tasks 25.03.16–25.03.20 cover final regression, security review, documentation consolidation and repository review.
+Task 25.03 was merged into main via PR #21. Task 25.04 implements workspace settings; final review fixes were verified locally; merge approval remains separate.
 
 Resource-level tenant authorization and production deployment hardening remain separate implementation requirements.
 
@@ -31,7 +31,7 @@ Historical documentation baseline: `feature/workspace-management`, commit `bacb0
 | Workspace creation, owner membership and PostgreSQL persistence                  | Implemented                                     |
 | Workspace status and first-workspace onboarding                                  | Implemented                                     |
 | Authenticated workspace listing, pagination and navigation                       | Implemented                                     |
-| Workspace selection, settings and reusable tenant authorization                  | Planned                                         |
+| Workspace selection and basic settings | Implemented; local verification reported |
 | Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
 | YouTube, TikTok, Instagram OAuth and publishing                                  | Planned                                         |
 | AI generation, background publishing and real analytics                          | Planned                                         |
@@ -67,7 +67,7 @@ flowchart TD
     Infra --> Mail[Local Mailpit SMTP]
 ```
 
-The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. Listing reads active memberships in non-disabled workspaces, scopes both items and totals to the signed-in user, and returns pages from PostgreSQL rather than client fixtures. The server-side onboarding gate checks membership existence; it does not establish an active tenant context or replace resource-level authorization.
+The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. Listing reads active memberships in non-disabled workspaces, scopes both items and totals to the signed-in user, and returns pages from PostgreSQL rather than client fixtures. The server-side onboarding gate checks membership existence; membership alone does not establish an active tenant context or replace resource-level authorization.
 
 ## Repository structure
 
@@ -150,7 +150,12 @@ Frontend-first development, incremental backend implementation and real frontend
 - Server-side and client-side route protection.
 - Workspace-scoped UI state isolation.
 - Context recovery and concurrency handling.
+- Workspace settings with owner-only name and time zone
+  updates, optimistic concurrency protection, and
+  synchronized workspace context.
 
-Consolidated local verification for Tasks 25.03.11–25.03.15 was reported successful. Final regression and repository approval remain subject to Tasks 25.03.16–25.03.20.
+Consolidated local verification for Tasks 25.03.11–25.03.15 was reported successful. Task 25.03 was merged via PR #21; Task 25.04 final review verification is tracked in Workspace Implementation.
 
 Workspace-owned business resources remain subject to their respective implementation and authorization milestones.
+
+Resource-level authorization for business resources remains planned. Workspace settings conflict recovery revalidates the active context after explicit reload.

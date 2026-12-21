@@ -101,13 +101,19 @@ export class WorkspaceContextStore {
       return;
     }
 
+    const current = this.snapshot;
+
     this.cancelRequest();
 
     const controller = new AbortController();
 
     this.request = controller;
 
-    this.publish(INITIAL_SNAPSHOT);
+    // Preserve the verified context during revalidation.
+    // Initial loading still uses the loading state.
+    if (current.state.status !== "ready") {
+      this.publish(INITIAL_SNAPSHOT);
+    }
 
     const timer = setTimeout(() => controller.abort(), 15_000);
 
@@ -119,7 +125,10 @@ export class WorkspaceContextStore {
       }
 
       this.publish({
-        state: { status: "ready", data },
+        state: {
+          status: "ready",
+          data,
+        },
         pending: false,
         error: null,
       });
@@ -129,7 +138,10 @@ export class WorkspaceContextStore {
       }
 
       this.publish({
-        state: { status: "error", data: null },
+        state: {
+          status: "error",
+          data: null,
+        },
         pending: false,
         error: "Unable to load workspace context.",
       });

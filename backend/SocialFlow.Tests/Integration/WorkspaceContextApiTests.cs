@@ -14,7 +14,7 @@ using Testcontainers.PostgreSql;
 
 namespace SocialFlow.Tests.Integration;
 
-public sealed class WorkspaceContextApiTests : IAsyncLifetime
+public sealed partial class WorkspaceContextApiTests : IAsyncLifetime
 {
     private const string Endpoint =
         "/api/v1/workspaces/context";
