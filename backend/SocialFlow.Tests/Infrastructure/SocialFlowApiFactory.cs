@@ -5,13 +5,16 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SocialFlow.Application.Email;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Identity;
 using SocialFlow.Tests.TestEndpoints;
 
 namespace SocialFlow.Tests.Infrastructure;
 
 public sealed class SocialFlowApiFactory(
     string connectionString,
-    string environment = "Development")
+    string environment = "Development",
+    TimeProvider? timeProvider = null)
     : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(
@@ -32,6 +35,27 @@ public sealed class SocialFlowApiFactory(
 
         builder.ConfigureTestServices(services =>
         {
+            if (timeProvider is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+
+                services.AddSingleton<TimeProvider>(
+                    timeProvider);
+
+                services.PostConfigure<CookieAuthenticationOptions>(
+                    IdentityConstants.ApplicationScheme,
+                    options =>
+                    {
+                        options.TimeProvider = timeProvider;
+                    });
+
+                services.PostConfigure<SecurityStampValidatorOptions>(
+                    options =>
+                    {
+                        options.TimeProvider = timeProvider;
+                    });
+            }
+
             services.AddControllers()
                 .AddApplicationPart(
                     typeof(TestExceptionController)

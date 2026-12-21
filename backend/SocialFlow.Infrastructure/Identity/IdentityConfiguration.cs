@@ -107,6 +107,7 @@ public static class IdentityConfiguration
 
             options.SlidingExpiration = true;
 
+            options.EventsType = typeof(SessionCookieEvents);
         });
 
         return services;
