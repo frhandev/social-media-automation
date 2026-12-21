@@ -6,10 +6,15 @@ import {
   normalizeWorkspaceListRequest,
   parseWorkspaceListResponse,
   parseWorkspaceResponse,
+  parseWorkspaceContextResponse,
+  validateWorkspaceContextMutation,
+  WORKSPACE_CONTEXT_VERSION_HEADER,
   type CreateWorkspaceRequest,
   type WorkspaceListRequest,
   type WorkspaceListResponse,
   type WorkspaceResponse,
+  type WorkspaceContextResponse,
+  type SelectWorkspaceRequest,
 } from "./workspace-types";
 
 export type {
@@ -19,6 +24,9 @@ export type {
   WorkspaceListResponse,
   WorkspaceResponse,
   WorkspaceRole,
+  ActiveWorkspaceResponse,
+  WorkspaceContextResponse,
+  SelectWorkspaceRequest,
 } from "./workspace-types";
 
 export async function createWorkspace(
@@ -27,10 +35,8 @@ export async function createWorkspace(
 ): Promise<WorkspaceResponse> {
   signal?.throwIfAborted();
 
-  // Only send fields defined by the API contract.
   const { name, timeZone } = request;
 
-  // Obtain a fresh CSRF token.
   const csrfToken = await getCsrfToken(signal);
 
   signal?.throwIfAborted();
@@ -54,7 +60,6 @@ export async function createWorkspace(
 
   const workspace = parseWorkspaceResponse(response, 201);
 
-  // A newly created workspace must belong to its owner.
   if (workspace.currentUserRole !== "owner" || workspace.version !== 1) {
     throw new ApiError("Unexpected workspace creation response.", 201);
   }
@@ -93,4 +98,117 @@ export async function getWorkspaces(
   }
 
   return result;
+}
+
+// Read the current session workspace context.
+export async function getWorkspaceContext(
+  signal?: AbortSignal,
+): Promise<WorkspaceContextResponse> {
+  signal?.throwIfAborted();
+
+  const response = await apiClient<unknown>(
+    "/workspaces/context",
+    {
+      method: "GET",
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  return parseWorkspaceContextResponse(response, 200);
+}
+
+// Select or switch the active workspace.
+export async function selectWorkspace(
+  request: SelectWorkspaceRequest,
+  expectedVersion: number,
+  signal?: AbortSignal,
+): Promise<WorkspaceContextResponse> {
+  signal?.throwIfAborted();
+
+  const { workspaceId } = request;
+
+  if (typeof workspaceId !== "string") {
+    throw new RangeError("Invalid workspace identifier.");
+  }
+
+  validateWorkspaceContextMutation(expectedVersion, workspaceId);
+
+  const csrfToken = await getCsrfToken(signal);
+
+  signal?.throwIfAborted();
+
+  const response = await apiClient<unknown>(
+    "/workspaces/context",
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-TOKEN": csrfToken,
+        [WORKSPACE_CONTEXT_VERSION_HEADER]: String(expectedVersion),
+      },
+      body: JSON.stringify({
+        workspaceId,
+      }),
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const context = parseWorkspaceContextResponse(response, 200);
+
+  if (
+    context.activeWorkspace?.id.toLowerCase() !== workspaceId.toLowerCase() ||
+    (context.contextVersion !== expectedVersion &&
+      context.contextVersion !== expectedVersion + 1)
+  ) {
+    throw new ApiError("Unexpected workspace selection response.", 200);
+  }
+
+  return context;
+}
+
+// Clear the active workspace selection.
+export async function clearWorkspaceContext(
+  expectedVersion: number,
+  signal?: AbortSignal,
+): Promise<WorkspaceContextResponse> {
+  signal?.throwIfAborted();
+
+  validateWorkspaceContextMutation(expectedVersion);
+
+  const csrfToken = await getCsrfToken(signal);
+
+  signal?.throwIfAborted();
+
+  const response = await apiClient<unknown>(
+    "/workspaces/context",
+    {
+      method: "DELETE",
+      headers: {
+        "X-CSRF-TOKEN": csrfToken,
+        [WORKSPACE_CONTEXT_VERSION_HEADER]: String(expectedVersion),
+      },
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const context = parseWorkspaceContextResponse(response, 200);
+
+  if (
+    context.activeWorkspace !== null ||
+    (context.contextVersion !== expectedVersion &&
+      context.contextVersion !== expectedVersion + 1)
+  ) {
+    throw new ApiError("Unexpected workspace clear response.", 200);
+  }
+
+  return context;
 }

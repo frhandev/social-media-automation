@@ -185,7 +185,7 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           <div className="p-4">
             <dt className="eyebrow">Workspace</dt>
 
-            <dd className="mt-2 break-words text-lg font-semibold">
+            <dd className="mt-2 wrap-break-word text-lg font-semibold">
               {created.name}
             </dd>
           </div>
@@ -193,7 +193,7 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
           <div className="p-4">
             <dt className="eyebrow">Time zone</dt>
 
-            <dd className="mt-2 break-words text-sm">{created.timeZone}</dd>
+            <dd className="mt-2 wrap-break-word text-sm">{created.timeZone}</dd>
           </div>
 
           <div className="p-4">

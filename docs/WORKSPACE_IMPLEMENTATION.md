@@ -2923,19 +2923,27 @@ are retained without unnecessary duplication.
 
 #### Verification Results
 
-| Verification                           | Status   |
-| -------------------------------------- | -------- |
-| Backend build                          | Pending  |
-| Existing controller test compatibility | Pending  |
-| Workspace context HTTP tests           | Pending  |
-| Full backend regression                | Pending  |
-| Manual HTTP verification               | Pending  |
-| Documentation                          | Prepared |
-| Commit and push                        | Pending  |
-| Final repository review                | Pending  |
+| Verification                           | Status         |
+| -------------------------------------- | -------------- |
+| Backend build                          | Passed         |
+| Existing controller test compatibility | Passed         |
+| Workspace context HTTP tests           | Passed (13/13) |
+| Full backend regression                | Passed         |
+| Manual HTTP verification               | Passed (3/3)   |
+| Documentation                          | Completed      |
+| Commit and push                        | Completed      |
+| Final repository review                | Completed      |
 
-Execution results must be updated after
-local developer confirmation.
+Execution results were confirmed by the developer.
+
+The implementation was reviewed on GitHub at commit:
+
+4cf2f661a74c2907466b5a1da481ac724cb0116d
+
+Task 25.03.05 is formally closed.
+
+Independent test execution, CI verification and
+production deployment approval are not claimed.
 
 #### Expected Changed Files
 
@@ -3009,3 +3017,390 @@ a replacement for resource authorization.
 
 Task 25.03.05 must be formally closed before
 starting the next implementation package.
+
+---
+
+### Tasks 25.03.06–25.03.10 — Workspace Context Frontend Integration
+
+#### Implementation Status
+
+- Implementation: Completed.
+- Local verification: Passed.
+- Documentation: Prepared.
+- Commit and push: Pending.
+- Final repository review: Pending.
+
+#### Objective
+
+Integrate the existing authenticated workspace
+context API with the Next.js frontend.
+
+Users can select, switch and restore their active
+workspace using the authoritative backend context.
+
+The implementation follows the approved
+MVP-first, KISS and YAGNI principles.
+
+#### Task Breakdown
+
+| Task     | Description                        | Status    |
+| -------- | ---------------------------------- | --------- |
+| 25.03.06 | Frontend types and API client      | Completed |
+| 25.03.07 | Workspace Context Provider         | Completed |
+| 25.03.08 | Workspace card selection           | Completed |
+| 25.03.09 | Workspace Switcher                 | Completed |
+| 25.03.10 | Integration and local verification | Completed |
+
+#### Architecture
+
+The existing frontend architecture is extended
+without introducing an additional state management
+library or backend service.
+
+Integration flow:
+
+Workspace Card / Workspace Switcher
+-> Workspace Context Provider
+-> Workspace API Client
+-> ASP.NET Core WorkspacesController
+-> WorkspaceContextService
+-> PostgreSQL
+
+The backend remains the authoritative source
+of the active workspace and context version.
+
+#### Task 25.03.06 — Frontend Types and API Client
+
+The existing workspace API module is extended
+with typed context operations.
+
+Implemented types:
+
+- ActiveWorkspaceResponse
+- WorkspaceContextResponse
+- SelectWorkspaceRequest
+
+Implemented operations:
+
+- getWorkspaceContext
+- selectWorkspace
+- clearWorkspaceContext
+
+The API client validates response shapes,
+workspace identifiers, membership roles
+and supported context versions.
+
+Mutation requests include a fresh CSRF token
+and the expected workspace context version.
+
+Unexpected response identifiers and version
+transitions are rejected.
+
+Invalid workspace identifiers and invalid
+context versions are rejected before mutation
+requests are sent.
+
+The existing workspace creation and listing
+operations remain available.
+
+#### Task 25.03.07 — Workspace Context Provider
+
+The Workspace Context Provider centralizes
+frontend workspace selection state.
+
+Responsibilities include:
+
+- Retrieving the authenticated session context.
+- Exposing the current active workspace.
+- Exposing the current context version.
+- Managing loading and error states.
+- Selecting a workspace.
+- Clearing the active workspace.
+- Refreshing authoritative context.
+- Preventing overlapping context mutations.
+- Cancelling obsolete context requests.
+- Handling authentication lifecycle changes.
+
+The provider is integrated with the existing
+authentication context.
+
+Workspace selection is not persisted in
+localStorage.
+
+Context updates depend on successful,
+validated backend responses.
+
+The initial context request is deferred to a
+microtask with an effect cleanup guard.
+
+This avoids a synchronous state update inside
+the initialization effect.
+
+#### Task 25.03.08 — Workspace Card Selection
+
+The existing WorkspaceCard presentation
+is extended with selection controls.
+
+Implemented behavior:
+
+- Display an active workspace indicator.
+- Display a workspace selection button.
+- Display a pending selection state.
+- Disable competing selection controls.
+- Preserve existing workspace metadata.
+- Preserve existing listing pagination.
+- Display context loading and error states.
+- Allow explicit context recovery.
+- Navigate to Dashboard after successful selection.
+
+Opening an already active workspace performs
+a server-validated selection request.
+
+A successful current-version no-op does not
+increment ContextVersion.
+
+The Dashboard action on the workspace listing
+page requires an available active context.
+
+This UI behavior does not replace server-side
+route protection.
+
+#### Task 25.03.09 — Workspace Switcher
+
+A reusable WorkspaceSwitcher component is
+integrated into the existing SidebarNav.
+
+The previous mock workspace display is replaced
+with the active workspace returned by the API.
+
+Implemented behavior:
+
+- Display the active workspace name.
+- Display the current membership role.
+- Load accessible workspaces on demand.
+- Identify the currently selected workspace.
+- Select another workspace through the provider.
+- Display loading and failure states.
+- Allow explicit list recovery.
+- Cancel obsolete listing requests.
+- Provide workspace management navigation.
+- Provide workspace creation navigation.
+
+The switcher retrieves the first 20 workspaces.
+
+Users can access additional workspaces through
+the paginated workspace management page.
+
+Selecting the already active item closes the
+switcher without issuing another PUT request.
+
+Successful switching updates the shared context
+and invokes router.refresh().
+
+The existing desktop and mobile navigation
+reuse the same SidebarNav component.
+
+No additional dropdown dependency is required.
+
+#### Task 25.03.10 — Integration and Testing
+
+The workspace context API client is covered
+by 19 additional automated test cases.
+
+The existing workspace test command includes
+the new context API test suite.
+
+The existing WL-E2E-06 Playwright scenario
+is updated to cover:
+
+- Workspace selection.
+- Dashboard navigation.
+- Workspace switching.
+- Context version transitions.
+- Context restoration after reload.
+- Returning to workspace management.
+- Opening the active workspace without
+  incrementing the context version.
+
+The existing listing loader lint error is fixed
+by replacing an unnecessarily mutable timer
+declaration with a constant declaration.
+
+The existing workspace creation navigation
+warning remains deferred to the onboarding
+and route protection integration package.
+
+#### Automated API Client Tests
+
+Test file:
+
+frontend/tests/workspace-context-api.test.mjs
+
+| Coverage Area                   | Cases |
+| ------------------------------- | ----- |
+| Basic context operations        | 5     |
+| Input and response validation   | 6     |
+| HTTP, CSRF and network failures | 6     |
+| Request cancellation            | 2     |
+| Total                           | 19    |
+
+Developer-reported result: 19/19 passed.
+
+#### Manual Provider Verification
+
+Developer-reported result: 5/5 passed.
+
+The verification covers the initial provider
+integration and context lifecycle behavior.
+
+#### Manual Workspace Card Verification
+
+| ID       | Scenario                    | Result |
+| -------- | --------------------------- | ------ |
+| CARD-M01 | Workspace card presentation | Passed |
+| CARD-M02 | Initial workspace selection | Passed |
+| CARD-M03 | Active workspace indicator  | Passed |
+| CARD-M04 | Select another workspace    | Passed |
+| CARD-M05 | Repeated selection clicks   | Passed |
+| CARD-M06 | Backend connection failure  | Passed |
+| CARD-M07 | Current-version no-op       | Passed |
+| CARD-M08 | Context restoration         | Passed |
+
+Developer-reported result: 8/8 passed.
+
+#### Manual Workspace Switcher Verification
+
+| ID     | Scenario                        | Result |
+| ------ | ------------------------------- | ------ |
+| SW-M01 | Real active workspace display   | Passed |
+| SW-M02 | On-demand workspace loading     | Passed |
+| SW-M03 | Active workspace identification | Passed |
+| SW-M04 | Workspace switching             | Passed |
+| SW-M05 | Already active workspace        | Passed |
+| SW-M06 | Repeated switching clicks       | Passed |
+| SW-M07 | Failure and recovery            | Passed |
+| SW-M08 | Context restoration             | Passed |
+| SW-M09 | Mobile sidebar integration      | Passed |
+| SW-M10 | Workspace management links      | Passed |
+
+Developer-reported result: 10/10 passed.
+
+#### Security and Integration Verification
+
+| ID     | Scenario                       | Result |
+| ------ | ------------------------------ | ------ |
+| SEC-01 | New authentication session     | Passed |
+| SEC-02 | Stale context version handling | Passed |
+| SEC-03 | Failed selection navigation    | Passed |
+| SEC-04 | Account change isolation       | Passed |
+| SEC-05 | No localStorage persistence    | Passed |
+| SEC-06 | Authoritative context restore  | Passed |
+
+The developer confirmed successful security
+verification.
+
+The final textual confirmation is used as the
+verification record. Independent execution
+and individual test logs are not available.
+
+#### Regression Verification
+
+| Verification               | Result         |
+| -------------------------- | -------------- |
+| TypeScript                 | Passed         |
+| ESLint                     | Passed         |
+| Production build           | Passed         |
+| Context API tests          | Passed (19/19) |
+| Workspace unit regression  | Passed         |
+| Authentication regression  | Passed         |
+| Workspace selection E2E    | Passed         |
+| Full Playwright regression | Passed         |
+| Backend regression         | Passed         |
+| Manual verification        | Passed (23/23) |
+| Security verification      | Passed (6/6)   |
+
+All results are developer-reported.
+
+Exact aggregate regression test counts are
+not recorded because complete runner output
+was not supplied.
+
+ESLint has no reported errors.
+
+The existing workspace creation navigation
+warning remains a known deferred issue.
+
+#### Database and Backend Changes
+
+No new backend feature is introduced
+by this frontend integration package.
+
+No new database entity is required.
+
+No additional database migration is required.
+
+The existing authenticated workspace context
+endpoints and PostgreSQL persistence are reused.
+
+#### Dependency Management
+
+No additional runtime or testing dependency
+is required by this implementation.
+
+The existing React Context, Node.js Test Runner,
+TypeScript and Playwright infrastructure is reused.
+
+#### MVP-First Decisions
+
+- Reuse the existing API client.
+- Reuse the existing authentication provider.
+- Extend the existing workspace cards.
+- Reuse desktop and mobile sidebar navigation.
+- Load switcher data only when requested.
+- Limit the switcher to the first 20 workspaces.
+- Reuse existing Playwright fixtures.
+- Avoid duplicate backend integration tests.
+- Avoid unnecessary state management libraries.
+- Avoid unnecessary database changes.
+
+#### Known Limitations
+
+Workspace selection is integrated, but the
+complete application entry and onboarding
+flow is not finalized.
+
+The current application route guard is not
+yet fully based on the selected workspace.
+
+router.refresh() does not independently
+guarantee the removal of all workspace-specific
+client state.
+
+Business modules still contain demonstrative
+data and require their own real API integration.
+
+Resource-level tenant authorization remains
+mandatory for future workspace-owned resources.
+
+Proactive cross-tab context synchronization
+is not established by this package.
+
+The API client and E2E tests do not independently
+cover every possible React lifecycle race.
+
+Advanced membership management, invitations
+and custom permissions remain outside the
+approved MVP scope.
+
+#### Remaining Completion Criteria
+
+- Apply the documentation updates.
+- Review the local Git diff.
+- Commit the intended changes.
+- Push the feature branch.
+- Complete the final GitHub repository review.
+
+No merge into main is authorized by this task.
+
+The next implementation package must not
+start without explicit approval.

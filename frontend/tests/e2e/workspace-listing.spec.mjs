@@ -114,9 +114,7 @@ async function createAccount(playwright, label, count) {
       created.push(workspace);
     }
 
-    const listing = await api.get(
-      `${endpoint}?page=1&pageSize=100`,
-    );
+    const listing = await api.get(`${endpoint}?page=1&pageSize=100`);
 
     expect(listing.status()).toBe(200);
 
@@ -124,9 +122,7 @@ async function createAccount(playwright, label, count) {
 
     expect(data.totalItems).toBe(count);
 
-    expect(
-      data.items.map((item) => item.id).sort(),
-    ).toEqual(
+    expect(data.items.map((item) => item.id).sort()).toEqual(
       created.map((item) => item.id).sort(),
     );
 
@@ -238,9 +234,7 @@ async function realListing(api, requestedPage = 1, size = 20) {
 
   expect(response.status()).toBe(200);
 
-  expect(response.headers()["cache-control"]).toContain(
-    "no-store",
-  );
+  expect(response.headers()["cache-control"]).toContain("no-store");
 
   return response.json();
 }
@@ -451,9 +445,11 @@ test("WL-E2E-03: user without memberships receives the real empty state", async 
 
   await expect(next(page)).toBeDisabled();
 
-  await page.getByRole("link", {
-    name: "Create your first workspace",
-  }).click();
+  await page
+    .getByRole("link", {
+      name: "Create your first workspace",
+    })
+    .click();
 
   await expect(page).toHaveURL(`${origin}/workspaces/new`);
 });
@@ -482,10 +478,7 @@ test("WL-E2E-04: independent browser contexts isolate account data", async ({
 
     const pageB = await contextB.newPage();
 
-    await Promise.all([
-      openListing(pageA),
-      openListing(pageB),
-    ]);
+    await Promise.all([openListing(pageA), openListing(pageB)]);
 
     await assertCards(pageA, workspacesA);
 
@@ -516,10 +509,7 @@ test("WL-E2E-04: independent browser contexts isolate account data", async ({
     expect(dataA.items).toEqual(workspacesA);
     expect(dataB.items).toEqual(workspacesB);
   } finally {
-    await Promise.all([
-      contextA.close(),
-      contextB.close(),
-    ]);
+    await Promise.all([contextA.close(), contextB.close()]);
   }
 });
 
@@ -536,9 +526,7 @@ test("WL-E2E-05: guest cannot access the workspace listing", async ({
 
   await expect(list(page)).toHaveCount(0);
 
-  const response = await page.request.get(
-    `${endpoint}?page=1&pageSize=20`,
-  );
+  const response = await page.request.get(`${endpoint}?page=1&pageSize=20`);
 
   expect(response.status()).toBe(401);
 });
@@ -547,41 +535,133 @@ test("WL-E2E-05: guest cannot access the workspace listing", async ({
 // WL-E2E-06 - Dashboard navigation
 // --------------------------------------------------
 
-test("WL-E2E-06: dashboard and workspace listing navigation works", async ({
+test("WL-E2E-06: workspace selection, switching and restoration work", async ({
   page,
   context,
 }) => {
   await authenticate(context, accountA);
 
-  await page.goto("/dashboard");
+  const first = workspacesA[0];
+  const second = workspacesA[1];
 
-  await expect(
-    page.getByRole("heading", {
-      name: "Upcoming content",
-    }),
-  ).toBeVisible();
+  const endpoint = "/api/v1/workspaces/context";
 
-  await page.getByRole("link", {
-    name: "Workspaces",
-    exact: true,
-  }).first().click();
+  async function readContext() {
+    const response = await page.request.get(endpoint);
 
-  await expect(page).toHaveURL(`${origin}/workspaces`);
+    expect(response.status()).toBe(200);
+
+    return response.json();
+  }
+
+  function waitForSelection() {
+    return page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === endpoint &&
+        response.request().method() === "PUT",
+    );
+  }
+
+  const initial = await readContext();
+
+  await openListing(page);
 
   await assertCards(page, workspacesA);
 
-  await page.getByRole("link", {
-    name: "Dashboard",
-    exact: true,
-  }).click();
+  const selecting = waitForSelection();
+
+  await list(page)
+    .getByRole("button", {
+      name: new RegExp(`^(Select|Open) ${first.name}$`),
+    })
+    .click();
+
+  const selectionResponse = await selecting;
+
+  expect(selectionResponse.status()).toBe(200);
 
   await expect(page).toHaveURL(`${origin}/dashboard`);
 
+  const selected = await readContext();
+
+  expect(selected.activeWorkspace.id).toBe(first.id);
+
+  expect(selected.contextVersion).toBe(
+    initial.contextVersion + (initial.activeWorkspace?.id === first.id ? 0 : 1),
+  );
+
+  const sidebar = page.locator("aside");
+
+  await sidebar
+    .getByRole("button", {
+      name: first.name,
+      exact: true,
+    })
+    .click();
+
+  const switching = waitForSelection();
+
+  await sidebar
+    .getByRole("button", {
+      name: `Switch to ${second.name}`,
+      exact: true,
+    })
+    .click();
+
+  const switchResponse = await switching;
+
+  expect(switchResponse.status()).toBe(200);
+
   await expect(
-    page.getByRole("heading", {
-      name: "Upcoming content",
+    sidebar.getByRole("button", {
+      name: second.name,
+      exact: true,
     }),
   ).toBeVisible();
+
+  const switched = await readContext();
+
+  expect(switched.activeWorkspace.id).toBe(second.id);
+
+  expect(switched.contextVersion).toBe(selected.contextVersion + 1);
+
+  await page.reload();
+
+  await expect(
+    sidebar.getByRole("button", {
+      name: second.name,
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  expect(await readContext()).toEqual(switched);
+
+  await sidebar
+    .getByRole("link", {
+      name: "Workspaces",
+      exact: true,
+    })
+    .click();
+
+  await expect(page).toHaveURL(`${origin}/workspaces`);
+
+  await expect(
+    list(page).getByRole("button", {
+      name: `Open ${second.name}`,
+      exact: true,
+    }),
+  ).toBeEnabled();
+
+  await page
+    .getByRole("button", {
+      name: "Dashboard",
+      exact: true,
+    })
+    .click();
+
+  await expect(page).toHaveURL(`${origin}/dashboard`);
+
+  expect(await readContext()).toEqual(switched);
 });
 
 // --------------------------------------------------
@@ -610,9 +690,11 @@ test("WL-E2E-07: loading controls remain safe during a delayed real response", a
 
     await hold.promise;
 
-    await route.fulfill({
-      response: upstream,
-    }).catch(() => {});
+    await route
+      .fulfill({
+        response: upstream,
+      })
+      .catch(() => {});
   });
 
   try {
@@ -626,9 +708,7 @@ test("WL-E2E-07: loading controls remain safe during a delayed real response", a
       }),
     ).toBeVisible();
 
-    await expect(
-      page.locator("div[aria-busy='true']"),
-    ).toBeVisible();
+    await expect(page.locator("div[aria-busy='true']")).toBeVisible();
 
     await expect(list(page)).toHaveCount(0);
 
@@ -686,17 +766,17 @@ test("WL-E2E-08: server failure is sanitized and retry uses the real API", async
 
   await expect(alert).toBeVisible();
 
-  await expect(
-    page.getByText("Private listing diagnostic"),
-  ).toHaveCount(0);
+  await expect(page.getByText("Private listing diagnostic")).toHaveCount(0);
 
   await expect(list(page)).toHaveCount(0);
 
   expect(attempts).toBe(1);
 
-  await alert.getByRole("button", {
-    name: "Try again",
-  }).click();
+  await alert
+    .getByRole("button", {
+      name: "Try again",
+    })
+    .click();
 
   await assertCards(page, workspacesA);
 
@@ -736,20 +816,21 @@ test("WL-E2E-09: network failure allows explicit recovery", async ({
   await openListing(page);
 
   await expect(
-    page.getByText(
-      "Unable to connect to the server. Check your connection.",
-      { exact: true },
-    ),
+    page.getByText("Unable to connect to the server. Check your connection.", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   await expect(list(page)).toHaveCount(0);
 
   expect(attempts).toBe(1);
 
-  await page.getByRole("button", {
-    name: "Try again",
-    exact: true,
-  }).click();
+  await page
+    .getByRole("button", {
+      name: "Try again",
+      exact: true,
+    })
+    .click();
 
   await assertCards(page, workspacesA);
 
@@ -887,10 +968,12 @@ test("WL-E2E-11: unavailable page recovers to a valid real page", async ({
 
   const recovery = listingResponse(page, 1, 6);
 
-  await page.getByRole("button", {
-    name: "Go to page 1",
-    exact: true,
-  }).click();
+  await page
+    .getByRole("button", {
+      name: "Go to page 1",
+      exact: true,
+    })
+    .click();
 
   expect((await recovery).status()).toBe(200);
 
@@ -913,18 +996,15 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
 
   const token = await getCsrf(context.request);
 
-  const login = await context.request.post(
-    "/api/v1/auth/login",
-    {
-      headers: {
-        "X-CSRF-TOKEN": token,
-      },
-      data: {
-        email: accountA.email,
-        password: accountA.password,
-      },
+  const login = await context.request.post("/api/v1/auth/login", {
+    headers: {
+      "X-CSRF-TOKEN": token,
     },
-  );
+    data: {
+      email: accountA.email,
+      password: accountA.password,
+    },
+  });
 
   expect(login.status()).toBe(200);
 
@@ -941,14 +1021,11 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
 
     const logoutToken = await getCsrf(context.request);
 
-    const logout = await context.request.post(
-      "/api/v1/auth/logout",
-      {
-        headers: {
-          "X-CSRF-TOKEN": logoutToken,
-        },
+    const logout = await context.request.post("/api/v1/auth/logout", {
+      headers: {
+        "X-CSRF-TOKEN": logoutToken,
       },
-    );
+    });
 
     expect(logout.status()).toBe(204);
 
@@ -961,10 +1038,7 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
       window.dispatchEvent(new Event("focus"));
     });
 
-    await expect(otherTab).toHaveURL(
-      /\/login(?:\?.*)?$/,
-      { timeout: 20_000 },
-    );
+    await expect(otherTab).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 20_000 });
 
     await expect(list(otherTab)).toHaveCount(0);
 
@@ -974,10 +1048,7 @@ test("WL-E2E-12: cross-tab logout removes access to listing data", async ({
       window.dispatchEvent(new Event("focus"));
     });
 
-    await expect(page).toHaveURL(
-      /\/login(?:\?.*)?$/,
-      { timeout: 20_000 },
-    );
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 20_000 });
 
     await expect(list(page)).toHaveCount(0);
 

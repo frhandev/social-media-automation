@@ -850,137 +850,331 @@ Execution results are recorded in WORKSPACE_IMPLEMENTATION.md.
 
 ## Workspace Context Security — Task 25.03
 
-Status: Planned.
+Status: Backend context security implemented.
+Frontend context integration locally verified.
+
+Resource-level tenant isolation and complete
+selected-workspace route protection remain
+outside the completed integration scope.
 
 ### Trust Boundary
 
-The backend is the authoritative source of workspace context.
+The backend is the authoritative source
+of workspace context.
 
-Client-side state, route parameters, request bodies and browser
-storage must never independently grant workspace access.
+Client-side state, route parameters,
+request bodies and browser storage must
+never independently grant workspace access.
 
 ### Authentication
 
-- Require a valid authentication cookie.
-- Resolve a trusted server-issued session identifier.
-- Validate server-side session ownership and expiration.
-- Reject revoked sessions.
-- Generate a new identifier for each successful login.
+Workspace context endpoints require
+a valid authentication session.
 
-### Authorization
+The server validates:
+
+- Authentication cookie validity.
+- Server-issued session identifier.
+- Session ownership.
+- Session expiration.
+- Session revocation.
+- Context retirement.
+
+A new server-side session identifier
+is generated after successful login.
+
+### Authentication Session Lifecycle
+
+Successful authentication creates a
+server-side authentication session and
+an initial empty workspace context.
+
+The protected authentication ticket contains
+the socialflow:session_id claim.
+
+Logout revokes the corresponding session
+and retires its workspace context.
+
+Independent authentication sessions remain
+isolated.
+
+Sliding expiration coordinates authentication
+session and workspace context expiration.
+
+Session renewal cannot reactivate expired
+or revoked sessions.
+
+ASP.NET Core Identity security-stamp
+validation remains enabled.
+
+The session claim is preserved when
+Identity refreshes the principal.
+
+Legacy authentication tickets without
+a valid session claim require reauthentication.
+
+The existing eight-hour sliding cookie
+policy is retained.
+
+### Workspace Authorization
 
 Workspace selection requires:
 
 - An authenticated user.
 - A valid active session.
 - An existing workspace.
-- An active workspace membership.
-- A non-disabled workspace.
+- An enabled workspace.
+- An active membership.
+- A recognized membership role.
 
-Unavailable and unauthorized workspaces must produce the same
-404 response during selection.
+Unavailable and unauthorized workspaces
+produce the same HTTP 404 response.
+
+Workspace existence must not be disclosed
+through authorization failure responses.
 
 ### CSRF Protection
 
-PUT and DELETE must use the existing ASP.NET Core
+PUT and DELETE use the existing ASP.NET Core
 antiforgery validation mechanism.
 
 Required header:
 
 X-CSRF-TOKEN
 
-GET must not perform a user-requested selection mutation.
+The frontend obtains a fresh CSRF token
+before each context mutation.
+
+GET does not perform a user-requested
+workspace selection mutation.
 
 ### Session Isolation
 
-- Context is scoped to SessionId, not UserId alone.
-- Separate authentication sessions remain independent.
-- Browser tabs sharing a session share the same server context.
-- Logout revokes the corresponding session and context.
+Workspace context is scoped to SessionId,
+not UserId alone.
 
-### Concurrency
+Separate authentication sessions belonging
+to the same user may select different workspaces.
 
-- Require X-Workspace-Context-Version for mutations.
-- Validate the expected version atomically.
-- Return 409 for stale versions.
-- Prevent context version reset.
-- Coordinate session and membership checks with mutations.
+Browser tabs sharing a session share
+the persisted server context.
+
+Logging out of one session does not
+revoke unrelated authentication sessions.
+
+### Optimistic Concurrency
+
+Context mutations require:
+
+X-Workspace-Context-Version
+
+The backend validates the expected version
+against the persisted context version.
+
+Stale versions return HTTP 409.
+
+Successful state-changing mutations
+increment the context version exactly once.
+
+Successful current-version no-op operations
+preserve the version.
+
+Version overflow must fail closed.
+
+The context version must never wrap
+or reset within the authentication session.
+
+### Workspace Context Transaction Security
+
+Workspace context operations validate
+session ownership, expiration, revocation
+and context retirement.
+
+Membership and workspace rows are locked
+during selection transactions to coordinate
+authorization with persistence.
+
+Conditional updates enforce the expected
+context version and supported maximum version.
+
+Session revocation acquires the same
+session lock used by context operations.
+
+Context persistence services receive
+session identifiers from trusted server-side
+authentication infrastructure.
 
 ### Membership Revocation
 
-If selected workspace membership becomes invalid:
+A workspace with invalid membership
+must not be returned as an active workspace.
 
-- Do not return the workspace as active.
-- Prevent all workspace-scoped resource access.
-- Reconcile invalid selection using an atomic versioned update.
-- Never expose unauthorized workspace details.
+The current context read operation can
+return a null activeWorkspace while
+preserving the stored context version.
+
+A context read does not necessarily clear
+the stored workspace identifier.
+
+Selection of an unavailable workspace
+is rejected.
+
+Future resource operations must independently
+validate current workspace membership.
+
+### Frontend Context Security
+
+The Workspace Context Provider consumes
+validated server responses.
+
+The frontend does not treat browser storage
+as authorization evidence.
+
+Workspace selection is not persisted
+in localStorage.
+
+Context mutations include the expected
+context version and fresh CSRF token.
+
+Invalid identifiers and invalid versions
+are rejected before mutation requests.
+
+Response validation prevents malformed
+context data from becoming authoritative
+frontend state.
+
+### Frontend Request Lifecycle
+
+Obsolete requests are cancelled when
+their associated lifecycle ends.
+
+Previous-session responses must not
+replace the current session context.
+
+The frontend uses mutation guards
+to prevent overlapping selection operations.
+
+Client-side mutation guards improve
+consistency and usability.
+
+They do not replace backend concurrency
+or authorization enforcement.
+
+### Conflict Recovery
+
+HTTP 409 indicates stale context state.
+
+The frontend must refresh authoritative
+context and require a new explicit mutation.
+
+Automatic replay of the original stale
+mutation is prohibited.
+
+A failed or cancelled network response
+does not prove that the server mutation
+was not committed.
+
+Uncertain mutation outcomes require
+authoritative context reconciliation.
+
+### Navigation Security
+
+Workspace cards navigate to Dashboard
+only after successful selection.
+
+The workspace listing Dashboard action
+depends on the available active context.
+
+These frontend controls do not establish
+a security boundary.
+
+Complete server-side selected-workspace
+route protection remains pending.
+
+### Workspace Switcher Security
+
+The switcher retrieves accessible workspaces
+through the existing authenticated listing API.
+
+The frontend does not grant access based
+on a workspace appearing in a previously
+loaded list.
+
+The backend revalidates membership
+during context mutations.
+
+Displaying a membership role does not
+grant the corresponding permissions.
 
 ### Workspace Resource Authorization
 
-Each workspace-scoped resource request must identify its
-intended workspace and validate current permissions.
+Each workspace-scoped resource operation
+must identify its intended workspace
+and validate current permissions.
 
-A context switch in another tab must not silently redirect
-a pending resource mutation to a different workspace.
+A context switch must not silently
+redirect a pending resource mutation
+to a different workspace.
+
+Resource-level IDOR and BOLA prevention
+requires authorization at the relevant
+backend resource boundary.
+
+router.refresh() is not a tenant isolation
+or security mechanism.
 
 ### Caching and Logging
 
-- Use Cache-Control: no-store.
-- Do not log authentication cookies or CSRF tokens.
-- Avoid logging sensitive session identifiers.
-- Record security-relevant failures without exposing secrets.
+Workspace context responses use
+Cache-Control: no-store.
 
-### Threat Coverage
+Authentication cookies, CSRF tokens
+and sensitive session identifiers must
+not be exposed in application logs.
 
-- IDOR / BOLA
-- CSRF
-- Session fixation
-- Session replay after revocation
-- Cross-session data leakage
-- Stale membership
-- Concurrent context updates
-- Cross-workspace mutation errors
+Internal exceptions and database diagnostics
+must not be exposed to clients.
 
-### Workspace Context Transaction Security — Task 25.03.04
+### Security Verification
 
-Workspace context operations validate session ownership, expiration, revocation and retirement.
+Backend verification:
 
-Membership and workspace rows are locked during selection transactions to coordinate authorization with persistence.
+- Workspace context HTTP tests: 13/13 passed.
+- Session lifecycle verification: Passed.
+- Backend regression: Passed.
 
-Conditional updates enforce the expected context version and maximum supported version.
+Frontend verification:
 
-Session revocation acquires the same session lock used by context operations.
+- Context API tests: 19/19 passed.
+- New authentication session: Passed.
+- Stale context version handling: Passed.
+- Failed selection navigation: Passed.
+- Account change isolation: Passed.
+- No localStorage persistence: Passed.
+- Authoritative context restoration: Passed.
 
-Workspace context remains separate from resource-level authorization.
+Results are developer-reported.
 
-The persistence service must only receive session identifiers obtained from trusted server-side authentication infrastructure.
+Complete individual security test logs
+and independent CI verification are
+not available.
 
-The existing eight-hour sliding authentication cookie policy is unchanged.
+### Remaining Security Boundaries
 
-Session issuance, renewal, security-stamp validation and logout integration remain mandatory prerequisites to exposing context endpoints.
+The completed context implementation
+does not establish production-wide
+tenant isolation.
 
-Concurrency tests covering simultaneous context mutations are included. Additional deterministic revocation and expiration race tests are required before production security approval.
+Remaining work includes:
 
-### Authentication Session Lifecycle — Task 25.03.04
+- Selected-workspace server-side route guards.
+- Workspace onboarding integration.
+- Workspace-specific client state invalidation.
+- Resource-level authorization.
+- Additional targeted lifecycle race verification.
 
-Successful password authentication creates a server-generated authentication session and an initial empty workspace context.
+Advanced membership management and custom
+permission systems remain outside the
+approved MVP scope.
 
-The protected authentication ticket contains a dedicated socialflow:session_id claim.
-
-Authenticated requests validate session ownership, expiration, revocation and context retirement.
-
-Logout revokes the server-side session and retires its workspace context.
-
-Sliding expiration coordinates authentication session and workspace context expiration.
-
-Session renewal cannot reactivate expired or revoked sessions.
-
-ASP.NET Core Identity security-stamp validation remains enabled.
-
-The session claim is preserved when Identity refreshes the principal.
-
-The existing eight-hour sliding cookie policy is retained.
-
-Legacy authentication tickets without a session claim require reauthentication.
-
-HTTP-level cookie lifecycle and deterministic authorization race tests remain required before final security approval.
+Production security approval is not claimed.

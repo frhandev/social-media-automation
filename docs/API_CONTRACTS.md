@@ -2169,42 +2169,181 @@ for the HTTP endpoint implementation.
 
 ### Frontend Integration Contract
 
-The frontend must:
+Status: Implemented and locally verified
+in Tasks 25.03.06–25.03.10.
 
-- Include authentication credentials.
-- Obtain a valid authenticated CSRF token.
-- Read the current context before mutations.
-- Send the current context version with PUT and DELETE.
-- Use the returned context as the authoritative state.
-- Refresh context after HTTP 409.
-- Avoid automatically retrying stale mutations.
-- Handle HTTP 401 as an invalid authentication session.
-- Handle HTTP 404 without exposing workspace existence.
-- Avoid trusting localStorage as authorization evidence.
+The frontend uses the existing authenticated
+API client and workspace context endpoints.
 
-Frontend API client and visual integration remain
-scheduled for Tasks 25.03.06–25.03.10.
+#### Frontend Types
+
+```typescript
+type ActiveWorkspaceResponse = {
+  id: string;
+  name: string;
+  role: "owner" | "admin" | "member";
+};
+
+type WorkspaceContextResponse = {
+  contextVersion: number;
+  activeWorkspace: ActiveWorkspaceResponse | null;
+};
+
+type SelectWorkspaceRequest = {
+  workspaceId: string;
+};
+```
+
+#### Frontend Operations
+
+| Operation             | HTTP Method | Endpoint            |
+| --------------------- | ----------- | ------------------- |
+| getWorkspaceContext   | GET         | /workspaces/context |
+| selectWorkspace       | PUT         | /workspaces/context |
+| clearWorkspaceContext | DELETE      | /workspaces/context |
+
+Paths are relative to the existing /api/v1
+API base path.
+
+All successful context operations return
+HTTP 200 with WorkspaceContextResponse.
+
+#### Request Requirements
+
+The frontend:
+
+- Includes same-origin authentication credentials.
+- Uses the existing API client configuration.
+- Obtains a fresh CSRF token before mutations.
+- Sends the current context version.
+- Validates mutation inputs.
+- Validates successful response payloads.
+- Supports request cancellation.
+- Does not automatically retry failed mutations.
+
+Required mutation headers:
+
+```http
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: <expected-version>
+```
+
+PUT requests include a JSON body containing
+only workspaceId.
+
+DELETE requests do not require a request body.
+
+#### Response Validation
+
+The frontend validates:
+
+- A non-negative safe integer context version.
+- The supported maximum context version.
+- A nullable active workspace.
+- A valid nonempty workspace UUID.
+- A valid workspace name.
+- A recognized membership role.
+
+Version zero requires an empty active context.
+
+A successful PUT response must identify the
+requested workspace.
+
+Successful mutation responses must contain
+either the expected version or its immediate
+successor.
+
+A successful DELETE response must contain
+a null activeWorkspace.
+
+#### Authoritative Context
+
+The Workspace Context Provider consumes the
+validated server response.
+
+The frontend does not independently assign
+a new context version.
+
+Workspace cards and the Workspace Switcher
+use the shared provider rather than issuing
+independent context mutation requests.
+
+Browser storage is not an authoritative
+workspace selection mechanism.
+
+#### Conflict Handling
+
+HTTP 409 indicates a stale context version.
+
+The frontend must retrieve the authoritative
+context and allow a new explicit selection.
+
+The original stale mutation must not be
+automatically replayed.
+
+#### Failure Handling
+
+HTTP 401 requires authentication lifecycle
+handling.
+
+HTTP 404 indicates an unavailable workspace
+without disclosing whether it exists.
+
+Invalid or unexpected response payloads
+must not become authoritative frontend state.
+
+Failed workspace selection must not trigger
+successful Dashboard navigation.
+
+A cancelled or failed network response does
+not prove that the server mutation was rolled back.
+
+Authoritative context must be reconciled
+before relying on an uncertain mutation result.
 
 ### Security Boundaries
 
 Workspace context identifies the currently
 selected workspace.
 
-It does not independently authorize access to
-workspace-owned resources.
+It does not independently authorize access
+to workspace-owned resources.
 
 Every future tenant-scoped resource operation
 must enforce its own authorization requirements.
 
-Context selection must not be treated as proof
-of permanent membership or unrestricted access.
+Context selection must not be treated as
+proof of permanent membership or unrestricted
+resource access.
+
+Client-side navigation and disabled buttons
+are usability controls, not authorization controls.
 
 ### Verification Status
 
-HTTP integration tests have been prepared.
+Task 25.03.05:
 
-Local execution, backend regression and manual
-HTTP verification require developer confirmation.
+- Backend context HTTP integration: 13/13 passed.
+- Backend regression: Passed.
+- Manual HTTP verification: Passed.
+- GitHub repository review: Completed.
 
-Independent CI and production deployment approval
-are not claimed.
+Verified backend implementation commit:
+
+4cf2f661a74c2907466b5a1da481ac724cb0116d
+
+Tasks 25.03.06–25.03.10:
+
+- Frontend context API tests: 19/19 passed.
+- Workspace unit regression: Passed.
+- Workspace selection and switching E2E: Passed.
+- Frontend production build: Passed.
+- Manual integration verification: Passed.
+
+Execution results are developer-reported.
+
+The frontend integration package remains
+pending commit, push and final repository review.
+
+Independent CI and production deployment
+approval are not claimed.

@@ -19,19 +19,52 @@ import {
 import logo from "../../../public/branding/socialflow-full-logo.png";
 
 import { cn } from "@/lib/utils";
-import { workspace } from "@/lib/mock-data";
+
+import WorkspaceSwitcher from "@/components/Workspaces/WorkspaceSwitcher";
 
 import SessionAccount from "./SessionAccount";
 
 const nav = [
-  { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
-  { label: "Workspaces", to: "/workspaces", icon: Building2 },
-  { label: "Media", to: "/media", icon: Images },
-  { label: "Posts", to: "/posts", icon: SquarePen },
-  { label: "Calendar", to: "/calendar", icon: CalendarDays },
-  { label: "Social Accounts", to: "/social-accounts", icon: Share2 },
-  { label: "Publishing", to: "/publishing", icon: Send },
-  { label: "Analytics", to: "/analytics", icon: BarChart3 },
+  {
+    label: "Dashboard",
+    to: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Workspaces",
+    to: "/workspaces",
+    icon: Building2,
+  },
+  {
+    label: "Media",
+    to: "/media",
+    icon: Images,
+  },
+  {
+    label: "Posts",
+    to: "/posts",
+    icon: SquarePen,
+  },
+  {
+    label: "Calendar",
+    to: "/calendar",
+    icon: CalendarDays,
+  },
+  {
+    label: "Social Accounts",
+    to: "/social-accounts",
+    icon: Share2,
+  },
+  {
+    label: "Publishing",
+    to: "/publishing",
+    icon: Send,
+  },
+  {
+    label: "Analytics",
+    to: "/analytics",
+    icon: BarChart3,
+  },
 ] as const;
 
 function isActiveRoute(pathname: string, href: string) {
@@ -50,30 +83,20 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
       <Link
         href="/dashboard"
         onClick={onNavigate}
-        className="flex h-16 items-center border-b border-sidebar-border px-5"
+        className="flex h-16 shrink-0 items-center border-b border-sidebar-border px-5"
       >
         <Image src={logo} alt="SocialFlow AI" priority />
       </Link>
 
-      {/* Read-only workspace */}
-      <div className="border-b border-sidebar-border px-4 py-4">
+      <div className="min-h-0 shrink-0 overflow-y-auto border-b border-sidebar-border px-4 py-4">
         <p className="eyebrow mb-2">Workspace</p>
 
-        <div className="rounded-md border border-border bg-card px-3 py-3">
-          <p className="flex items-center gap-2 text-sm font-medium">
-            <span className="size-2 rounded-full bg-brand ring-1 ring-ink" />
-            <span className="min-w-0 truncate">{workspace.name}</span>
-          </p>
-
-          <p className="mt-2 text-[11px] leading-5 text-subtle">
-            Demo workspace · Switching unavailable
-          </p>
-        </div>
+        <WorkspaceSwitcher onNavigate={onNavigate} />
       </div>
 
       <nav
         aria-label="Application navigation"
-        className="flex-1 overflow-y-auto px-3 py-4"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
       >
         <ul className="space-y-1">
           {nav.map((link) => {
@@ -96,6 +119,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
+
                   {link.label}
                 </Link>
               </li>
@@ -104,7 +128,7 @@ export function SidebarNav({ onNavigate }: SidebarNavProps) {
         </ul>
       </nav>
 
-      <div className="border-t border-sidebar-border p-3">
+      <div className="shrink-0 border-t border-sidebar-border p-3">
         <Link
           href="/settings"
           onClick={onNavigate}

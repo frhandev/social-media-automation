@@ -1546,80 +1546,227 @@ WORKSPACE_IMPLEMENTATION.md.
 
 ## Workspace Selection and Context Flow — Task 25.03
 
-Status: Planned.
+Status: Frontend selection and switching implemented.
 
-### Application Entry
+This section supersedes earlier workspace
+switcher preview descriptions.
 
-1. Validate the authentication state.
-2. Retrieve the current workspace context.
-3. If an active workspace exists, open the dashboard.
-4. Otherwise, check available workspace membership.
-5. If workspaces exist, show workspace selection.
-6. If no workspaces exist, show workspace onboarding.
+The complete selected-workspace route guard
+and onboarding integration remain pending.
+
+### Current Architecture
+
+The root frontend layout integrates the
+Workspace Context Provider with the existing
+authentication provider.
+
+Workspace context is shared between:
+
+- Workspace management.
+- Workspace cards.
+- Application sidebar.
+- Mobile sidebar navigation.
+
+The provider retrieves authoritative context
+from the authenticated workspace context API.
+
+### Workspace Context Initialization
+
+1. Resolve the authentication state.
+2. Initialize the workspace context provider.
+3. Retrieve the current backend context.
+4. Validate the response.
+5. Expose the active workspace and context version.
+6. Render the appropriate loading, ready or error state.
+
+A ready context may contain no active workspace.
+
+Authentication and context loading are
+distinct frontend concerns.
 
 ### Workspace Selection
 
-1. User selects a workspace card.
-2. Frontend sends PUT with WorkspaceId.
-3. Include CSRF token and current context version.
-4. Wait for the server response.
-5. Update context from the authoritative response.
-6. Navigate to the appropriate workspace dashboard.
+1. Open /workspaces.
+2. Retrieve the authenticated workspace listing.
+3. Retrieve the current workspace context.
+4. Display the active workspace indicator.
+5. Select a workspace card.
+6. Disable competing selection controls.
+7. Send a versioned PUT request through the provider.
+8. Wait for the authoritative backend response.
+9. Update the shared workspace context.
+10. Navigate to /dashboard after success.
+
+If selection fails, the user remains on
+the workspace management page.
+
+### Opening the Active Workspace
+
+An already selected workspace can be opened
+from its workspace card.
+
+The operation performs a server-validated
+selection using the current context version.
+
+A successful no-op preserves the context version.
+
+The workspace management Dashboard action
+uses the available active workspace.
+
+### Workspace Switcher
+
+The WorkspaceSwitcher replaces the previous
+mock workspace display in SidebarNav.
+
+The switcher displays:
+
+- Active workspace name.
+- Active membership role.
+- Context loading state.
+- Context error state.
+- Accessible workspace choices.
+- Current workspace indicator.
+- Workspace management navigation.
+- Workspace creation navigation.
+
+### Workspace Switcher Loading
+
+Workspace choices are loaded when the user
+opens the switcher.
+
+The first page contains up to 20 workspaces.
+
+The full paginated listing remains available
+through /workspaces.
+
+Obsolete listing requests are cancelled
+when the switcher closes or unmounts.
+
+The switcher provides explicit recovery
+after a listing request failure.
 
 ### Workspace Switching
 
-1. Open Workspace Switcher.
-2. Select another workspace.
-3. Send a versioned PUT request.
-4. Replace local context after success.
-5. Cancel or invalidate old workspace data requests.
-6. Reload workspace-scoped data.
+1. Open the Workspace Switcher.
+2. Load accessible workspaces.
+3. Select another workspace.
+4. Prevent overlapping selection operations.
+5. Send a versioned context mutation.
+6. Wait for the validated backend response.
+7. Update the shared context.
+8. Close the switcher.
+9. Refresh the current Next.js route.
+
+Selecting the already active switcher item
+closes the menu without a redundant mutation.
 
 ### Context Restoration
 
-On application reload, retrieve context from the backend.
+Reloading the application retrieves the
+current context from the backend.
 
-Browser storage must not be the authoritative source of
-workspace selection.
+The persisted selection belongs to the
+authenticated server-side session.
 
-### Context States
+The frontend does not restore selection
+from localStorage.
 
-- Loading
-- Unselected
-- Ready
-- Switching
-- Conflict
-- Error
-- Unauthenticated
+A new authentication session starts with
+an empty server-side context.
 
-### Conflict Handling
+### Conflict and Error Handling
 
-When the backend returns 409:
+Stale context versions are rejected
+by the backend with HTTP 409.
 
-1. Retrieve the latest context.
-2. Replace stale local state.
-3. Inform the user of the context change.
-4. Allow a new explicit selection.
+The frontend must refresh authoritative
+context instead of replaying the mutation.
 
-Do not automatically retry the original mutation.
+The user may initiate a new explicit
+selection after reconciliation.
 
-### Multi-Tab Synchronization
-
-Use a browser synchronization mechanism such as BroadcastChannel
-to notify other tabs that the context has changed.
-
-Receiving tabs must retrieve authoritative context from the API.
+Failed selection requests must not be
+treated as successful navigation.
 
 ### Session Changes
 
-- Clear local context during logout.
-- Cancel pending requests when authentication changes.
-- Ignore responses belonging to previous sessions.
-- Prevent stale responses from replacing newer context.
+The frontend workspace context is associated
+with the authentication lifecycle.
 
-### Resource Requests
+Obsolete requests must be cancelled and
+previous-session responses must be ignored.
 
-Workspace-scoped data must be keyed by WorkspaceId.
+The context must not expose a previous
+account's workspace after authentication changes.
 
-Pending mutations must retain their original intended
-workspace and must never be silently redirected.
+### Responsive Integration
+
+Desktop and mobile navigation reuse SidebarNav.
+
+Both consume the shared workspace context
+rather than maintaining independent selections.
+
+The Workspace Switcher does not require
+an additional dropdown library.
+
+### Current Routing Limitations
+
+The complete selected-workspace route guard
+is not implemented by this package.
+
+The existing membership-based application
+entry behavior remains in place.
+
+Workspace creation navigation must be
+integrated with the context selection flow.
+
+The following entry behavior remains the
+target of the subsequent integration package:
+
+1. Validate authentication.
+2. Retrieve authoritative workspace context.
+3. Allow protected application access when
+   the selected workspace remains authorized.
+4. Otherwise retrieve membership availability.
+5. Show workspace selection when memberships exist.
+6. Show onboarding when no memberships exist.
+
+### Resource State Limitations
+
+router.refresh() refreshes the current
+Next.js route.
+
+It does not guarantee that every client
+component discards its previous workspace state.
+
+Future workspace-owned resources must:
+
+- Be keyed by the intended workspace identifier.
+- Cancel or invalidate obsolete requests.
+- Prevent previous-workspace data leakage.
+- Preserve the intended workspace of mutations.
+- Enforce backend resource authorization.
+
+### Multi-Tab Context Synchronization
+
+Browser tabs sharing an authentication
+session share the persisted server context.
+
+Context version validation prevents stale
+state-changing mutations.
+
+Proactive context change notifications
+between tabs are not established by this package.
+
+### Verification
+
+Developer-reported verification:
+
+- Provider manual tests: 5/5 passed.
+- Workspace card manual tests: 8/8 passed.
+- Workspace switcher manual tests: 10/10 passed.
+- Workspace selection and switching E2E: Passed.
+- Full frontend regression: Passed.
+
+Detailed execution status is recorded in
+WORKSPACE_IMPLEMENTATION.md.
