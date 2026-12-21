@@ -2523,66 +2523,76 @@ Membership resolution is a point-in-time authorization check. Future context mut
 - Changes committed and pushed.
 - Final GitHub review approved.
 
-### Task 25.03.04 — Context Service & Persistence
+### Task 25.03.04 — Context Persistence and Authentication Lifecycle
 
-**Status:** Implementation prepared — local verification pending.
+**Status:** Implementation and local verification completed. Final repository review pending.
 
 #### Implemented Components
 
-- AuthenticationSession entity.
-- WorkspaceContext entity.
-- EF Core entity configurations.
-- ApplicationDbContext integration.
-- Authentication session service.
-- Workspace context service.
-- Transactional context mutations.
+- PostgreSQL-backed authentication sessions.
+- Session-scoped workspace context persistence.
+- Trusted authentication session claims.
+- Active workspace membership validation.
+- Transactional context selection and clearing.
 - Ordered database row locking.
-- Conditional context version updates.
-- Dependency injection registration.
-
-#### Testing
-
-Sixteen new PostgreSQL integration test cases cover session creation, context selection, switching, clearing, no-op operations, stale versions, unavailable workspaces, session isolation, revoked sessions, expired sessions, concurrent mutations and version exhaustion.
-
-Expected result: all new tests and existing regression tests pass.
-
-Actual results remain pending local developer execution.
-
-#### Remaining Prerequisites
-
-- Trusted authentication session claim issuance.
-- Cookie renewal and session expiration coordination.
-- Authentication session revocation during logout.
-- Security-stamp integration.
-- Additional deterministic authorization race tests.
-- HTTP controller integration.
-
-No frontend changes or public context endpoints are introduced.
-
-### Task 25.03.04 — Authentication Lifecycle Integration
-
-**Status:** Implementation prepared — verification pending.
-
-#### Implemented Components
-
-- Trusted session claim extraction.
+- Atomic context version updates.
 - Session creation during login.
 - Session revocation during logout.
-- Database-backed session validation.
+- Database-backed cookie validation.
 - Coordinated sliding expiration.
-- Security-stamp principal refresh integration.
-- Legacy cookie rejection.
-- Eight additional PostgreSQL integration test cases.
+- Security-stamp validation and principal refresh.
+- Legacy authentication cookie rejection.
+- Dependency injection registration.
+- Database migrations and referential integrity constraints.
 
-#### Verification Requirements
+#### Security Fixes
 
-- Successful backend build without warnings.
-- All session service tests pass.
-- All context persistence tests pass.
-- Existing authentication regression tests pass.
-- Manual authentication acceptance tests pass.
-- HTTP-level cookie lifecycle tests pass.
-- Deterministic authorization race tests pass.
-- Final GitHub code review approved.
+- Corrected authentication session and workspace context deletion behavior.
+- Preserved API authentication responses without unwanted redirects.
+- Registered SessionCookieEvents as the application cookie event handler.
+- Restored server-side session validation for authenticated HTTP requests.
+- Coordinated authentication cookie renewal with database session expiration.
 
-Task 25.03.05 remains blocked until the remaining verification requirements are satisfied.
+#### Verification Results
+
+| Verification                             | Result     |
+| ---------------------------------------- | ---------- |
+| Context persistence integration tests    | Passed     |
+| Authentication session integration tests | Passed     |
+| Concurrent context mutation tests        | Passed     |
+| Cookie replay protection                 | Passed     |
+| Independent session isolation            | Passed     |
+| Sliding expiration                       | Passed     |
+| Expired authentication ticket rejection  | Passed     |
+| Server-side session revocation           | Passed     |
+| Security-stamp validation                | Passed     |
+| Legacy cookie rejection                  | Passed     |
+| HTTP session security tests              | 7/7 Passed |
+| Full backend regression                  | Passed     |
+
+All execution results were reported by the developer after local verification.
+
+#### Scope and Limitations
+
+- No public workspace context endpoints were introduced.
+- No frontend implementation was introduced.
+- Resource-level tenant authorization remains mandatory for subsequent modules.
+- Additional race-condition coverage will be addressed where necessary during context API integration and authorization verification.
+- Independent CI execution and production deployment approval are not claimed.
+
+#### MVP-First Decision
+
+The existing implementation is retained without introducing additional architectural layers or redundant test suites.
+
+Further testing will focus on actual integration boundaries, critical authorization rules and demonstrated risks.
+
+#### Completion Criteria
+
+- Backend implementation completed.
+- Local automated verification passed.
+- HTTP session security tests passed.
+- Documentation updated.
+- Commit and push pending.
+- Final repository review pending.
+
+Task 25.03.05 must not begin until Task 25.03.04 is formally closed and explicitly authorized.
