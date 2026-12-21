@@ -1782,22 +1782,68 @@ Frontend API client and real listing UI integration are implemented (Tasks 25.02
 
 ## Workspace Context API — Task 25.03
 
-Status: Contract DTOs and version validation defined in Task 25.03.02;
-HTTP endpoints, session lifecycle, persistence and integration remain planned.
+### Implementation Status
+
+- Task 25.03.01: Architecture and API contracts completed.
+- Task 25.03.02: DTOs and version validation completed.
+- Task 25.03.03: Membership validation completed.
+- Task 25.03.04: Context persistence and authentication lifecycle completed.
+- Task 25.03.05: HTTP endpoint implementation prepared; local verification pending.
+
+Frontend context integration remains pending.
 
 ### Base Endpoint
 
 `/api/v1/workspaces/context`
 
+### Available Operations
+
+| Method | Endpoint                   | Description                |
+| ------ | -------------------------- | -------------------------- |
+| GET    | /api/v1/workspaces/context | Read current context       |
+| PUT    | /api/v1/workspaces/context | Select or switch workspace |
+| DELETE | /api/v1/workspaces/context | Clear workspace selection  |
+
 ### Authentication
 
-- ASP.NET Core Identity authentication cookie.
-- A trusted server-issued session identifier.
-- Active server-side session validation.
-- CSRF validation for PUT and DELETE.
-- Cache-Control: no-store.
+All workspace context endpoints require:
+
+- Valid ASP.NET Core Identity authentication cookie.
+- Trusted server-issued authentication session identifier.
+- Active server-side authentication session.
+- Valid authenticated user identity.
+
+User and session identifiers are obtained exclusively
+from trusted server-side claims.
+
+Client-supplied user identifiers, session identifiers
+and roles are not trusted.
+
+### Required Headers
+
+| Header                         | GET      | PUT      | DELETE   |
+| ------------------------------ | -------- | -------- | -------- |
+| Authentication cookie          | Required | Required | Required |
+| Content-Type: application/json | No       | Required | No       |
+| X-CSRF-TOKEN                   | No       | Required | Required |
+| X-Workspace-Context-Version    | No       | Required | Required |
+
+X-Workspace-Id is not required.
+
+All context responses use:
+
+Cache-Control: no-store
 
 ### Context Response
+
+The WorkspaceContextResponse DTO contains:
+
+| Property        | Type           | Description                     |
+| --------------- | -------------- | ------------------------------- |
+| contextVersion  | number         | Current session context version |
+| activeWorkspace | object or null | Current authorized workspace    |
+
+An empty context:
 
 ```json
 {
@@ -1806,7 +1852,7 @@ HTTP endpoints, session lifecycle, persistence and integration remain planned.
 }
 ```
 
-When a workspace is selected:
+A selected context:
 
 ```json
 {
@@ -1819,33 +1865,75 @@ When a workspace is selected:
 }
 ```
 
-The workspace role must be resolved from current membership
-data rather than trusted from the client. The context summary uses
-`role` (not the listing DTO's `currentUserRole`) with the same lowercase
-values: `owner`, `admin`, or `member`. This summary does not expose
-workspace entity versions or session/user identifiers.
+### Active Workspace Summary
+
+| Property | Type   |
+| -------- | ------ |
+| id       | UUID   |
+| name     | string |
+| role     | string |
+
+Supported role values:
+
+- owner
+- admin
+- member
+
+The role is resolved from current membership data.
+
+The context response does not expose authentication
+session identifiers, user identifiers or workspace
+entity versions.
+
+The context summary uses `role`, rather than the
+listing response's `currentUserRole`.
 
 ### GET /api/v1/workspaces/context
 
-Returns the current session-scoped workspace context.
+Returns the current authentication session's
+workspace context.
 
-Success: 200 OK.
+#### Request
 
-A new session starts with version 0 and no selected workspace.
+No request body or context version header is required.
 
-An unavailable workspace must not be returned as active.
+#### Successful Response
+
+HTTP 200 OK.
+
+```json
+{
+  "contextVersion": 0,
+  "activeWorkspace": null
+}
+```
+
+#### Behavior
+
+- A new session starts with version zero.
+- An existing selection is restored from PostgreSQL.
+- Membership and workspace availability are checked.
+- Unavailable workspaces are not exposed as active.
+- Context reads do not increment the version.
+
+If the stored workspace becomes unavailable,
+activeWorkspace is returned as null without
+automatically changing the stored workspace ID
+or context version.
 
 ### PUT /api/v1/workspaces/context
 
 Selects or switches the active workspace.
 
-Required headers:
+#### Required Headers
 
-- Content-Type: application/json
-- X-CSRF-TOKEN
-- X-Workspace-Context-Version
+```http
+Content-Type: application/json
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: 0
+```
 
-Request:
+#### Request Body
 
 ```json
 {
@@ -1853,92 +1941,270 @@ Request:
 }
 ```
 
-Success: 200 OK with the updated context.
+The request uses SelectWorkspaceRequest.
 
-The request is represented by `SelectWorkspaceRequest`.
-`workspaceId` must be a valid, non-empty UUID. Missing or null IDs,
-invalid UUIDs and unmapped JSON properties are invalid. The context
-version is supplied only in the required header, never in the body.
-The selection DTO rejects unknown properties locally; existing APIs
-retain their existing JSON settings. A missing or null request body
-must also be rejected at the HTTP boundary.
+Validation requirements:
 
-The server must validate active membership and workspace status.
+- workspaceId is required.
+- workspaceId must be a valid UUID.
+- Guid.Empty is rejected.
+- Null identifiers are rejected.
+- Missing or null request bodies are rejected.
+- Unknown JSON properties are rejected.
+- Context version must be supplied in the header.
+- User and session identifiers must not be supplied.
 
-A successful state-changing operation increments ContextVersion.
+#### Successful Response
+
+HTTP 200 OK.
+
+```json
+{
+  "contextVersion": 1,
+  "activeWorkspace": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "Personal Workspace",
+    "role": "owner"
+  }
+}
+```
+
+#### Authorization
+
+The selected workspace must:
+
+- Exist.
+- Be enabled.
+- Have an active membership for the authenticated user.
+- Have a recognized membership role.
+
+Unavailable workspaces return a uniform HTTP 404
+response without disclosing their existence.
+
+#### Version Behavior
+
+A successful state-changing selection increments
+the context version exactly once.
+
+Selecting the already active workspace with the
+current version is a successful no-op.
+
+A stale version returns HTTP 409.
 
 ### DELETE /api/v1/workspaces/context
 
-Clears the active workspace without deleting the workspace itself.
+Clears the current workspace selection.
 
-Required headers:
+This operation does not delete the workspace,
+its memberships or its resources.
 
-- X-CSRF-TOKEN
-- X-Workspace-Context-Version
+#### Required Headers
 
-Success: 200 OK with activeWorkspace set to null.
+```http
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: 1
+```
 
-The context record and its version must not be reset.
+No request body is required.
 
-### Error Responses
+#### Successful Response
 
-| Status | Meaning                                                |
-| ------ | ------------------------------------------------------ |
-| 400    | Invalid input, malformed version or invalid CSRF token |
-| 401    | Missing, expired or revoked authentication session     |
-| 404    | Workspace unavailable to the authenticated user        |
-| 409    | Context version conflict                               |
-| 428    | Missing required context version                       |
-| 500    | Unexpected server error                                |
+HTTP 200 OK.
 
-Errors must follow the existing API error conventions.
+```json
+{
+  "contextVersion": 2,
+  "activeWorkspace": null
+}
+```
 
-### Concurrency Rules
+#### Behavior
 
-- `X-Workspace-Context-Version` must contain exactly one value made
-  of ASCII decimal digits, within 0 through 9007199254740991 inclusive
-  (JavaScript's maximum safe integer). Leading zeroes are accepted.
-  Signs, whitespace in the parsed value, commas, duplicate values,
-  fractions, exponent notation and overflow are invalid.
-- Missing header maps to 428; a present but malformed header maps to 400. The future controller must preserve that distinction and handle
-  the parser's result before using the parsed version.
-- Responses expose `contextVersion` as a JSON number and always include
-  `activeWorkspace`, which may be null. Version 0 is the initial empty
-  state; a cleared context may be empty with a positive version.
-- The future persistence service must enforce the same range and reject
-  an increment beyond the maximum without resetting or wrapping the
-  version. If exhausted, a current-version no-op remains valid; a
-  required increment fails closed with an internal error (500).
-- Header syntax validation does not compare an expected version with
-  stored state and does not authorize a workspace.
-- The expected version must match the stored context version.
-- Version validation and updates must be atomic.
-- Stale versions return 409 Conflict.
-- Repeated selection of the current workspace is a no-op
-  when the supplied version is current.
-- Clearing an already empty context is also a no-op
-  when the supplied version is current.
-- Clients must refresh context after a conflict.
-- Clients must not automatically retry stale mutations.
-- ContextVersion is independent of Workspace.Version.
+- Clears the persisted workspace selection.
+- Preserves the authentication session.
+- Preserves context version history.
+- Increments the version for a state-changing clear.
+- Clearing an already empty context with the current
+  version is a successful no-op.
 
-### Security Rules
+### Context Version Validation
 
-- Session identity must never be accepted from request bodies.
-- User identity must come from authenticated server-side claims.
-- Workspace context is not a substitute for resource authorization.
-- Unauthorized workspace existence must not be disclosed.
+Header name:
 
-### Persistence Service Behavior — Task 25.03.04
+`X-Workspace-Context-Version`
 
-A context read returns the current context version and an active workspace summary only when the stored workspace remains available to the authenticated user.
+The existing WorkspaceContextVersion parser is reused.
 
-If the stored workspace becomes unavailable, the response contains activeWorkspace: null without automatically changing the persisted selection or context version.
+Supported range:
 
-Current-version no-op mutations preserve the stored version.
+0 through 9007199254740991 inclusive.
 
-State-changing mutations increment the context version exactly once.
+The upper boundary corresponds to JavaScript's
+Number.MAX_SAFE_INTEGER.
 
-Version exhaustion fails closed without resetting the version.
+Accepted values contain exactly one sequence
+of ASCII decimal digits.
 
-The persistence service has been introduced, but public HTTP endpoints remain disabled pending trusted authentication session lifecycle integration.
+Leading zeroes are accepted.
+
+The following are invalid:
+
+- Negative values.
+- Explicit positive signs.
+- Non-numeric values.
+- Decimal fractions.
+- Exponent notation.
+- Whitespace in the parsed value.
+- Comma-separated values.
+- Multiple header values.
+- Values exceeding the maximum supported version.
+
+A missing header returns HTTP 428.
+
+A present but malformed header returns HTTP 400.
+
+Header syntax validation does not authorize
+workspace access or compare persisted versions.
+
+### Optimistic Concurrency
+
+The supplied context version must match the
+persisted context version.
+
+Version comparison and context updates are
+performed atomically by WorkspaceContextService.
+
+Concurrent state-changing mutations using the
+same expected version cannot both succeed.
+
+The context version must never be reset or wrapped.
+
+When the maximum supported version is reached:
+
+- A valid current-version no-op remains successful.
+- An operation requiring another increment fails closed.
+- Version exhaustion maps to HTTP 500.
+
+ContextVersion is independent of Workspace.Version.
+
+### HTTP Result Mapping
+
+| Application Result   | HTTP Status               |
+| -------------------- | ------------------------- |
+| Success              | 200 OK                    |
+| InvalidInput         | 400 Bad Request           |
+| InvalidSession       | 401 Unauthorized          |
+| WorkspaceUnavailable | 404 Not Found             |
+| VersionConflict      | 409 Conflict              |
+| VersionExhausted     | 500 Internal Server Error |
+
+Additional request-level errors:
+
+| Condition                      | HTTP Status |
+| ------------------------------ | ----------- |
+| Missing authentication         | 401         |
+| Invalid CSRF token             | 400         |
+| Missing CSRF token             | 400         |
+| Invalid JSON request           | 400         |
+| Invalid context version        | 400         |
+| Missing context version        | 428         |
+| Unsupported request media type | 415         |
+| Unexpected server error        | 500         |
+
+Authentication and request validation may reject
+a request before controller execution.
+
+### Error Response Convention
+
+Errors follow the existing ProblemDetails
+and ValidationProblemDetails conventions.
+
+Existing application error codes are preserved.
+
+The current global configuration maps:
+
+| HTTP Status            | Error Code        |
+| ---------------------- | ----------------- |
+| 400 validation failure | VALIDATION_FAILED |
+| 400 general failure    | BAD_REQUEST       |
+| 401                    | UNAUTHORIZED      |
+| 403                    | FORBIDDEN         |
+| 404                    | NOT_FOUND         |
+| 500                    | INTERNAL_ERROR    |
+
+Statuses without a dedicated mapping use HTTP_ERROR.
+
+The frontend must use the HTTP status to distinguish
+context conflicts and missing preconditions.
+
+Unexpected internal exceptions must not expose
+database details or stack traces to clients.
+
+### Session Isolation
+
+Workspace context belongs to an authentication
+session rather than a global user preference.
+
+Independent sessions belonging to the same user
+may select different workspaces.
+
+Logging out of one session does not clear
+another session's context.
+
+Expired or revoked sessions cannot access
+workspace context endpoints.
+
+### Persistence Behavior
+
+Workspace context is persisted in PostgreSQL.
+
+The existing AuthenticationSessions and
+WorkspaceContexts entities are reused.
+
+Context mutations use transactional persistence,
+ordered row locking and conditional version updates.
+
+No additional database migration is required
+for the HTTP endpoint implementation.
+
+### Frontend Integration Contract
+
+The frontend must:
+
+- Include authentication credentials.
+- Obtain a valid authenticated CSRF token.
+- Read the current context before mutations.
+- Send the current context version with PUT and DELETE.
+- Use the returned context as the authoritative state.
+- Refresh context after HTTP 409.
+- Avoid automatically retrying stale mutations.
+- Handle HTTP 401 as an invalid authentication session.
+- Handle HTTP 404 without exposing workspace existence.
+- Avoid trusting localStorage as authorization evidence.
+
+Frontend API client and visual integration remain
+scheduled for Tasks 25.03.06–25.03.10.
+
+### Security Boundaries
+
+Workspace context identifies the currently
+selected workspace.
+
+It does not independently authorize access to
+workspace-owned resources.
+
+Every future tenant-scoped resource operation
+must enforce its own authorization requirements.
+
+Context selection must not be treated as proof
+of permanent membership or unrestricted access.
+
+### Verification Status
+
+HTTP integration tests have been prepared.
+
+Local execution, backend regression and manual
+HTTP verification require developer confirmation.
+
+Independent CI and production deployment approval
+are not claimed.

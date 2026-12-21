@@ -2525,7 +2525,10 @@ Membership resolution is a point-in-time authorization check. Future context mut
 
 ### Task 25.03.04 — Context Persistence and Authentication Lifecycle
 
-**Status:** Implementation and local verification completed. Final repository review pending.
+**Status:** Completed — local verification, commit,
+push and final repository review approved.
+
+**Completion Date:** 2026-12-21
 
 #### Implemented Components
 
@@ -2547,11 +2550,16 @@ Membership resolution is a point-in-time authorization check. Future context mut
 
 #### Security Fixes
 
-- Corrected authentication session and workspace context deletion behavior.
-- Preserved API authentication responses without unwanted redirects.
-- Registered SessionCookieEvents as the application cookie event handler.
-- Restored server-side session validation for authenticated HTTP requests.
-- Coordinated authentication cookie renewal with database session expiration.
+- Corrected authentication session and workspace
+  context deletion behavior.
+- Preserved API authentication responses without
+  unwanted redirects.
+- Registered SessionCookieEvents as the application
+  cookie event handler.
+- Restored server-side session validation for
+  authenticated HTTP requests.
+- Coordinated authentication cookie renewal with
+  database session expiration.
 
 #### Verification Results
 
@@ -2570,21 +2578,42 @@ Membership resolution is a point-in-time authorization check. Future context mut
 | HTTP session security tests              | 7/7 Passed |
 | Full backend regression                  | Passed     |
 
-All execution results were reported by the developer after local verification.
+All execution results were reported by the
+developer after local verification.
+
+#### Final Repository Review
+
+- Branch: feature/workspace-context
+- Task baseline: e4374786ad45539dd10caa0e7d25ede658f38e39
+- Task commits: 4
+- Changed files: 30
+- Commit and push: Verified
+- Authentication event registration: Verified
+- HTTP security test implementation: Verified
+- Documentation: Verified
+- Final review: Approved within development scope
 
 #### Scope and Limitations
 
-- No public workspace context endpoints were introduced.
+- No public workspace context endpoints were
+  introduced during this task.
 - No frontend implementation was introduced.
-- Resource-level tenant authorization remains mandatory for subsequent modules.
-- Additional race-condition coverage will be addressed where necessary during context API integration and authorization verification.
-- Independent CI execution and production deployment approval are not claimed.
+- Resource-level tenant authorization remains
+  mandatory for subsequent modules.
+- Additional race-condition coverage will be
+  addressed where necessary during integration.
+- Independent CI execution and production
+  deployment approval are not claimed.
 
 #### MVP-First Decision
 
-The existing implementation is retained without introducing additional architectural layers or redundant test suites.
+The existing implementation is retained without
+introducing additional architectural layers
+or redundant test suites.
 
-Further testing will focus on actual integration boundaries, critical authorization rules and demonstrated risks.
+Further testing focuses on actual integration
+boundaries, critical authorization rules and
+demonstrated risks.
 
 #### Completion Criteria
 
@@ -2592,7 +2621,391 @@ Further testing will focus on actual integration boundaries, critical authorizat
 - Local automated verification passed.
 - HTTP session security tests passed.
 - Documentation updated.
-- Commit and push pending.
-- Final repository review pending.
+- Commit and push completed.
+- Final repository review approved.
 
-Task 25.03.05 must not begin until Task 25.03.04 is formally closed and explicitly authorized.
+Task 25.03.04 is formally closed.
+
+### Task 25.03.05 — Workspace Context HTTP API
+
+**Status:** Implementation prepared — local verification pending.
+
+#### Objective
+
+Expose the existing workspace context persistence
+service through authenticated HTTP endpoints.
+
+Allow authenticated clients to read, select,
+switch and clear the active workspace while
+preserving session isolation, membership
+authorization and optimistic concurrency.
+
+#### Implementation Scope
+
+- Extend the existing WorkspacesController.
+- Reuse IWorkspaceContextService.
+- Reuse existing workspace context DTOs.
+- Reuse WorkspaceContextVersion validation.
+- Reuse trusted SessionClaims extraction.
+- Preserve existing workspace creation,
+  listing and onboarding status operations.
+- Integrate existing authentication and
+  antiforgery middleware.
+- Add focused HTTP integration tests.
+- Maintain compatibility with existing unit tests.
+
+#### Implemented Endpoints
+
+| Method | Route                      | Purpose                    |
+| ------ | -------------------------- | -------------------------- |
+| GET    | /api/v1/workspaces/context | Read context               |
+| PUT    | /api/v1/workspaces/context | Select or switch workspace |
+| DELETE | /api/v1/workspaces/context | Clear selection            |
+
+All endpoints return WorkspaceContextResponse
+on successful execution.
+
+#### Architecture
+
+The request processing flow is:
+
+HTTP Client
+-> Authentication Middleware
+-> Authorization and CSRF Validation
+-> WorkspacesController
+-> IWorkspaceContextService
+-> WorkspaceContextService
+-> PostgreSQL
+
+The controller handles HTTP request processing,
+trusted identity extraction, version header
+validation and application result mapping.
+
+Business rules, membership authorization,
+transaction management and concurrency control
+remain inside the existing application and
+infrastructure services.
+
+#### Controller Changes
+
+WorkspacesController receives two dependencies:
+
+- IWorkspaceService
+- IWorkspaceContextService
+
+Existing controller actions remain available.
+
+New actions:
+
+- GetContext
+- SelectContext
+- ClearContext
+
+Internal controller helpers:
+
+- ReadContextVersion
+- MapContextResult
+
+The controller does not directly access
+ApplicationDbContext or PostgreSQL.
+
+#### Authentication
+
+UserId and SessionId are obtained through
+SessionClaims.TryRead.
+
+Client-supplied identity values are not trusted.
+
+Invalid or missing session identity results
+in HTTP 401.
+
+Authentication session validity is also
+enforced by the existing session service.
+
+#### CSRF Protection
+
+The existing global AutoValidateAntiforgeryToken
+configuration is reused.
+
+PUT and DELETE require a valid X-CSRF-TOKEN.
+
+GET does not require CSRF validation.
+
+No endpoint disables or bypasses antiforgery
+protection.
+
+#### Request Validation
+
+SelectWorkspaceRequest validates the
+workspace identifier.
+
+Invalid identifiers, missing required values
+and unknown JSON properties are rejected.
+
+WorkspaceContextVersion validates the
+required version header for mutations.
+
+Missing versions return HTTP 428.
+
+Malformed versions return HTTP 400.
+
+#### Application Result Mapping
+
+| Result               | HTTP Status |
+| -------------------- | ----------- |
+| Success              | 200         |
+| InvalidInput         | 400         |
+| InvalidSession       | 401         |
+| WorkspaceUnavailable | 404         |
+| VersionConflict      | 409         |
+| VersionExhausted     | 500         |
+
+Unexpected application results fail closed
+through the existing exception handler.
+
+#### Membership Authorization
+
+Workspace selection requires a current
+active membership in an enabled workspace.
+
+Unavailable workspaces return a uniform
+HTTP 404 response.
+
+The response does not disclose whether
+the workspace exists or belongs to another user.
+
+#### Concurrency Control
+
+Context mutations require an explicit
+expected context version.
+
+The existing service performs atomic version
+comparison and persistence.
+
+Stale mutations return HTTP 409.
+
+Successful state-changing operations
+increment the version exactly once.
+
+Current-version no-op operations preserve
+the version.
+
+#### Session Isolation
+
+Workspace context remains scoped to
+the authenticated session.
+
+Independent sessions may maintain
+independent workspace selections.
+
+The API does not introduce a global
+user-level active workspace preference.
+
+#### Response Security
+
+Workspace context responses use:
+
+Cache-Control: no-store
+
+Existing ProblemDetails conventions
+are preserved.
+
+Unexpected internal errors are handled
+by the existing global exception handler.
+
+#### Database Changes
+
+No new database entities are introduced.
+
+No additional migration is required.
+
+The existing AuthenticationSessions and
+WorkspaceContexts tables are reused.
+
+#### Automated HTTP Integration Tests
+
+Test class:
+
+WorkspaceContextApiTests
+
+Test infrastructure:
+
+- xUnit.
+- WebApplicationFactory.
+- Testcontainers.
+- PostgreSQL 18.
+- Existing SocialFlowApiFactory.
+- Real authentication cookies.
+- Real antiforgery tokens.
+- Real workspace context services.
+
+The test suite defines 13 test cases.
+
+| ID          | Scenario                        | Expected Result |
+| ----------- | ------------------------------- | --------------- |
+| CTX-HTTP-01 | Anonymous GET, PUT and DELETE   | 401             |
+| CTX-HTTP-02 | Initial session context         | 200, version 0  |
+| CTX-HTTP-03 | Select, switch, clear and no-op | 200             |
+| CTX-HTTP-04 | Stale selection and clear       | 409             |
+| CTX-HTTP-05 | Missing context version         | 428             |
+| CTX-HTTP-06 | Negative context version        | 400             |
+| CTX-HTTP-07 | Non-numeric context version     | 400             |
+| CTX-HTTP-08 | Comma-separated version         | 400             |
+| CTX-HTTP-09 | Version overflow                | 400             |
+| CTX-HTTP-10 | Invalid selection body          | 400             |
+| CTX-HTTP-11 | Missing CSRF token              | 400             |
+| CTX-HTTP-12 | Foreign or unknown workspace    | 404             |
+| CTX-HTTP-13 | Independent session isolation   | Passed          |
+
+The expected results above are acceptance
+criteria, not recorded execution results.
+
+#### Existing Unit Test Compatibility
+
+Adding IWorkspaceContextService to the
+WorkspacesController constructor requires
+updating existing controller unit tests.
+
+Affected test classes:
+
+- WorkspaceControllerTests
+- WorkspaceListingControllerTests
+
+A shared StubWorkspaceContextService is
+introduced in the test infrastructure.
+
+The stub implements IWorkspaceContextService
+and rejects unsupported calls.
+
+Existing creation and listing tests supply
+the stub when constructing WorkspacesController.
+
+This preserves test isolation and avoids
+introducing an external mocking dependency.
+
+No production constructor overload or
+optional dependency is introduced solely
+to accommodate legacy tests.
+
+#### Manual HTTP Verification
+
+| ID      | Scenario                    | Expected Result |
+| ------- | --------------------------- | --------------- |
+| CTX-M01 | Read initial context        | 200             |
+| CTX-M02 | Select authorized workspace | 200             |
+| CTX-M03 | Clear selected workspace    | 200             |
+
+Manual verification uses the running
+application and authenticated HTTP requests.
+
+The existing frontend API proxy may be
+used when required by the development setup.
+
+No temporary frontend feature is introduced.
+
+#### Regression Verification
+
+The complete backend test suite must pass
+after updating the existing controller tests.
+
+Regression verification includes:
+
+- Authentication.
+- Workspace creation.
+- Workspace listing.
+- Membership validation.
+- Context persistence.
+- Authentication session lifecycle.
+- Existing database integrity tests.
+
+Existing service-level concurrency tests
+are retained without unnecessary duplication.
+
+#### Verification Results
+
+| Verification                           | Status   |
+| -------------------------------------- | -------- |
+| Backend build                          | Pending  |
+| Existing controller test compatibility | Pending  |
+| Workspace context HTTP tests           | Pending  |
+| Full backend regression                | Pending  |
+| Manual HTTP verification               | Pending  |
+| Documentation                          | Prepared |
+| Commit and push                        | Pending  |
+| Final repository review                | Pending  |
+
+Execution results must be updated after
+local developer confirmation.
+
+#### Expected Changed Files
+
+Production:
+
+- backend/SocialFlow.API/Controllers/WorkspacesController.cs
+
+Tests:
+
+- backend/SocialFlow.Tests/Integration/WorkspaceContextApiTests.cs
+- backend/SocialFlow.Tests/Infrastructure/StubWorkspaceContextService.cs
+- backend/SocialFlow.Tests/Unit/Workspaces/WorkspaceControllerTests.cs
+- backend/SocialFlow.Tests/Unit/Workspaces/WorkspaceListingControllerTests.cs
+
+Documentation:
+
+- docs/API_CONTRACTS.md
+- docs/WORKSPACE_IMPLEMENTATION.md
+
+#### MVP-First Decisions
+
+- Reuse the existing controller.
+- Reuse the existing service architecture.
+- Reuse existing middleware and DTOs.
+- Avoid additional repository abstractions.
+- Avoid additional database migrations.
+- Avoid external mocking dependencies.
+- Avoid redundant service-level tests.
+- Avoid temporary frontend components.
+
+#### Scope Boundaries
+
+The following remain outside this task:
+
+- Frontend workspace context API client.
+- Workspace Context Provider.
+- Workspace card selection UI.
+- Workspace Switcher integration.
+- Frontend context restoration.
+- Browser tab synchronization.
+- Advanced workspace membership management.
+- Resource-level tenant authorization.
+- Production deployment approval.
+
+#### Known Limitations
+
+The current HTTP test suite does not
+independently cover every parser boundary
+or every possible authorization race.
+
+Existing unit and persistence tests provide
+additional coverage.
+
+Further integration coverage must focus
+on actual frontend behavior and critical
+authorization boundaries.
+
+Workspace context must not be treated as
+a replacement for resource authorization.
+
+#### Completion Criteria
+
+- Backend builds successfully.
+- Existing controller unit tests compile and pass.
+- All 13 workspace context HTTP tests pass.
+- Full backend regression passes.
+- Manual HTTP verification passes.
+- Documentation reflects actual verification results.
+- Intended changes are committed and pushed.
+- Final GitHub repository review is approved.
+
+Task 25.03.05 must be formally closed before
+starting the next implementation package.
