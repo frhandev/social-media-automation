@@ -177,3 +177,74 @@ export function parseWorkspaceListResponse(
 
   return { items, page, pageSize, totalItems, totalPages };
 }
+
+export type ActiveWorkspaceResponse = {
+  id: string;
+  name: string;
+  role: WorkspaceRole;
+};
+
+export type WorkspaceContextResponse = {
+  contextVersion: number;
+  activeWorkspace: ActiveWorkspaceResponse | null;
+};
+
+export type SelectWorkspaceRequest = {
+  workspaceId: string;
+};
+
+export const WORKSPACE_CONTEXT_VERSION_HEADER = "X-Workspace-Context-Version";
+
+export function isValidContextVersion(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+export function validateWorkspaceContextMutation(
+  expectedVersion: number,
+  workspaceId?: string,
+): void {
+  if (!isValidContextVersion(expectedVersion)) {
+    throw new RangeError("Invalid workspace context version.");
+  }
+
+  if (workspaceId !== undefined && !isValidUuid(workspaceId)) {
+    throw new RangeError("Invalid workspace identifier.");
+  }
+}
+
+export function parseWorkspaceContextResponse(
+  value: unknown,
+  status: number,
+): WorkspaceContextResponse {
+  if (!isRecord(value) || !isValidContextVersion(value.contextVersion)) {
+    throw new ApiError("Unexpected workspace context response.", status);
+  }
+
+  const { contextVersion, activeWorkspace } = value;
+
+  if (activeWorkspace === null) {
+    return {
+      contextVersion,
+      activeWorkspace: null,
+    };
+  }
+
+  if (
+    contextVersion === 0 ||
+    !isRecord(activeWorkspace) ||
+    !isValidUuid(activeWorkspace.id) ||
+    !isNonBlankText(activeWorkspace.name, 120) ||
+    !isWorkspaceRole(activeWorkspace.role)
+  ) {
+    throw new ApiError("Unexpected active workspace response.", status);
+  }
+
+  return {
+    contextVersion,
+    activeWorkspace: {
+      id: activeWorkspace.id,
+      name: activeWorkspace.name,
+      role: activeWorkspace.role,
+    },
+  };
+}

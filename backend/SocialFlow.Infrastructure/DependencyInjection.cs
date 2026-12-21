@@ -45,9 +45,26 @@ public static class DependencyInjection
             IAuthenticationService,
             AuthenticationService>();
 
+        services.AddScoped<WorkspaceService>();
+
+        services.AddScoped<IWorkspaceService>(
+            serviceProvider => serviceProvider
+                .GetRequiredService<WorkspaceService>());
+
+        services.AddScoped<IWorkspaceMembershipValidator>(
+            serviceProvider => serviceProvider
+                .GetRequiredService<WorkspaceService>());
+
+        services.AddSingleton<TimeProvider>(
+            TimeProvider.System);
+
         services.AddScoped<
-            IWorkspaceService,
-            WorkspaceService>();
+            IAuthenticationSessionService,
+            AuthenticationSessionService>();
+
+        services.AddScoped<
+            IWorkspaceContextService,
+            WorkspaceContextService>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

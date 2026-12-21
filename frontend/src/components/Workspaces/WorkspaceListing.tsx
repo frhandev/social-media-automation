@@ -68,7 +68,9 @@ function WorkspaceListingContent({
   const state = selectListingState(completed, request, session);
 
   function handleRetry() {
-    if (state.kind !== "failure") return;
+    if (state.kind !== "failure") {
+      return;
+    }
 
     if (state.recheckSession) {
       onRecheckSession();

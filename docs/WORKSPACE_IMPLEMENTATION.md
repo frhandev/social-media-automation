@@ -1,8 +1,36 @@
 # SocialFlow AI — Workspace Implementation
 
-## Current milestone — Task 25.02.14 (2026-12-18)
+## Current Workspace Context Status
 
-Documentation consolidation for Task 25.02 (Workspace Listing). Reviewed GitHub source baseline: `feature/workspace-listing` at [7c2b268124e97f903d7558230cca75b270fe859c](https://github.com/frhandev/social-media-automation/commit/7c2b268124e97f903d7558230cca75b270fe859c). Implementation and verification are complete through Task 25.02.12 within their development scope; individual reviews are approved. This documentation update introduces no production, test, dependency or migration changes. Documentation review and final integrated code review are approved within the development scope.
+**Implementation baseline:** `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1`
+
+| Task Range        | Status                                             |
+| ----------------- | -------------------------------------------------- |
+| 25.03.01–25.03.05 | Implemented and verified locally                   |
+| 25.03.06–25.03.10 | Implemented, verified locally and pushed           |
+| 25.03.11–25.03.15 | Implemented, verified locally and pushed           |
+| 25.03.16–25.03.20 | Final verification and documentation consolidation |
+
+This section supersedes historical pending implementation, commit and push statuses for Tasks 25.03.01–25.03.15.
+
+Historical task reports are retained as development records. Their original verification scope must not be interpreted as the current project status.
+
+### Consolidated Verification Baseline
+
+- Workspace Context Store: 17/17 developer-reported passed.
+- Workspace Onboarding and Route Guards: 25/25 developer-reported passed.
+- Workspace Listing E2E: 14/14 developer-reported passed.
+- Workspace Creation E2E: 8/8 developer-reported passed.
+- Backend and frontend regression: developer-reported passed.
+- TypeScript, ESLint and production build: developer-reported passed.
+
+Independent CI verification is not established.
+
+### Final Review Scope
+
+The final review covers workspace lifecycle management, session isolation, membership authorization, context versioning, protected routes, state isolation, recovery and regression.
+
+The review does not certify resource-level authorization for unimplemented business APIs or production deployment security.
 
 ### Implemented scope and boundaries
 
@@ -16,19 +44,19 @@ The detailed automated, manual, HTTP security and database evidence is in [Task 
 
 ### Task-level review record
 
-| Task | Review status |
-|---|---|
-| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`) |
-| 25.02.05 | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
-| 25.02.06 | Approved — preview UI and documentation correction (`6f47d88`) |
-| 25.02.07 | Approved — real listing integration (`1d3191f`) |
-| 25.02.08 | Approved — UI states/navigation (`83a0103`) |
-| 25.02.09 | Approved — backend tests (`0ad5011`), reviewed head `0a63151` |
-| 25.02.10 | Approved — frontend tests (`87dc954`) |
-| 25.02.11 | Approved — browser tests (`49c389c`) |
-| 25.02.12 | Approved — regression evidence (`7c2b268`) |
-| 25.02.13 | Approved - documentation review (b8c408b) |
-| 25.02.14 | Approved - final integrated review |
+| Task              | Review status                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| 25.02.01–25.02.04 | Approved — Phase A, including corrective documentation (`45ffcd4`)                          |
+| 25.02.05          | Approved — typed client (`9ba1bab`); dependency/documentation corrections through `ce09085` |
+| 25.02.06          | Approved — preview UI and documentation correction (`6f47d88`)                              |
+| 25.02.07          | Approved — real listing integration (`1d3191f`)                                             |
+| 25.02.08          | Approved — UI states/navigation (`83a0103`)                                                 |
+| 25.02.09          | Approved — backend tests (`0ad5011`), reviewed head `0a63151`                               |
+| 25.02.10          | Approved — frontend tests (`87dc954`)                                                       |
+| 25.02.11          | Approved — browser tests (`49c389c`)                                                        |
+| 25.02.12          | Approved — regression evidence (`7c2b268`)                                                  |
+| 25.02.13          | Approved - documentation review (b8c408b)                                                   |
+| 25.02.14          | Approved - final integrated review                                                          |
 
 Approval here means task-level static review and developer-reported local verification within the task scope, not independent CI, final branch merge approval or production deployment approval. The following sections preserve the task history; their older expected inventories, deferred features and test limitations describe the corresponding snapshot.
 
@@ -2074,25 +2102,25 @@ changes are introduced.
 
 ### Real integration scenarios
 
-| ID | Scenario |
-|---|---|
-| WL-E2E-01 | Persisted workspace listing |
-| WL-E2E-02 | Real pagination and page size |
-| WL-E2E-03 | Empty membership state |
-| WL-E2E-04 | Independent account isolation |
-| WL-E2E-05 | Guest route protection |
-| WL-E2E-06 | Dashboard navigation |
+| ID        | Scenario                                    |
+| --------- | ------------------------------------------- |
+| WL-E2E-01 | Persisted workspace listing                 |
+| WL-E2E-02 | Real pagination and page size               |
+| WL-E2E-03 | Empty membership state                      |
+| WL-E2E-04 | Independent account isolation               |
+| WL-E2E-05 | Guest route protection                      |
+| WL-E2E-06 | Dashboard navigation                        |
 | WL-E2E-12 | Shared-cookie logout and focus revalidation |
 
 ### Controlled network scenarios
 
-| ID | Scenario |
-|---|---|
-| WL-E2E-07 | Delayed real backend response |
-| WL-E2E-08 | HTTP 500 and real retry |
-| WL-E2E-09 | Network failure and real retry |
+| ID        | Scenario                               |
+| --------- | -------------------------------------- |
+| WL-E2E-07 | Delayed real backend response          |
+| WL-E2E-08 | HTTP 500 and real retry                |
+| WL-E2E-09 | Network failure and real retry         |
 | WL-E2E-10 | HTTP 401 and real session revalidation |
-| WL-E2E-11 | Out-of-range page and real recovery |
+| WL-E2E-11 | Out-of-range page and real recovery    |
 
 ### Test data
 
@@ -2112,11 +2140,11 @@ during a complete E2E run.
 
 ### Expected inventory
 
-| Suite | Expected cases |
-|---|---:|
-| Existing workspace creation E2E | 7 |
-| New workspace listing E2E | 12 |
-| Combined workspace E2E | 19 |
+| Suite                           | Expected cases |
+| ------------------------------- | -------------: |
+| Existing workspace creation E2E |              7 |
+| New workspace listing E2E       |             12 |
+| Combined workspace E2E          |             19 |
 
 ### Verification
 
@@ -2158,44 +2186,44 @@ or dependency changes were required.
 
 ### Automated regression
 
-| Verification | Result |
-|---|---|
-| Backend build | Passed |
-| Workspace backend regression | Passed (188/188) |
-| Full backend regression | Passed |
-| Workspace frontend regression | Passed (144/144) |
-| Authentication regression | Passed |
-| Authentication route smoke tests | Passed |
-| Full workspace Playwright E2E | Passed (19/19) |
-| ESLint | Passed |
-| TypeScript | Passed |
-| Production build | Passed |
-| Pending EF Core model changes | None |
+| Verification                     | Result           |
+| -------------------------------- | ---------------- |
+| Backend build                    | Passed           |
+| Workspace backend regression     | Passed (188/188) |
+| Full backend regression          | Passed           |
+| Workspace frontend regression    | Passed (144/144) |
+| Authentication regression        | Passed           |
+| Authentication route smoke tests | Passed           |
+| Full workspace Playwright E2E    | Passed (19/19)   |
+| ESLint                           | Passed           |
+| TypeScript                       | Passed           |
+| Production build                 | Passed           |
+| Pending EF Core model changes    | None             |
 
 ### Manual acceptance
 
-| ID | Scenario | Result |
-|---|---|---|
-| M01 | Guest protection | Passed |
-| M02 | Authenticated listing | Passed |
-| M03 | Dashboard navigation | Passed |
-| M04 | Creation navigation | Passed |
-| M05 | Persisted workspace data | Passed |
-| M06 | Workspace card details | Passed |
-| M07 | Stable newest-first sorting | Passed |
-| M08 | Page size selection | Passed |
-| M09 | Next and previous pagination | Passed |
-| M10 | Page size reset | Passed |
-| M11 | Loading state | Passed |
-| M12 | Network failure | Passed |
-| M13 | Retry recovery | Passed |
-| M14 | Empty membership state | Passed |
-| M15 | Responsive layout | Passed |
-| M16 | Keyboard accessibility | Passed |
-| M17 | Account isolation | Passed |
+| ID  | Scenario                      | Result |
+| --- | ----------------------------- | ------ |
+| M01 | Guest protection              | Passed |
+| M02 | Authenticated listing         | Passed |
+| M03 | Dashboard navigation          | Passed |
+| M04 | Creation navigation           | Passed |
+| M05 | Persisted workspace data      | Passed |
+| M06 | Workspace card details        | Passed |
+| M07 | Stable newest-first sorting   | Passed |
+| M08 | Page size selection           | Passed |
+| M09 | Next and previous pagination  | Passed |
+| M10 | Page size reset               | Passed |
+| M11 | Loading state                 | Passed |
+| M12 | Network failure               | Passed |
+| M13 | Retry recovery                | Passed |
+| M14 | Empty membership state        | Passed |
+| M15 | Responsive layout             | Passed |
+| M16 | Keyboard accessibility        | Passed |
+| M17 | Account isolation             | Passed |
 | M18 | Cross-tab logout revalidation | Passed |
 | M19 | Workspace creation regression | Passed |
-| M20 | Onboarding regression | Passed |
+| M20 | Onboarding regression         | Passed |
 
 Manual acceptance: 20/20 passed.
 
@@ -2209,16 +2237,16 @@ Manual acceptance: 20/20 passed.
 
 ### Database integrity
 
-| ID | Verification | Result |
-|---|---|---|
-| DB-01 | Duplicate memberships | Passed |
+| ID    | Verification                 | Result |
+| ----- | ---------------------------- | ------ |
+| DB-01 | Duplicate memberships        | Passed |
 | DB-02 | Orphan workspace memberships | Passed |
-| DB-03 | Orphan user memberships | Passed |
-| DB-04 | Invalid workspace roles | Passed |
-| DB-05 | Invalid workspace data | Passed |
-| DB-06 | Orphan workspace creators | Passed |
+| DB-03 | Orphan user memberships      | Passed |
+| DB-04 | Invalid workspace roles      | Passed |
+| DB-05 | Invalid workspace data       | Passed |
+| DB-06 | Orphan workspace creators    | Passed |
 | DB-07 | Database and API consistency | Passed |
-| DB-08 | Database constraints | Passed |
+| DB-08 | Database constraints         | Passed |
 
 Database integrity: 8/8 passed.
 
@@ -2282,15 +2310,15 @@ are not claimed.
 
 Results reported during Task 25.02.12:
 
-| Suite | Result |
-|---|---|
-| Backend workspace regression | 188/188 |
+| Suite                         | Result  |
+| ----------------------------- | ------- |
+| Backend workspace regression  | 188/188 |
 | Frontend workspace regression | 144/144 |
-| Playwright E2E | 19/19 |
-| Combined workspace inventory | 351/351 |
-| Manual acceptance | 20/20 |
-| HTTP security checks | 10/10 |
-| Database integrity | 8/8 |
+| Playwright E2E                | 19/19   |
+| Combined workspace inventory  | 351/351 |
+| Manual acceptance             | 20/20   |
+| HTTP security checks          | 10/10   |
+| Database integrity            | 8/8     |
 
 ### Accepted limitations
 
@@ -2324,3 +2352,1258 @@ Merge execution and production deployment approval
 are not claimed.
 
 Task 25.02 implementation and review are complete.
+
+## Task 25.03 — Workspace Selection and Context
+
+### Task 25.03.01 — Architecture and Context API Contracts
+
+Scope: Architecture and documentation.
+
+### Design Deliverables
+
+- Session-scoped workspace context architecture.
+- Server-side authentication session lifecycle.
+- PostgreSQL persistence design.
+- GET, PUT and DELETE API contracts.
+- Membership authorization rules.
+- Atomic optimistic concurrency.
+- Frontend integration design.
+- Context restoration and synchronization.
+- Acceptance test plan.
+
+### Implementation Roadmap
+
+| Task     | Description                          |
+| -------- | ------------------------------------ |
+| 25.03.01 | Architecture and API contracts       |
+| 25.03.02 | DTOs and validation                  |
+| 25.03.03 | Membership validation                |
+| 25.03.04 | Context persistence and service      |
+| 25.03.05 | Controller and API integration       |
+| 25.03.06 | Frontend types and API client        |
+| 25.03.07 | Workspace Context Provider           |
+| 25.03.08 | Workspace card selection             |
+| 25.03.09 | Workspace Switcher UI                |
+| 25.03.10 | Workspace Switcher integration       |
+| 25.03.11 | Context restoration and route guards |
+| 25.03.12 | Onboarding integration               |
+| 25.03.13 | Workspace authorization              |
+| 25.03.14 | Session isolation                    |
+| 25.03.15 | Concurrency and race conditions      |
+| 25.03.16 | Backend automated and security tests |
+| 25.03.17 | Frontend automated tests             |
+| 25.03.18 | E2E and manual regression tests      |
+| 25.03.19 | Documentation                        |
+| 25.03.20 | Final GitHub review                  |
+
+### Implementation Dependency
+
+Trusted session identity and server-side session lifecycle
+must be available before context persistence and mutation
+endpoints are enabled.
+
+The detailed implementation order must respect this dependency.
+
+### Acceptance Test Plan
+
+| ID     | Scenario                              |
+| ------ | ------------------------------------- |
+| CTX-01 | Read initial empty context            |
+| CTX-02 | Select an authorized workspace        |
+| CTX-03 | Switch active workspace               |
+| CTX-04 | Clear workspace selection             |
+| CTX-05 | Restore context after reload          |
+| CTX-06 | Reject unauthorized workspace         |
+| CTX-07 | Reject revoked membership             |
+| CTX-08 | Reject disabled workspace             |
+| CTX-09 | Reject unauthenticated requests       |
+| CTX-10 | Reject invalid CSRF token             |
+| CTX-11 | Reject stale context version          |
+| CTX-12 | Reject missing context version        |
+| CTX-13 | Isolate independent sessions          |
+| CTX-14 | Revoke context during logout          |
+| CTX-15 | Reject expired sessions               |
+| CTX-16 | Handle concurrent mutations           |
+| CTX-17 | Synchronize browser tabs              |
+| CTX-18 | Prevent cross-workspace leakage       |
+| CTX-19 | Reconcile invalid selected membership |
+| CTX-20 | Preserve monotonic context versions   |
+| CTX-21 | Reject malformed context versions     |
+| CTX-22 | Preserve version during valid no-op   |
+| CTX-23 | Ignore stale frontend responses       |
+| CTX-24 | Prevent pending mutation redirection  |
+
+### Validation Status
+
+The scenarios above are planned acceptance criteria.
+
+No automated test execution is claimed for this design task.
+
+### Completion Criteria
+
+- Architecture documented.
+- API contracts documented.
+- Database design documented.
+- Security requirements documented.
+- Frontend integration documented.
+- Acceptance scenarios documented.
+- No production code changes.
+- Documentation committed and pushed.
+- Final repository review approved.
+
+### Task 25.03.02 — DTOs and Input Validation
+
+Scope: Application-layer contract types, pure validation and unit tests.
+Local test execution and final GitHub review are pending.
+
+#### Deliverables
+
+- SelectWorkspaceRequest: nullable required UUID with Guid.Empty
+  validation and per-type rejection of unmapped JSON properties.
+- ActiveWorkspaceResponse: restricted id/name/role summary using the
+  existing lowercase role values.
+- WorkspaceContextResponse: safe numeric context version and explicitly
+  nullable active workspace; version zero only allows an empty context.
+- WorkspaceContextVersion: header name, safe integer range and pure
+  parser with distinct Missing, Invalid and Valid outcomes.
+- WorkspaceContextDtoTests and WorkspaceContextVersionTests.
+
+#### Contract Decisions
+
+- Keep role as the context property, with owner/admin/member values
+  consistent with workspace listing.
+- Keep ContextVersion independent of Workspace.Version. Permit
+  0–9007199254740991 inclusive and preserve positive values on clear.
+- Accept one digit-only header value; distinguish an absent header
+  (future 428) from invalid or multiple values (future 400).
+- Preserve selection privacy with a uniform 404 for unavailable
+  workspaces on the future context selection endpoint.
+- No controller, HTTP status mapping, membership authorization, session
+  lifecycle implementation, CAS, migration or frontend changes in this task.
+
+#### Verification
+
+The new xUnit tests cover DTO validation, JSON contracts, rejection of
+unmapped properties, empty and selected responses, role values, safe
+integer boundaries and header parsing. HTTP error mapping, CSRF, current
+membership validation, and concurrency require later integration tests.
+Existing workspace regression tests must also pass. No execution result
+is claimed before developer confirmation.
+
+#### Completion Criteria
+
+- Application and test projects build.
+- Both new unit-test classes and existing workspace regression tests pass.
+- Documentation reflects the implemented contract.
+- Only the intended files are committed and pushed.
+- Final repository review approved.
+
+Trusted server-side sessions and approved session-lifetime policy remain
+prerequisites to enabling context persistence and mutation endpoints.
+
+### Task 25.03.03 — Active Membership Validation
+
+**Status:** Implementation prepared — local verification and final GitHub review pending.
+
+#### Implemented Features
+
+- Added IWorkspaceMembershipValidator.
+- Implemented ResolveActiveWorkspaceAsync in the existing WorkspaceService.
+- Reused the existing QueryActiveMemberships method.
+- Registered both service interfaces against the same scoped WorkspaceService.
+- Added PostgreSQL integration tests for active membership validation.
+
+#### Authorization Rules
+
+Workspace selection requires:
+
+- A non-empty server-verified user identifier.
+- A non-empty workspace identifier.
+- An existing membership matching both identifiers.
+- A non-revoked membership.
+- A non-disabled workspace.
+- A recognized workspace role.
+
+Unavailable workspaces return null without exposing their existence or membership status.
+
+The future context controller must map unavailable workspaces to HTTP 404 after authentication and request validation.
+
+#### Testing
+
+Added 17 integration test cases covering membership roles, unauthorized access, revoked memberships, disabled workspaces, invalid identifiers, current role resolution, cancellation and dependency injection.
+
+Expected result: all new and existing workspace regression tests pass.
+
+Actual execution results remain pending developer confirmation.
+
+#### Scope Boundaries
+
+No context persistence, database migration, HTTP endpoint, authentication session lifecycle implementation or frontend changes were introduced.
+
+Membership resolution is a point-in-time authorization check. Future context mutations must coordinate session validation, membership authorization and atomic persistence.
+
+#### Completion Criteria
+
+- Successful backend build.
+- All 17 new integration test cases pass.
+- Existing workspace regression tests pass.
+- Documentation updated.
+- Changes committed and pushed.
+- Final GitHub review approved.
+
+### Task 25.03.04 — Context Persistence and Authentication Lifecycle
+
+**Status:** Completed — local verification, commit,
+push and final repository review approved.
+
+**Completion Date:** 2026-12-21
+
+#### Implemented Components
+
+- PostgreSQL-backed authentication sessions.
+- Session-scoped workspace context persistence.
+- Trusted authentication session claims.
+- Active workspace membership validation.
+- Transactional context selection and clearing.
+- Ordered database row locking.
+- Atomic context version updates.
+- Session creation during login.
+- Session revocation during logout.
+- Database-backed cookie validation.
+- Coordinated sliding expiration.
+- Security-stamp validation and principal refresh.
+- Legacy authentication cookie rejection.
+- Dependency injection registration.
+- Database migrations and referential integrity constraints.
+
+#### Security Fixes
+
+- Corrected authentication session and workspace
+  context deletion behavior.
+- Preserved API authentication responses without
+  unwanted redirects.
+- Registered SessionCookieEvents as the application
+  cookie event handler.
+- Restored server-side session validation for
+  authenticated HTTP requests.
+- Coordinated authentication cookie renewal with
+  database session expiration.
+
+#### Verification Results
+
+| Verification                             | Result     |
+| ---------------------------------------- | ---------- |
+| Context persistence integration tests    | Passed     |
+| Authentication session integration tests | Passed     |
+| Concurrent context mutation tests        | Passed     |
+| Cookie replay protection                 | Passed     |
+| Independent session isolation            | Passed     |
+| Sliding expiration                       | Passed     |
+| Expired authentication ticket rejection  | Passed     |
+| Server-side session revocation           | Passed     |
+| Security-stamp validation                | Passed     |
+| Legacy cookie rejection                  | Passed     |
+| HTTP session security tests              | 7/7 Passed |
+| Full backend regression                  | Passed     |
+
+All execution results were reported by the
+developer after local verification.
+
+#### Final Repository Review
+
+- Branch: feature/workspace-context
+- Task baseline: e4374786ad45539dd10caa0e7d25ede658f38e39
+- Task commits: 4
+- Changed files: 30
+- Commit and push: Verified
+- Authentication event registration: Verified
+- HTTP security test implementation: Verified
+- Documentation: Verified
+- Final review: Approved within development scope
+
+#### Scope and Limitations
+
+- No public workspace context endpoints were
+  introduced during this task.
+- No frontend implementation was introduced.
+- Resource-level tenant authorization remains
+  mandatory for subsequent modules.
+- Additional race-condition coverage will be
+  addressed where necessary during integration.
+- Independent CI execution and production
+  deployment approval are not claimed.
+
+#### MVP-First Decision
+
+The existing implementation is retained without
+introducing additional architectural layers
+or redundant test suites.
+
+Further testing focuses on actual integration
+boundaries, critical authorization rules and
+demonstrated risks.
+
+#### Completion Criteria
+
+- Backend implementation completed.
+- Local automated verification passed.
+- HTTP session security tests passed.
+- Documentation updated.
+- Commit and push completed.
+- Final repository review approved.
+
+Task 25.03.04 is formally closed.
+
+### Task 25.03.05 — Workspace Context HTTP API
+
+**Status:** Implementation prepared — local verification pending.
+
+#### Objective
+
+Expose the existing workspace context persistence
+service through authenticated HTTP endpoints.
+
+Allow authenticated clients to read, select,
+switch and clear the active workspace while
+preserving session isolation, membership
+authorization and optimistic concurrency.
+
+#### Implementation Scope
+
+- Extend the existing WorkspacesController.
+- Reuse IWorkspaceContextService.
+- Reuse existing workspace context DTOs.
+- Reuse WorkspaceContextVersion validation.
+- Reuse trusted SessionClaims extraction.
+- Preserve existing workspace creation,
+  listing and onboarding status operations.
+- Integrate existing authentication and
+  antiforgery middleware.
+- Add focused HTTP integration tests.
+- Maintain compatibility with existing unit tests.
+
+#### Implemented Endpoints
+
+| Method | Route                      | Purpose                    |
+| ------ | -------------------------- | -------------------------- |
+| GET    | /api/v1/workspaces/context | Read context               |
+| PUT    | /api/v1/workspaces/context | Select or switch workspace |
+| DELETE | /api/v1/workspaces/context | Clear selection            |
+
+All endpoints return WorkspaceContextResponse
+on successful execution.
+
+#### Architecture
+
+The request processing flow is:
+
+HTTP Client
+-> Authentication Middleware
+-> Authorization and CSRF Validation
+-> WorkspacesController
+-> IWorkspaceContextService
+-> WorkspaceContextService
+-> PostgreSQL
+
+The controller handles HTTP request processing,
+trusted identity extraction, version header
+validation and application result mapping.
+
+Business rules, membership authorization,
+transaction management and concurrency control
+remain inside the existing application and
+infrastructure services.
+
+#### Controller Changes
+
+WorkspacesController receives two dependencies:
+
+- IWorkspaceService
+- IWorkspaceContextService
+
+Existing controller actions remain available.
+
+New actions:
+
+- GetContext
+- SelectContext
+- ClearContext
+
+Internal controller helpers:
+
+- ReadContextVersion
+- MapContextResult
+
+The controller does not directly access
+ApplicationDbContext or PostgreSQL.
+
+#### Authentication
+
+UserId and SessionId are obtained through
+SessionClaims.TryRead.
+
+Client-supplied identity values are not trusted.
+
+Invalid or missing session identity results
+in HTTP 401.
+
+Authentication session validity is also
+enforced by the existing session service.
+
+#### CSRF Protection
+
+The existing global AutoValidateAntiforgeryToken
+configuration is reused.
+
+PUT and DELETE require a valid X-CSRF-TOKEN.
+
+GET does not require CSRF validation.
+
+No endpoint disables or bypasses antiforgery
+protection.
+
+#### Request Validation
+
+SelectWorkspaceRequest validates the
+workspace identifier.
+
+Invalid identifiers, missing required values
+and unknown JSON properties are rejected.
+
+WorkspaceContextVersion validates the
+required version header for mutations.
+
+Missing versions return HTTP 428.
+
+Malformed versions return HTTP 400.
+
+#### Application Result Mapping
+
+| Result               | HTTP Status |
+| -------------------- | ----------- |
+| Success              | 200         |
+| InvalidInput         | 400         |
+| InvalidSession       | 401         |
+| WorkspaceUnavailable | 404         |
+| VersionConflict      | 409         |
+| VersionExhausted     | 500         |
+
+Unexpected application results fail closed
+through the existing exception handler.
+
+#### Membership Authorization
+
+Workspace selection requires a current
+active membership in an enabled workspace.
+
+Unavailable workspaces return a uniform
+HTTP 404 response.
+
+The response does not disclose whether
+the workspace exists or belongs to another user.
+
+#### Concurrency Control
+
+Context mutations require an explicit
+expected context version.
+
+The existing service performs atomic version
+comparison and persistence.
+
+Stale mutations return HTTP 409.
+
+Successful state-changing operations
+increment the version exactly once.
+
+Current-version no-op operations preserve
+the version.
+
+#### Session Isolation
+
+Workspace context remains scoped to
+the authenticated session.
+
+Independent sessions may maintain
+independent workspace selections.
+
+The API does not introduce a global
+user-level active workspace preference.
+
+#### Response Security
+
+Workspace context responses use:
+
+Cache-Control: no-store
+
+Existing ProblemDetails conventions
+are preserved.
+
+Unexpected internal errors are handled
+by the existing global exception handler.
+
+#### Database Changes
+
+No new database entities are introduced.
+
+No additional migration is required.
+
+The existing AuthenticationSessions and
+WorkspaceContexts tables are reused.
+
+#### Automated HTTP Integration Tests
+
+Test class:
+
+WorkspaceContextApiTests
+
+Test infrastructure:
+
+- xUnit.
+- WebApplicationFactory.
+- Testcontainers.
+- PostgreSQL 18.
+- Existing SocialFlowApiFactory.
+- Real authentication cookies.
+- Real antiforgery tokens.
+- Real workspace context services.
+
+The test suite defines 13 test cases.
+
+| ID          | Scenario                        | Expected Result |
+| ----------- | ------------------------------- | --------------- |
+| CTX-HTTP-01 | Anonymous GET, PUT and DELETE   | 401             |
+| CTX-HTTP-02 | Initial session context         | 200, version 0  |
+| CTX-HTTP-03 | Select, switch, clear and no-op | 200             |
+| CTX-HTTP-04 | Stale selection and clear       | 409             |
+| CTX-HTTP-05 | Missing context version         | 428             |
+| CTX-HTTP-06 | Negative context version        | 400             |
+| CTX-HTTP-07 | Non-numeric context version     | 400             |
+| CTX-HTTP-08 | Comma-separated version         | 400             |
+| CTX-HTTP-09 | Version overflow                | 400             |
+| CTX-HTTP-10 | Invalid selection body          | 400             |
+| CTX-HTTP-11 | Missing CSRF token              | 400             |
+| CTX-HTTP-12 | Foreign or unknown workspace    | 404             |
+| CTX-HTTP-13 | Independent session isolation   | Passed          |
+
+The expected results above are acceptance
+criteria, not recorded execution results.
+
+#### Existing Unit Test Compatibility
+
+Adding IWorkspaceContextService to the
+WorkspacesController constructor requires
+updating existing controller unit tests.
+
+Affected test classes:
+
+- WorkspaceControllerTests
+- WorkspaceListingControllerTests
+
+A shared StubWorkspaceContextService is
+introduced in the test infrastructure.
+
+The stub implements IWorkspaceContextService
+and rejects unsupported calls.
+
+Existing creation and listing tests supply
+the stub when constructing WorkspacesController.
+
+This preserves test isolation and avoids
+introducing an external mocking dependency.
+
+No production constructor overload or
+optional dependency is introduced solely
+to accommodate legacy tests.
+
+#### Manual HTTP Verification
+
+| ID      | Scenario                    | Expected Result |
+| ------- | --------------------------- | --------------- |
+| CTX-M01 | Read initial context        | 200             |
+| CTX-M02 | Select authorized workspace | 200             |
+| CTX-M03 | Clear selected workspace    | 200             |
+
+Manual verification uses the running
+application and authenticated HTTP requests.
+
+The existing frontend API proxy may be
+used when required by the development setup.
+
+No temporary frontend feature is introduced.
+
+#### Regression Verification
+
+The complete backend test suite must pass
+after updating the existing controller tests.
+
+Regression verification includes:
+
+- Authentication.
+- Workspace creation.
+- Workspace listing.
+- Membership validation.
+- Context persistence.
+- Authentication session lifecycle.
+- Existing database integrity tests.
+
+Existing service-level concurrency tests
+are retained without unnecessary duplication.
+
+#### Verification Results
+
+| Verification                           | Status         |
+| -------------------------------------- | -------------- |
+| Backend build                          | Passed         |
+| Existing controller test compatibility | Passed         |
+| Workspace context HTTP tests           | Passed (13/13) |
+| Full backend regression                | Passed         |
+| Manual HTTP verification               | Passed (3/3)   |
+| Documentation                          | Completed      |
+| Commit and push                        | Completed      |
+| Final repository review                | Completed      |
+
+Execution results were confirmed by the developer.
+
+The implementation was reviewed on GitHub at commit:
+
+4cf2f661a74c2907466b5a1da481ac724cb0116d
+
+Task 25.03.05 is formally closed.
+
+Independent test execution, CI verification and
+production deployment approval are not claimed.
+
+#### Expected Changed Files
+
+Production:
+
+- backend/SocialFlow.API/Controllers/WorkspacesController.cs
+
+Tests:
+
+- backend/SocialFlow.Tests/Integration/WorkspaceContextApiTests.cs
+- backend/SocialFlow.Tests/Infrastructure/StubWorkspaceContextService.cs
+- backend/SocialFlow.Tests/Unit/Workspaces/WorkspaceControllerTests.cs
+- backend/SocialFlow.Tests/Unit/Workspaces/WorkspaceListingControllerTests.cs
+
+Documentation:
+
+- docs/API_CONTRACTS.md
+- docs/WORKSPACE_IMPLEMENTATION.md
+
+#### MVP-First Decisions
+
+- Reuse the existing controller.
+- Reuse the existing service architecture.
+- Reuse existing middleware and DTOs.
+- Avoid additional repository abstractions.
+- Avoid additional database migrations.
+- Avoid external mocking dependencies.
+- Avoid redundant service-level tests.
+- Avoid temporary frontend components.
+
+#### Scope Boundaries
+
+The following remain outside this task:
+
+- Frontend workspace context API client.
+- Workspace Context Provider.
+- Workspace card selection UI.
+- Workspace Switcher integration.
+- Frontend context restoration.
+- Browser tab synchronization.
+- Advanced workspace membership management.
+- Resource-level tenant authorization.
+- Production deployment approval.
+
+#### Known Limitations
+
+The current HTTP test suite does not
+independently cover every parser boundary
+or every possible authorization race.
+
+Existing unit and persistence tests provide
+additional coverage.
+
+Further integration coverage must focus
+on actual frontend behavior and critical
+authorization boundaries.
+
+Workspace context must not be treated as
+a replacement for resource authorization.
+
+#### Completion Criteria
+
+- Backend builds successfully.
+- Existing controller unit tests compile and pass.
+- All 13 workspace context HTTP tests pass.
+- Full backend regression passes.
+- Manual HTTP verification passes.
+- Documentation reflects actual verification results.
+- Intended changes are committed and pushed.
+- Final GitHub repository review is approved.
+
+Task 25.03.05 must be formally closed before
+starting the next implementation package.
+
+---
+
+### Tasks 25.03.06–25.03.10 — Workspace Context Frontend Integration
+
+#### Implementation Status
+
+- Implementation: Completed.
+- Local verification: Passed.
+- Documentation: Prepared.
+- Commit and push: Pending.
+- Final repository review: Pending.
+
+#### Objective
+
+Integrate the existing authenticated workspace
+context API with the Next.js frontend.
+
+Users can select, switch and restore their active
+workspace using the authoritative backend context.
+
+The implementation follows the approved
+MVP-first, KISS and YAGNI principles.
+
+#### Task Breakdown
+
+| Task     | Description                        | Status    |
+| -------- | ---------------------------------- | --------- |
+| 25.03.06 | Frontend types and API client      | Completed |
+| 25.03.07 | Workspace Context Provider         | Completed |
+| 25.03.08 | Workspace card selection           | Completed |
+| 25.03.09 | Workspace Switcher                 | Completed |
+| 25.03.10 | Integration and local verification | Completed |
+
+#### Architecture
+
+The existing frontend architecture is extended
+without introducing an additional state management
+library or backend service.
+
+Integration flow:
+
+Workspace Card / Workspace Switcher
+-> Workspace Context Provider
+-> Workspace API Client
+-> ASP.NET Core WorkspacesController
+-> WorkspaceContextService
+-> PostgreSQL
+
+The backend remains the authoritative source
+of the active workspace and context version.
+
+#### Task 25.03.06 — Frontend Types and API Client
+
+The existing workspace API module is extended
+with typed context operations.
+
+Implemented types:
+
+- ActiveWorkspaceResponse
+- WorkspaceContextResponse
+- SelectWorkspaceRequest
+
+Implemented operations:
+
+- getWorkspaceContext
+- selectWorkspace
+- clearWorkspaceContext
+
+The API client validates response shapes,
+workspace identifiers, membership roles
+and supported context versions.
+
+Mutation requests include a fresh CSRF token
+and the expected workspace context version.
+
+Unexpected response identifiers and version
+transitions are rejected.
+
+Invalid workspace identifiers and invalid
+context versions are rejected before mutation
+requests are sent.
+
+The existing workspace creation and listing
+operations remain available.
+
+#### Task 25.03.07 — Workspace Context Provider
+
+The Workspace Context Provider centralizes
+frontend workspace selection state.
+
+Responsibilities include:
+
+- Retrieving the authenticated session context.
+- Exposing the current active workspace.
+- Exposing the current context version.
+- Managing loading and error states.
+- Selecting a workspace.
+- Clearing the active workspace.
+- Refreshing authoritative context.
+- Preventing overlapping context mutations.
+- Cancelling obsolete context requests.
+- Handling authentication lifecycle changes.
+
+The provider is integrated with the existing
+authentication context.
+
+Workspace selection is not persisted in
+localStorage.
+
+Context updates depend on successful,
+validated backend responses.
+
+The initial context request is deferred to a
+microtask with an effect cleanup guard.
+
+This avoids a synchronous state update inside
+the initialization effect.
+
+#### Task 25.03.08 — Workspace Card Selection
+
+The existing WorkspaceCard presentation
+is extended with selection controls.
+
+Implemented behavior:
+
+- Display an active workspace indicator.
+- Display a workspace selection button.
+- Display a pending selection state.
+- Disable competing selection controls.
+- Preserve existing workspace metadata.
+- Preserve existing listing pagination.
+- Display context loading and error states.
+- Allow explicit context recovery.
+- Navigate to Dashboard after successful selection.
+
+Opening an already active workspace performs
+a server-validated selection request.
+
+A successful current-version no-op does not
+increment ContextVersion.
+
+The Dashboard action on the workspace listing
+page requires an available active context.
+
+This UI behavior does not replace server-side
+route protection.
+
+#### Task 25.03.09 — Workspace Switcher
+
+A reusable WorkspaceSwitcher component is
+integrated into the existing SidebarNav.
+
+The previous mock workspace display is replaced
+with the active workspace returned by the API.
+
+Implemented behavior:
+
+- Display the active workspace name.
+- Display the current membership role.
+- Load accessible workspaces on demand.
+- Identify the currently selected workspace.
+- Select another workspace through the provider.
+- Display loading and failure states.
+- Allow explicit list recovery.
+- Cancel obsolete listing requests.
+- Provide workspace management navigation.
+- Provide workspace creation navigation.
+
+The switcher retrieves the first 20 workspaces.
+
+Users can access additional workspaces through
+the paginated workspace management page.
+
+Selecting the already active item closes the
+switcher without issuing another PUT request.
+
+Successful switching updates the shared context
+and invokes router.refresh().
+
+The existing desktop and mobile navigation
+reuse the same SidebarNav component.
+
+No additional dropdown dependency is required.
+
+#### Task 25.03.10 — Integration and Testing
+
+The workspace context API client is covered
+by 19 additional automated test cases.
+
+The existing workspace test command includes
+the new context API test suite.
+
+The existing WL-E2E-06 Playwright scenario
+is updated to cover:
+
+- Workspace selection.
+- Dashboard navigation.
+- Workspace switching.
+- Context version transitions.
+- Context restoration after reload.
+- Returning to workspace management.
+- Opening the active workspace without
+  incrementing the context version.
+
+The existing listing loader lint error is fixed
+by replacing an unnecessarily mutable timer
+declaration with a constant declaration.
+
+The existing workspace creation navigation
+warning remains deferred to the onboarding
+and route protection integration package.
+
+#### Automated API Client Tests
+
+Test file:
+
+frontend/tests/workspace-context-api.test.mjs
+
+| Coverage Area                   | Cases |
+| ------------------------------- | ----- |
+| Basic context operations        | 5     |
+| Input and response validation   | 6     |
+| HTTP, CSRF and network failures | 6     |
+| Request cancellation            | 2     |
+| Total                           | 19    |
+
+Developer-reported result: 19/19 passed.
+
+#### Manual Provider Verification
+
+Developer-reported result: 5/5 passed.
+
+The verification covers the initial provider
+integration and context lifecycle behavior.
+
+#### Manual Workspace Card Verification
+
+| ID       | Scenario                    | Result |
+| -------- | --------------------------- | ------ |
+| CARD-M01 | Workspace card presentation | Passed |
+| CARD-M02 | Initial workspace selection | Passed |
+| CARD-M03 | Active workspace indicator  | Passed |
+| CARD-M04 | Select another workspace    | Passed |
+| CARD-M05 | Repeated selection clicks   | Passed |
+| CARD-M06 | Backend connection failure  | Passed |
+| CARD-M07 | Current-version no-op       | Passed |
+| CARD-M08 | Context restoration         | Passed |
+
+Developer-reported result: 8/8 passed.
+
+#### Manual Workspace Switcher Verification
+
+| ID     | Scenario                        | Result |
+| ------ | ------------------------------- | ------ |
+| SW-M01 | Real active workspace display   | Passed |
+| SW-M02 | On-demand workspace loading     | Passed |
+| SW-M03 | Active workspace identification | Passed |
+| SW-M04 | Workspace switching             | Passed |
+| SW-M05 | Already active workspace        | Passed |
+| SW-M06 | Repeated switching clicks       | Passed |
+| SW-M07 | Failure and recovery            | Passed |
+| SW-M08 | Context restoration             | Passed |
+| SW-M09 | Mobile sidebar integration      | Passed |
+| SW-M10 | Workspace management links      | Passed |
+
+Developer-reported result: 10/10 passed.
+
+#### Security and Integration Verification
+
+| ID     | Scenario                       | Result |
+| ------ | ------------------------------ | ------ |
+| SEC-01 | New authentication session     | Passed |
+| SEC-02 | Stale context version handling | Passed |
+| SEC-03 | Failed selection navigation    | Passed |
+| SEC-04 | Account change isolation       | Passed |
+| SEC-05 | No localStorage persistence    | Passed |
+| SEC-06 | Authoritative context restore  | Passed |
+
+The developer confirmed successful security
+verification.
+
+The final textual confirmation is used as the
+verification record. Independent execution
+and individual test logs are not available.
+
+#### Regression Verification
+
+| Verification               | Result         |
+| -------------------------- | -------------- |
+| TypeScript                 | Passed         |
+| ESLint                     | Passed         |
+| Production build           | Passed         |
+| Context API tests          | Passed (19/19) |
+| Workspace unit regression  | Passed         |
+| Authentication regression  | Passed         |
+| Workspace selection E2E    | Passed         |
+| Full Playwright regression | Passed         |
+| Backend regression         | Passed         |
+| Manual verification        | Passed (23/23) |
+| Security verification      | Passed (6/6)   |
+
+All results are developer-reported.
+
+Exact aggregate regression test counts are
+not recorded because complete runner output
+was not supplied.
+
+ESLint has no reported errors.
+
+The existing workspace creation navigation
+warning remains a known deferred issue.
+
+#### Database and Backend Changes
+
+No new backend feature is introduced
+by this frontend integration package.
+
+No new database entity is required.
+
+No additional database migration is required.
+
+The existing authenticated workspace context
+endpoints and PostgreSQL persistence are reused.
+
+#### Dependency Management
+
+No additional runtime or testing dependency
+is required by this implementation.
+
+The existing React Context, Node.js Test Runner,
+TypeScript and Playwright infrastructure is reused.
+
+#### MVP-First Decisions
+
+- Reuse the existing API client.
+- Reuse the existing authentication provider.
+- Extend the existing workspace cards.
+- Reuse desktop and mobile sidebar navigation.
+- Load switcher data only when requested.
+- Limit the switcher to the first 20 workspaces.
+- Reuse existing Playwright fixtures.
+- Avoid duplicate backend integration tests.
+- Avoid unnecessary state management libraries.
+- Avoid unnecessary database changes.
+
+#### Known Limitations
+
+Workspace selection is integrated, but the
+complete application entry and onboarding
+flow is not finalized.
+
+The current application route guard is not
+yet fully based on the selected workspace.
+
+router.refresh() does not independently
+guarantee the removal of all workspace-specific
+client state.
+
+Business modules still contain demonstrative
+data and require their own real API integration.
+
+Resource-level tenant authorization remains
+mandatory for future workspace-owned resources.
+
+Proactive cross-tab context synchronization
+is not established by this package.
+
+The API client and E2E tests do not independently
+cover every possible React lifecycle race.
+
+Advanced membership management, invitations
+and custom permissions remain outside the
+approved MVP scope.
+
+#### Remaining Completion Criteria
+
+- Apply the documentation updates.
+- Review the local Git diff.
+- Commit the intended changes.
+- Push the feature branch.
+- Complete the final GitHub repository review.
+
+No merge into main is authorized by this task.
+
+The next implementation package must not
+start without explicit approval.
+
+### Task 25.03.11 — Workspace Context Restoration & Lifecycle Management
+
+#### Implementation Status
+
+- Implementation: Completed.
+- Local verification: Passed.
+- Documentation report: Prepared.
+- Commit and push: Pending package completion.
+- Final repository review: Pending.
+
+#### Objective
+
+Improve workspace context lifecycle management, preserve the application component tree during authentication revalidation, and prevent obsolete asynchronous responses from replacing authoritative workspace state.
+
+#### Implementation Summary
+
+The existing Workspace Context Provider was refactored to use a dedicated WorkspaceContextStore integrated through React's useSyncExternalStore.
+
+The provider maintains a stable component tree while synchronizing workspace state with the existing authentication lifecycle.
+
+The existing useWorkspace public interface remains unchanged.
+
+#### Technical Achievements
+
+- Dedicated external workspace context store.
+- Synchronous snapshot-based state management.
+- Stable WorkspaceProvider component structure.
+- Authentication store subscription.
+- Server-authoritative context restoration.
+- Session identity validation.
+- Obsolete request cancellation.
+- Previous-session response rejection.
+- Synchronous mutation guards.
+- Latest context version retrieval.
+- Conflict reconciliation.
+- Mutation protection during reconciliation.
+- Explicit recovery after failed context retrieval.
+- Thirty-second automatic authentication revalidation cooldown.
+
+#### Modified Files
+
+Added:
+
+- frontend/src/lib/workspace-context-store.ts
+- frontend/tests/workspace-context-store.test.mjs
+- frontend/tsconfig.workspace-context-tests.json
+
+Modified:
+
+- frontend/src/context/WorkspaceContext.tsx
+- frontend/src/context/AuthContext.tsx
+- frontend/package.json
+
+Total: six files.
+
+#### Automated Test Results
+
+| ID      | Verification                         | Result |
+| ------- | ------------------------------------ | ------ |
+| CTX-S01 | Unauthenticated request prevention   | Passed |
+| CTX-S02 | Persisted context restoration        | Passed |
+| CTX-S03 | Empty context handling               | Passed |
+| CTX-S04 | Duplicate session request prevention | Passed |
+| CTX-S05 | Logout context invalidation          | Passed |
+| CTX-S06 | Late response after logout           | Passed |
+| CTX-S07 | Previous-session response rejection  | Passed |
+| CTX-S08 | Successful workspace selection       | Passed |
+| CTX-S09 | Overlapping mutation prevention      | Passed |
+| CTX-S10 | Latest context version usage         | Passed |
+| CTX-S11 | HTTP 409 reconciliation              | Passed |
+| CTX-S12 | Mutation lock during reconciliation  | Passed |
+| CTX-S13 | Failed reconciliation handling       | Passed |
+| CTX-S14 | HTTP 401 session revalidation        | Passed |
+| CTX-S15 | Active workspace clearing            | Passed |
+| CTX-S16 | Logout during pending mutation       | Passed |
+| CTX-S17 | Explicit context recovery            | Passed |
+
+Total: 17/17 passed.
+
+#### Manual Verification
+
+| ID      | Verification                              | Result |
+| ------- | ----------------------------------------- | ------ |
+| CTX-M01 | Authentication and context initialization | Passed |
+| CTX-M02 | Workspace card selection                  | Passed |
+| CTX-M03 | Workspace switching                       | Passed |
+| CTX-M04 | Context restoration after reload          | Passed |
+| CTX-M05 | Logout context removal                    | Passed |
+| CTX-M06 | Browser focus revalidation                | Passed |
+| CTX-M07 | Local draft preservation                  | Passed |
+| CTX-M08 | Same-account session isolation            | Passed |
+| CTX-M09 | Different-account context isolation       | Passed |
+
+Total: 9/9 passed.
+
+#### Regression Verification
+
+- Workspace unit regression: Passed.
+- Authentication session regression: Passed.
+- TypeScript compilation: Passed.
+- ESLint: Zero errors.
+- Production build: Passed.
+
+All execution results are developer-reported. Independent test execution and CI verification are not claimed.
+
+#### Engineering Decisions
+
+The implementation reuses the existing authentication store architecture and follows the approved MVP-first, KISS and YAGNI principles.
+
+No additional runtime dependencies, testing libraries, backend modifications or database migrations are required.
+
+#### Known Limitations
+
+- Routine authentication revalidation still triggers workspace context retrieval.
+- Automated tests cover the external store rather than directly rendering the React Provider.
+- The authentication revalidation cooldown does not have dedicated automated coverage.
+- The cooldown limits repeated revalidation but does not eliminate every possible retry cycle.
+- Complete selected-workspace route protection and resource-level tenant isolation remain pending.
+
+#### Conclusion
+
+Task 25.03.11 is locally completed with 26/26 explicitly counted verification cases reported as passed.
+
+The implementation is ready for subsequent package integration.
+
+Commit, push, documentation consolidation and final repository review are deferred until completion of Tasks 25.03.11–25.03.15.
+
+## Tasks 25.03.11–25.03.15 — Workspace Lifecycle, Route Protection and Isolation
+
+### Implementation Summary
+
+- Introduced a session-bound WorkspaceContextStore.
+- Implemented request cancellation and stale-response protection.
+- Restored workspace context through the authoritative backend API.
+- Integrated workspace creation with explicit workspace selection.
+- Preserved duplicate-creation protection during recovery.
+- Implemented server-side active workspace verification.
+- Added client-side route protection and context recovery.
+- Scoped mounted application state to the verified workspace identifier.
+- Preserved component state during successful same-workspace revalidation.
+- Removed workspace-scoped state when context verification failed or the active workspace changed.
+- Added session-bound guards for asynchronous navigation.
+- Prevented stale workspace switcher lists from being displayed after session changes.
+- Completed recovery controls for workspace listing and creation.
+
+### Architecture
+
+The backend remains authoritative for authentication, workspace membership, active context and context version validation.
+
+Frontend context is a presentation and coordination mechanism, not an independent authorization boundary.
+
+No new database tables, migrations, external dependencies or API endpoints were introduced.
+
+### Verification
+
+- Workspace Context Store: 17 expected tests.
+- Workspace Onboarding: 25 expected tests.
+- Workspace E2E: 22 expected tests.
+- Backend authorization and context integration regression.
+- Frontend authentication and workspace regression.
+- TypeScript, ESLint and production build.
+- Manual lifecycle, isolation and concurrency acceptance.
+
+Verification status: Consolidated local verification passed according to developer confirmation. Implementation committed and pushed in 1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1.
+
+### Known Limitations
+
+Resource-level authorization for Posts, Media, Publishing and Analytics must be implemented with their respective APIs.
+
+React subtree isolation does not clear external caches or automatically cancel every resource request.
+
+Routine authentication revalidation may invalidate the workspace switcher list and require reopening it.
+
+A new authenticated session must establish its own workspace context.

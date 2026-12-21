@@ -37,7 +37,9 @@ public sealed class WorkspaceControllerTests
             claims,
             authenticated ? "TestAuthentication" : null);
 
-        return new WorkspacesController(service)
+        return new WorkspacesController(
+            service,
+            new StubWorkspaceContextService())
         {
             ControllerContext = new ControllerContext
             {

@@ -234,14 +234,14 @@ or an appropriate secret provider.
 
 The application defines `IEmailService` and `EmailDeliveryException` in `SocialFlow.Application/Email`. `SocialFlow.Infrastructure/Email` contains `SmtpEmailService`, `EmailOptions` and `EmailConfiguration`. Infrastructure references MailKit 5.0.0 and MimeKit 5.0.0. `Program.cs` registers the scoped implementation through `AddSocialFlowEmail` and binds validated options from the `Email` section using `ValidateOnStart()`.
 
-| Configuration | Development value | Notes |
-| --- | --- | --- |
-| `Email:Enabled` | `true` | Base configuration defaults to `false` |
-| `Email:Host` | `127.0.0.1` | Enabled local SMTP allows `127.0.0.1` or `localhost` only |
-| `Email:Port` | `1025` | Validated range 1–65535 |
-| `Email:FromName` | `SocialFlow AI` | Nonblank when enabled |
-| `Email:FromAddress` | `no-reply@socialflow.test` | Parsed mailbox when enabled |
-| `Email:TimeoutSeconds` | `10` | Validated range 1–60 seconds |
+| Configuration          | Development value          | Notes                                                     |
+| ---------------------- | -------------------------- | --------------------------------------------------------- |
+| `Email:Enabled`        | `true`                     | Base configuration defaults to `false`                    |
+| `Email:Host`           | `127.0.0.1`                | Enabled local SMTP allows `127.0.0.1` or `localhost` only |
+| `Email:Port`           | `1025`                     | Validated range 1–65535                                   |
+| `Email:FromName`       | `SocialFlow AI`            | Nonblank when enabled                                     |
+| `Email:FromAddress`    | `no-reply@socialflow.test` | Parsed mailbox when enabled                               |
+| `Email:TimeoutSeconds` | `10`                       | Validated range 1–60 seconds                              |
 
 The local implementation uses unauthenticated SMTP with `SecureSocketOptions.None`. Enabling it outside Development is rejected by the options validator. Do not use it in Production, including by overriding the environment to Development. A disabled service throws `EmailDeliveryException` if called rather than reporting successful delivery. To disable mail locally, set `Email__Enabled=false` in the process environment or use a local configuration override.
 
@@ -357,14 +357,14 @@ Do not commit `.env.local`.
 
 ## 10. Local Service Addresses
 
-| Service            | Address                |
-| ------------------ | ---------------------- |
-| Next.js            | http://localhost:3000  |
-| ASP.NET Core HTTP  | http://127.0.0.1:5233  |
-| ASP.NET Core HTTPS | https://localhost:7287 |
-| PostgreSQL         | 127.0.0.1:5433         |
-| Mailpit SMTP (optional) | 127.0.0.1:1025 |
-| Mailpit UI/API (optional) | http://localhost:8025 |
+| Service                   | Address                |
+| ------------------------- | ---------------------- |
+| Next.js                   | http://localhost:3000  |
+| ASP.NET Core HTTP         | http://127.0.0.1:5233  |
+| ASP.NET Core HTTPS        | https://localhost:7287 |
+| PostgreSQL                | 127.0.0.1:5433         |
+| Mailpit SMTP (optional)   | 127.0.0.1:1025         |
+| Mailpit UI/API (optional) | http://localhost:8025  |
 
 ## 11. Same-Origin API Proxy
 
@@ -558,11 +558,11 @@ The seven email cases cover actual SMTP capture, disabled-service failure, cance
 
 Developer-reported local verification for #24.11 (results supplied through 2026-12-03):
 
-| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial email integration tests | 5/6 | 1 | 0 | 4.8s | 5.1s |
-| Email integration tests after fix | 6/6 | 0 | 0 | 3.9s | 4.2s |
-| Full backend regression after fix | 40/40 | 0 | 0 | 62.1s | 62.5s |
+| Run                               | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --------------------------------- | -------------: | -----: | ------: | ------------: | ---------------: |
+| Initial email integration tests   |            5/6 |      1 |       0 |          4.8s |             5.1s |
+| Email integration tests after fix |            6/6 |      0 |       0 |          3.9s |             4.2s |
+| Full backend regression after fix |          40/40 |      0 |       0 |         62.1s |            62.5s |
 
 The initial restore completed in 0.7s (command completed in 0.8s). The initial backend build succeeded in 2.3s with no warnings or errors shown in the supplied build output. Six email tests were discovered. The initial failure was `Email_EnabledInProduction_RejectsConfiguration`, which did not throw the expected `OptionsValidationException`. The corrected source registers the development-only validation rule, passes the actual environment flag, and asserts the expected validation failure message. The subsequent six-test and full-suite runs passed. The precise cause of the initial failure was not established from the earlier local source.
 
@@ -582,14 +582,14 @@ Static review of `1905296a25c70cfd8e56a03165cca75895266789` confirmed that the c
 
 The developer initially reported 40/40 tests passing in 58.0s (58.3s command duration) and an empty filtered test-discovery output after the corrective commit. Git confirmed a clean working tree at `1905296`, and the local source contained seven email `[Fact]` methods. Sequential clean (1.3s), restore (0.8s; 0.9s command duration) and non-incremental build (7.6s) succeeded. Explicit discovery against `SocialFlow.Tests/SocialFlow.Tests.csproj` then listed all 41 test cases, including seven email cases. The cause of the earlier discovery discrepancy was not conclusively established.
 
-| Run | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| In-flight caller cancellation test | 1/1 | 0 | 0 | 1.4s | 1.8s |
-| Email integration tests before readiness correction | 7/7 | 0 | 0 | 4.6s | 4.9s |
-| Full regression before readiness correction | 40/41 | 1 | 0 | 58.8s | 59.2s |
-| Email integration tests after readiness correction | 7/7 | 0 | 0 | 5.8s | 6.2s |
-| Full regression after readiness correction, run 1 | 41/41 | 0 | 0 | 52.3s | 52.6s |
-| Full regression after readiness correction, run 2 | 41/41 | 0 | 0 | 54.1s | 54.5s |
+| Run                                                 | Passed / total | Failed | Skipped | Test duration | Command duration |
+| --------------------------------------------------- | -------------: | -----: | ------: | ------------: | ---------------: |
+| In-flight caller cancellation test                  |            1/1 |      0 |       0 |          1.4s |             1.8s |
+| Email integration tests before readiness correction |            7/7 |      0 |       0 |          4.6s |             4.9s |
+| Full regression before readiness correction         |          40/41 |      1 |       0 |         58.8s |            59.2s |
+| Email integration tests after readiness correction  |            7/7 |      0 |       0 |          5.8s |             6.2s |
+| Full regression after readiness correction, run 1   |          41/41 |      0 |       0 |         52.3s |            52.6s |
+| Full regression after readiness correction, run 2   |          41/41 |      0 |       0 |         54.1s |            54.5s |
 
 The failed regression case was `Email_SendAsync_DeliversMessageToMailpit`. The generic `EmailDeliveryException` at `SmtpEmailService.cs:86` concealed the original transport exception; its exact cause remains unknown. The developer applied the recommended `UntilContainerIsHealthy()` wait condition in addition to external TCP readiness checks on the isolated Mailpit Testcontainer. Subsequent targeted tests and two consecutive complete regression runs passed. These results support local acceptance but do not prove the original root cause or eliminate all future intermittent failures. No automatic SMTP retry is introduced by this correction.
 
@@ -636,43 +636,43 @@ Latest locally reported test totals: 20 recovery cases and 61 full regression ca
 
 The 17 discovered and passing cases in `PasswordRecoveryTests` are:
 
-| # | Test / case | Expected coverage |
-| ---: | --- | --- |
-| 1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse` | Generic acknowledgment and eligible-account mail capture |
-| 2 | `Forgot_InvalidEmail_ReturnsBadRequest` | DTO validation |
-| 3 | `Forgot_WithoutCsrf_ReturnsBadRequest` | Missing antiforgery token |
-| 4 | `Forgot_DisabledEmail_ReturnsUnavailable` | Uniform service-unavailable response |
-| 5 | `Forgot_IpQuota_ReturnsTooManyRequests` | Observed-IP quota |
-| 6 | `Forgot_AccountQuota_LimitsNormalizedEmail` | Independent queue-level normalized-email quota |
-| 7 | `Forgot_DeliveryFailure_WorkerContinues` | Worker continues after simulated delivery failure |
-| 8 | `Reset_ValidToken_ChangesPassword` | Password change, old login rejected, new login works; no automatic sign-in |
-| 9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected |
-| 10 | Same theory (unknown account) | Unknown account rejected |
-| 11 | Same theory (different account) | Cross-account token rejected |
-| 12 | `Reset_ExpiredToken_ReturnsBadRequest` | Simulated token expiration |
-| 13 | `Reset_WeakPassword_ReturnsBadRequest` | Identity password policy |
-| 14 | `Reset_ReusedToken_ReturnsBadRequest` | Sequential replay rejected |
-| 15 | `Reset_WithoutCsrf_ReturnsBadRequest` | Missing CSRF rejected |
-| 16 | `Reset_Quota_ReturnsTooManyRequests` | Reset endpoint quota |
-| 17 | `Reset_UnconfirmedUser_IsRejected` | Confirmed-email eligibility |
+|   # | Test / case                                                     | Expected coverage                                                          |
+| --: | --------------------------------------------------------------- | -------------------------------------------------------------------------- |
+|   1 | `Forgot_ExistingUnknownAndUnconfirmed_ReturnSameResponse`       | Generic acknowledgment and eligible-account mail capture                   |
+|   2 | `Forgot_InvalidEmail_ReturnsBadRequest`                         | DTO validation                                                             |
+|   3 | `Forgot_WithoutCsrf_ReturnsBadRequest`                          | Missing antiforgery token                                                  |
+|   4 | `Forgot_DisabledEmail_ReturnsUnavailable`                       | Uniform service-unavailable response                                       |
+|   5 | `Forgot_IpQuota_ReturnsTooManyRequests`                         | Observed-IP quota                                                          |
+|   6 | `Forgot_AccountQuota_LimitsNormalizedEmail`                     | Independent queue-level normalized-email quota                             |
+|   7 | `Forgot_DeliveryFailure_WorkerContinues`                        | Worker continues after simulated delivery failure                          |
+|   8 | `Reset_ValidToken_ChangesPassword`                              | Password change, old login rejected, new login works; no automatic sign-in |
+|   9 | `Reset_InvalidTokenOrAccount_ReturnsBadRequest` (invalid token) | Invalid token rejected                                                     |
+|  10 | Same theory (unknown account)                                   | Unknown account rejected                                                   |
+|  11 | Same theory (different account)                                 | Cross-account token rejected                                               |
+|  12 | `Reset_ExpiredToken_ReturnsBadRequest`                          | Simulated token expiration                                                 |
+|  13 | `Reset_WeakPassword_ReturnsBadRequest`                          | Identity password policy                                                   |
+|  14 | `Reset_ReusedToken_ReturnsBadRequest`                           | Sequential replay rejected                                                 |
+|  15 | `Reset_WithoutCsrf_ReturnsBadRequest`                           | Missing CSRF rejected                                                      |
+|  16 | `Reset_Quota_ReturnsTooManyRequests`                            | Reset endpoint quota                                                       |
+|  17 | `Reset_UnconfirmedUser_IsRejected`                              | Confirmed-email eligibility                                                |
 
 Coverage descriptions reflect the supplied implementation plan and discovered test names; final review must verify the actual assertions. Expiration is simulated, not a 30-minute wall-clock test. The normalized-email quota case is a direct queue test, not an end-to-end multi-IP test. Sequential replay coverage does not establish concurrent-reset behavior or immediate revocation of all existing sessions.
 
 Developer-reported local verification on 2026-12-03:
 
-| Operation | Result | Test / operation duration | Command duration |
-| --- | --- | ---: | ---: |
-| Build-server shutdown | MSBuild and VB/C# compiler servers shut down | — | — |
-| Clean | Successful | — | 1.3s |
-| Restore | Successful | 0.8s | 0.9s |
-| Non-incremental backend build | Successful, all five projects | — | 7.9s |
-| Explicit test discovery | 58 cases, including 17 recovery cases | 0.8s | 1.2s |
-| Targeted PasswordRecoveryTests | 17/17 passed; 0 failed; 0 skipped | 49.0s | 49.4s |
-| Full backend regression | 58/58 passed; 0 failed; 0 skipped | 65.9s | 66.3s |
-| Frontend ESLint (`npm run lint`) | Reported successful | — | — |
-| Frontend TypeScript (`npx tsc --noEmit`) | Reported successful | — | — |
-| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries | — | — |
-| Manual verification | Reported successful by developer | — | — |
+| Operation                                   | Result                                       | Test / operation duration | Command duration |
+| ------------------------------------------- | -------------------------------------------- | ------------------------: | ---------------: |
+| Build-server shutdown                       | MSBuild and VB/C# compiler servers shut down |                         — |                — |
+| Clean                                       | Successful                                   |                         — |             1.3s |
+| Restore                                     | Successful                                   |                      0.8s |             0.9s |
+| Non-incremental backend build               | Successful, all five projects                |                         — |             7.9s |
+| Explicit test discovery                     | 58 cases, including 17 recovery cases        |                      0.8s |             1.2s |
+| Targeted PasswordRecoveryTests              | 17/17 passed; 0 failed; 0 skipped            |                     49.0s |            49.4s |
+| Full backend regression                     | 58/58 passed; 0 failed; 0 skipped            |                     65.9s |            66.3s |
+| Frontend ESLint (`npm run lint`)            | Reported successful                          |                         — |                — |
+| Frontend TypeScript (`npx tsc --noEmit`)    | Reported successful                          |                         — |                — |
+| Next.js 16.3.7 production build (Turbopack) | Successful; 13/13 static-generation entries  |                         — |                — |
+| Manual verification                         | Reported successful by developer             |                         — |                — |
 
 No warnings or errors appear in the supplied successful backend build output. The previous verified regression baseline was 41 cases; the new total is 58. The production frontend build reports successful compilation, TypeScript checking, page-data collection, static generation and optimization. It lists `/forgot-password`, `/login` and `/register`; `/reset-password` and `/confirm-email` are not yet listed. A production frontend build is not proof of production deployment or end-to-end browser integration.
 
@@ -687,21 +687,21 @@ Initial static review at `3e5f27de83f922aeeb4f7c3feea23ad96903229f` confirmed th
 
 The developer reports implementing these corrections and passing the following additional cases:
 
-| # | Test / case | Expected coverage |
-| ---: | --- | --- |
-| 18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address |
-| 19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address) | Same HTTP quota contract for a nonexistent account |
-| 20 | `Reset_ConcurrentRequests_OnlyOneSucceeds` | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
+|   # | Test / case                                                         | Expected coverage                                                                                                                              |
+| --: | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+|  18 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (existing address) | 429, positive `Retry-After`, `RATE_LIMITED`, no-store, normalized case and independent quota for another address                               |
+|  19 | `Forgot_AccountQuota_ReturnsCorrectHttpResponse` (unknown address)  | Same HTTP quota contract for a nonexistent account                                                                                             |
+|  20 | `Reset_ConcurrentRequests_OnlyOneSucceeds`                          | Exactly one 204 and one 400 for two concurrent reset submissions; only the winning password remains valid and the original password is invalid |
 
 The account-quota HTTP tests prefill the queue directly before making HTTP requests to isolate the per-email rejection branch from the IP quota. They do not establish behavior for distinct real network clients. The concurrent reset test exercises two simultaneous submissions; it does not force overlap at a specific database write or prove all race conditions impossible.
 
-| Corrective verification | Result | Test / operation duration | Command duration |
-| --- | --- | ---: | ---: |
-| Backend build | Successful; all five projects | — | 8.0s |
-| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped | 13.7s | 14.2s |
-| Targeted PasswordRecoveryTests | 20/20 passed; 0 failed; 0 skipped | 59.6s | 60.1s |
-| Full backend regression | 61/61 passed; 0 failed; 0 skipped | 79.9s | 80.3s |
-| NuGet vulnerability audit | No vulnerable packages reported for any of the five projects against the current sources | Restore 0.7s | 0.8s |
+| Corrective verification           | Result                                                                                   | Test / operation duration | Command duration |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------: | ---------------: |
+| Backend build                     | Successful; all five projects                                                            |                         — |             8.0s |
+| Three additional regression cases | 3/3 passed; 0 failed; 0 skipped                                                          |                     13.7s |            14.2s |
+| Targeted PasswordRecoveryTests    | 20/20 passed; 0 failed; 0 skipped                                                        |                     59.6s |            60.1s |
+| Full backend regression           | 61/61 passed; 0 failed; 0 skipped                                                        |                     79.9s |            80.3s |
+| NuGet vulnerability audit         | No vulnerable packages reported for any of the five projects against the current sources |              Restore 0.7s |             0.8s |
 
 Audit command: `dotnet list package --vulnerable --include-transitive`. Sources reported: `https://api.nuget.org/v3/index.json` and `C:\Program Files (x86)\Microsoft SDKs\NuGetPackages\`. The output lists SocialFlow.API, SocialFlow.Application, SocialFlow.Domain, SocialFlow.Infrastructure and SocialFlow.Tests as having no vulnerable packages given the current sources. This is a point-in-time advisory check of direct and transitive packages, not proof that all dependencies or application code are vulnerability-free.
 
@@ -733,39 +733,38 @@ Latest locally reported totals: 21 confirmation cases, 20 recovery cases, 82 ful
 
 Manual procedure: obtain `/api/v1/auth/csrf` with cookie retention, register a fresh local test account with the header, inspect Mailpit for the confirmation message, submit `userId` and `confirmationToken` from its fragment to `/api/v1/auth/confirm-email` in JSON with the same CSRF session, and expect 204. Verify updated `emailConfirmed` using login/current-user retrieval; fetch fresh CSRF after login. Resend should return a generic response without sending a new confirmation to an already-confirmed account. Never include live tokens, credentials or complete links in logs or documentation. The confirmation page is implemented in #24.16; see section 15.3 for the UI workflow.
 
-
 #### Verification record (#24.13 — 2026-12-04)
 
 The previous approved backend baseline was 61 cases. The developer reported a successful initial non-incremental build (8.1s), explicit discovery of 82 cases including 21 confirmation cases (test discovery 0.9s; command 1.2s), and the following execution history:
 
-| Verification | Passed / total | Failed | Skipped | Test duration | Command duration |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Initial confirmation suite | 17/21 | 4 | 0 | 52.4s | 52.8s |
-| After subject correction | 17/21 | 4 | 0 | 52.8s | 53.2s |
-| Four previously failing cases after corrective changes | 4/4 | 0 | 0 | 15.0s | 15.4s |
-| Final confirmation suite | 21/21 | 0 | 0 | 49.8s | 50.2s |
-| Password recovery regression | 20/20 | 0 | 0 | 48.4s | 48.8s |
-| Full backend regression | 82/82 | 0 | 0 | 77.6s | 78.0s |
+| Verification                                           | Passed / total | Failed | Skipped | Test duration | Command duration |
+| ------------------------------------------------------ | -------------: | -----: | ------: | ------------: | ---------------: |
+| Initial confirmation suite                             |          17/21 |      4 |       0 |         52.4s |            52.8s |
+| After subject correction                               |          17/21 |      4 |       0 |         52.8s |            53.2s |
+| Four previously failing cases after corrective changes |            4/4 |      0 |       0 |         15.0s |            15.4s |
+| Final confirmation suite                               |          21/21 |      0 |       0 |         49.8s |            50.2s |
+| Password recovery regression                           |          20/20 |      0 |       0 |         48.4s |            48.8s |
+| Full backend regression                                |          82/82 |      0 |       0 |         77.6s |            78.0s |
 
 **Corrective history:** The first four failures occurred in the shared email-reading helper because the subject was `Confirm your SocialFow AI Email` rather than `Confirm your SocialFlow AI email`. After correcting the subject, the same four cases failed on a missing `userId` fragment key. Static review at `64e385c9489f72a14c3cd016d446f4d3382b11f5` confirmed that the service generated `#userIf` followed by the UUID instead of `#userId=`. The required correction restores the exact fragment parameter and preserves the test contract. The same review requested strict UTF-8 decoding (`throwOnInvalidBytes: true`) and consistent `UserId` naming in the DTO, service and test helper. The developer subsequently reported all four targeted cases and the full suite passing; the exact corrected source passed final static review at `05e5b98f248cb8f0bcfef1bd115995af234c95e7`. The subject and fragment failures did not establish a token-validation defect, and the strict-decoding and naming changes were confirmed by that review.
 
-| # | Test / case | Verified behavior by reported passing suite |
-| ---: | --- | --- |
-| 1 | `Register_QueuesConfirmationAndCanConfirm` | 201, captured confirmation link, 204, no automatic login, recovery eligibility |
-| 2 | `Register_DisabledEmail_StillCreatesUser` | Account created without mail, remains unconfirmed |
-| 3 | `Resend_AccountsReceiveSameResponse` | Identical admitted responses; only eligible account receives message |
-| 4 | `Resend_DisabledEmail_ReturnsUnavailable` | Generic 503 |
-| 5 | `Resend_IpQuota_ReturnsTooManyRequests` | IP quota rejection and Retry-After |
-| 6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address) | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
-| 8 | `Resend_DeliveryFailure_WorkerContinues` | Later message captured after simulated failure |
-| 9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change |
-| 13 | `Confirm_ExpiredToken_ReturnsBadRequest` | Configured 24-hour lifetime checked; expiry simulated in isolated host |
-| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend) | 400 |
-| 16 | `Confirm_IpQuota_ReturnsTooManyRequests` | 429 after ten attempts |
-| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email) | 400 |
-| 19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds` | One 204 and one 400 in two submitted requests |
-| 20 | `Reset_ConfirmationToken_IsRejected` | Confirmation token cannot reset password |
-| 21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected` | Used and older links rejected after confirmation |
+|     # | Test / case                                                                                                 | Verified behavior by reported passing suite                                                               |
+| ----: | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+|     1 | `Register_QueuesConfirmationAndCanConfirm`                                                                  | 201, captured confirmation link, 204, no automatic login, recovery eligibility                            |
+|     2 | `Register_DisabledEmail_StillCreatesUser`                                                                   | Account created without mail, remains unconfirmed                                                         |
+|     3 | `Resend_AccountsReceiveSameResponse`                                                                        | Identical admitted responses; only eligible account receives message                                      |
+|     4 | `Resend_DisabledEmail_ReturnsUnavailable`                                                                   | Generic 503                                                                                               |
+|     5 | `Resend_IpQuota_ReturnsTooManyRequests`                                                                     | IP quota rejection and Retry-After                                                                        |
+|   6–7 | `Resend_AccountQuota_ReturnsCorrectHttpResponse` (existing / missing address)                               | 429, positive Retry-After, RATE_LIMITED, no-store, normalization, independent address and recovery quotas |
+|     8 | `Resend_DeliveryFailure_WorkerContinues`                                                                    | Later message captured after simulated failure                                                            |
+|  9–12 | `Confirm_InvalidTokenOrUser_ReturnsBadRequest` (invalid / wrong-user / missing-user / password-reset-token) | Generic 400; no confirmation state change                                                                 |
+|    13 | `Confirm_ExpiredToken_ReturnsBadRequest`                                                                    | Configured 24-hour lifetime checked; expiry simulated in isolated host                                    |
+| 14–15 | `ConfirmationEndpoints_WithoutCsrf_AreRejected` (confirm / resend)                                          | 400                                                                                                       |
+|    16 | `Confirm_IpQuota_ReturnsTooManyRequests`                                                                    | 429 after ten attempts                                                                                    |
+| 17–18 | `ConfirmationEndpoints_InvalidDto_IsRejected` (missing user ID / invalid email)                             | 400                                                                                                       |
+|    19 | `Confirm_ConcurrentRequests_OnlyOneSucceeds`                                                                | One 204 and one 400 in two submitted requests                                                             |
+|    20 | `Reset_ConfirmationToken_IsRejected`                                                                        | Confirmation token cannot reset password                                                                  |
+|    21 | `Confirm_AfterSuccessfulConfirmation_OtherLinksRejected`                                                    | Used and older links rejected after confirmation                                                          |
 
 The tests use actual Identity and isolated PostgreSQL with captured email, not real mailbox delivery. Account-quota tests prefill the queue to isolate the controller branch; they do not simulate distinct real network clients. The concurrency test does not force simultaneous database writes or prove all races impossible. No dedicated malformed UTF-8 or worker shutdown logging assertion is claimed. Existing SMTP tests continue to cover isolated Mailpit.
 
@@ -930,18 +929,18 @@ Latest #24.13 local NuGet advisory check: no vulnerable direct or transitive pac
 
 ## 18. Troubleshooting
 
-| Problem                       | Recommended action                            |
-| ----------------------------- | --------------------------------------------- |
-| PostgreSQL port conflict      | Check the host port and connection string     |
-| Authentication failed (28P01) | Verify existing database credentials          |
-| Missing DefaultConnection     | Configure API User Secrets                    |
-| ECONNREFUSED                  | Check backend availability and BACKEND_ORIGIN |
-| Unexpected HTTPS redirect     | Use the Development HTTP launch profile       |
-| Readiness returns 503         | Verify PostgreSQL connectivity                |
-| Testcontainers cannot connect | Start Docker Desktop                          |
-| NuGet security warnings       | Identify and update affected dependencies     |
-| Mailpit SMTP unavailable      | Start the `mail` profile and verify port 1025 |
-| Email options validation fails | Check environment, enabled flag and local SMTP settings |
+| Problem                            | Recommended action                                                           |
+| ---------------------------------- | ---------------------------------------------------------------------------- |
+| PostgreSQL port conflict           | Check the host port and connection string                                    |
+| Authentication failed (28P01)      | Verify existing database credentials                                         |
+| Missing DefaultConnection          | Configure API User Secrets                                                   |
+| ECONNREFUSED                       | Check backend availability and BACKEND_ORIGIN                                |
+| Unexpected HTTPS redirect          | Use the Development HTTP launch profile                                      |
+| Readiness returns 503              | Verify PostgreSQL connectivity                                               |
+| Testcontainers cannot connect      | Start Docker Desktop                                                         |
+| NuGet security warnings            | Identify and update affected dependencies                                    |
+| Mailpit SMTP unavailable           | Start the `mail` profile and verify port 1025                                |
+| Email options validation fails     | Check environment, enabled flag and local SMTP settings                      |
 | Missing `SocialFlow.API.deps.json` | Stop competing build/test processes; clean, restore and rebuild sequentially |
 
 Existing PostgreSQL volumes retain initialized
@@ -989,30 +988,30 @@ mock data until their backend integrations are implemented.
 
 The implementation and test source at `2e4db94ccb4455329e328a171898071147099c62` passed static review within the task scope. No backend source files or dependency manifests for backend packages were changed. The earlier isolated 36/36 result (Node 22.16.0, TypeScript 5.8.3) is historical evidence, not a statement of the developer's local tool versions.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 132.8412ms (test runner) |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production build — compilation | Successful | 1452ms |
-| Build TypeScript checking | Successful | 2.6s |
-| Page-data collection | Successful | 2.4s |
-| Static generation | 13/13 | 692ms |
-| Page optimization | Successful | 22ms |
-| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped | 78.7s tests; 79.6s command |
+| Project-local verification                         | Result                                             |                   Duration |
+| -------------------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                                | 36/36 passed; 0 failed, cancelled, skipped or todo |   132.8412ms (test runner) |
+| `npm run lint`                                     | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                                 | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production build — compilation      | Successful                                         |                     1452ms |
+| Build TypeScript checking                          | Successful                                         |                       2.6s |
+| Page-data collection                               | Successful                                         |                       2.4s |
+| Static generation                                  | 13/13                                              |                      692ms |
+| Page optimization                                  | Successful                                         |                       22ms |
+| Full backend regression (`dotnet test --no-build`) | 82/82 passed; 0 failed or skipped                  | 78.7s tests; 79.6s command |
 
 Total automated cases: 118/118 across two separate suites (36 frontend + 82 backend). The manual smoke-test observations below are not included in this count. No fresh dependency advisory audit was supplied for #24.14; the earlier #24.13 backend audit remains historical evidence only.
 
 Browser/Next.js rewrite smoke test (supplied console screenshot, local origin `http://localhost:3000`):
 
-| Operation | Expected | Observed |
-| --- | ---: | ---: |
-| Register | 201 | 201 |
-| Current user before login | 401 | 401 |
-| Login | 200 | 200 |
-| Current user after login | 200 | 200 |
-| Logout | 204 | 204 |
-| Current user after logout | 401 | 401 |
+| Operation                 | Expected | Observed |
+| ------------------------- | -------: | -------: |
+| Register                  |      201 |      201 |
+| Current user before login |      401 |      401 |
+| Login                     |      200 |      200 |
+| Current user after login  |      200 |      200 |
+| Logout                    |      204 |      204 |
+| Current user after logout |      401 |      401 |
 
 The two 401 console entries are expected. These observations support the local browser/proxy cookie-session lifecycle and the CSRF-protected POST sequence. The manual console script uses fetch directly, not the exported auth service or UI forms. The mock-based frontend suite verifies the service contract but does not establish real-browser integration of the forms. Full cookie-attribute inspection, concurrent first-time CSRF acquisition and overlapping identity changes, user-facing cooldowns, production topology and server-side route protection are not established by this evidence. Abort cancels the client operation, not necessarily a committed server-side mutation. No automatic mutation retry is introduced.
 
@@ -1026,18 +1025,18 @@ The local execution logs were developer-supplied. The reviewed commit had no ret
 
 Static review of the implementation at `0f68d55d839bf3b01aca96b35089bf0496a11553` found no blocking code issues within the task scope. Existing AuthLayout, input components, password visibility controls, headings and primary button style are retained in source; exact visual equivalence was not independently inspected. The original implementation commit includes the temporary documentation updater rather than updated Markdown files; this documentation update records the actual results.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 128.6443ms |
-| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 104.1258ms |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production build — compilation | Successful | 1331ms |
-| Build TypeScript checking | Successful | 2.3s |
-| Page-data collection | Successful | 2.2s |
-| Static generation | 13/13 | 746ms |
-| Page optimization | Successful | 23ms |
-| Full backend regression | 82/82 passed; 0 failed or skipped | 74.6s tests; 75.0s command |
+| Project-local verification                    | Result                                             |                   Duration |
+| --------------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                           | 36/36 passed; 0 failed, cancelled, skipped or todo |                 128.6443ms |
+| `npm run test:auth-forms`                     | 37/37 passed; 0 failed, cancelled, skipped or todo |                 104.1258ms |
+| `npm run lint`                                | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                            | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production build — compilation | Successful                                         |                     1331ms |
+| Build TypeScript checking                     | Successful                                         |                       2.3s |
+| Page-data collection                          | Successful                                         |                       2.2s |
+| Static generation                             | 13/13                                              |                      746ms |
+| Page optimization                             | Successful                                         |                       23ms |
+| Full backend regression                       | 82/82 passed; 0 failed or skipped                  | 74.6s tests; 75.0s command |
 
 Total: 155/155 automated cases across three suites (73 frontend, 82 backend). The earlier isolated 37-case result remains historical evidence; it does not establish the developer's local tool versions. The frontend helper tests exercise pure validation, fixed error mapping, cooldown calculation, and the synchronous submission gate, not mounted React components. No new dependency or backend source changes were introduced by the reviewed commit. No fresh dependency advisory audit was supplied.
 
@@ -1053,19 +1052,19 @@ Total: 155/155 automated cases across three suites (73 frontend, 82 backend). Th
 
 Static source review of the implementation at `9c4518ecf512962ba056710190a2eed612a76565` found no blocking issues within the reviewed scope. The previous approved documentation baseline is `37074ecb25185003ca834c27dfd01acb89effa37`. The commit introduces browser recovery/confirmation routes, shared components, the recovery-link hook, fragment validation, safe error mapping and tests. The reset and confirmation pages declare `no-referrer` and noindex/nofollow metadata. No backend source or new dependency changes were introduced by this commit. Exact visual equivalence and full browser lifecycle behavior were not independently inspected.
 
-| Project-local verification | Result | Duration |
-| --- | --- | ---: |
-| `npm run test:auth` | 36/36 passed; 0 failed, cancelled, skipped or todo | 147.6986ms |
-| `npm run test:auth-forms` | 37/37 passed; 0 failed, cancelled, skipped or todo | 105.3533ms |
-| `npm run test:auth-recovery` | 55/55 passed; 0 failed, cancelled, skipped or todo | 151.6235ms |
-| `npm run lint` | No errors reported | Not supplied |
-| `npx tsc --noEmit` | No errors reported | Not supplied |
-| Next.js 16.3.7 production compilation | Successful | 2.6s |
-| Build TypeScript checking | Successful | 4.1s |
-| Page-data collection | Successful | 1666ms |
-| Static generation | 16/16 | 930ms |
-| Page optimization | Successful | 15ms |
-| Full backend regression | 82/82 passed; 0 failed or skipped | 74.4s tests; 74.9s command |
+| Project-local verification            | Result                                             |                   Duration |
+| ------------------------------------- | -------------------------------------------------- | -------------------------: |
+| `npm run test:auth`                   | 36/36 passed; 0 failed, cancelled, skipped or todo |                 147.6986ms |
+| `npm run test:auth-forms`             | 37/37 passed; 0 failed, cancelled, skipped or todo |                 105.3533ms |
+| `npm run test:auth-recovery`          | 55/55 passed; 0 failed, cancelled, skipped or todo |                 151.6235ms |
+| `npm run lint`                        | No errors reported                                 |               Not supplied |
+| `npx tsc --noEmit`                    | No errors reported                                 |               Not supplied |
+| Next.js 16.3.7 production compilation | Successful                                         |                       2.6s |
+| Build TypeScript checking             | Successful                                         |                       4.1s |
+| Page-data collection                  | Successful                                         |                     1666ms |
+| Static generation                     | 16/16                                              |                      930ms |
+| Page optimization                     | Successful                                         |                       15ms |
+| Full backend regression               | 82/82 passed; 0 failed or skipped                  | 74.4s tests; 74.9s command |
 
 Total: 210/210 automated cases across four suites (128 frontend, 82 backend). The 55 new cases cover 30 fragment parser cases, 8 URL cleanup cases, 11 validation/error mapping cases and 6 API workflow/submission guard cases. These frontend tests exercise pure helpers, simulated location/history and mocked Fetch, not mounted React components or actual browser navigation. The isolated fixture results remain historical evidence, not a statement of the developer's local tool versions. The production build lists `/forgot-password`, `/reset-password`, `/confirm-email` and `/resend-confirmation` as static routes; no live HTTP behavior is established by the build alone.
 
@@ -1081,23 +1080,23 @@ Total: 210/210 automated cases across four suites (128 frontend, 82 backend). Th
 
 Implementation commit `7d64700b6bac74ea5a0519f89d4873f8c9f6499d` initially omitted seven integration files. Corrective commit `956bda33332f19c5b819d21c1bc189f3175d7d46` supplies the root AuthProvider mount, dashboard header, SettingsPage integration, reset/confirmation session-change callbacks, npm test script and AuthLayout label. It removes the unused dashboard `user` and sidebar `LogOut` imports. Corrective static review confirms these integrations are present. No backend implementation change or new dependency is required.
 
-| Developer-local verification | Result | Recorded duration |
-| --- | --- | --- |
-| Auth API | 36/36 | 157.963 ms |
-| Auth form helpers | 37/37 | 102.6518 ms |
-| Auth recovery | 55/55 | 144.4944 ms |
-| Auth session controller | 39/39 | 175.4994 ms |
-| Frontend total | 167/167; no failures, cancellations or skips | Not separately measured |
-| ESLint, initial run | 0 errors, 2 warnings | Not supplied |
+| Developer-local verification | Result                                                   | Recorded duration             |
+| ---------------------------- | -------------------------------------------------------- | ----------------------------- |
+| Auth API                     | 36/36                                                    | 157.963 ms                    |
+| Auth form helpers            | 37/37                                                    | 102.6518 ms                   |
+| Auth recovery                | 55/55                                                    | 144.4944 ms                   |
+| Auth session controller      | 39/39                                                    | 175.4994 ms                   |
+| Frontend total               | 167/167; no failures, cancellations or skips             | Not separately measured       |
+| ESLint, initial run          | 0 errors, 2 warnings                                     | Not supplied                  |
 | ESLint, corrective follow-up | Both unused imports removed; developer reports checks OK | Fresh transcript not supplied |
-| TypeScript | Successful | Not supplied |
-| Next.js 16.3.7 compilation | Successful | 3.5 s |
-| Build TypeScript phase | Successful | 4.3 s |
-| Page data collection | Successful | 2.1 s |
-| Static generation | 16/16 | 732 ms |
-| Page optimization | Successful | 24 ms |
-| Backend regression | Developer reports OK; previous baseline 82/82 | Fresh log not supplied |
-| Manual browser checks | Developer reports OK | No per-case evidence supplied |
+| TypeScript                   | Successful                                               | Not supplied                  |
+| Next.js 16.3.7 compilation   | Successful                                               | 3.5 s                         |
+| Build TypeScript phase       | Successful                                               | 4.3 s                         |
+| Page data collection         | Successful                                               | 2.1 s                         |
+| Static generation            | 16/16                                                    | 732 ms                        |
+| Page optimization            | Successful                                               | 24 ms                         |
+| Backend regression           | Developer reports OK; previous baseline 82/82            | Fresh log not supplied        |
+| Manual browser checks        | Developer reports OK                                     | No per-case evidence supplied |
 
 The combined suite contains 249 cases (167 frontend and 82 backend baseline); this is not a newly supplied detailed 249/249 run. The 39 session tests exercise injected APIs and simulated notification callbacks, not mounted React or real browser tabs. Independent CI is unconfirmed (no combined status entries or workflow runs were returned). No fresh dependency audit or independent visual verification was supplied.
 
@@ -1111,27 +1110,27 @@ The combined suite contains 249 cases (167 frontend and 82 backend baseline); th
 
 **Reviewed revision:** `7df909bf495d4e59be64d793a5e5cd15ab93afb1` (`feature/authentication`). The branch was 34 commits ahead and 0 behind `main` at review time. Integrated static review is accepted within the local development scope. The developer declared Task #24 complete; that declaration does not independently establish individual test outcomes.
 
-| Automated suite | Cases | Latest available evidence |
-| --- | ---: | --- |
-| Frontend auth API | 36 | 36/36 in isolated #24.18 fixture |
-| Frontend auth form helpers | 37 | 37/37 in isolated #24.18 fixture |
-| Frontend recovery helpers | 55 | 55/55 in isolated #24.18 fixture |
-| Frontend session controller | 39 | 39/39 in isolated #24.18 fixture |
-| Frontend protected-route helpers | 53 | 53/53 in isolated #24.18 fixture |
-| Backend regression | 82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
-| Combined expected suite | 302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result** |
+| Automated suite                  | Cases | Latest available evidence                                                                                                         |
+| -------------------------------- | ----: | --------------------------------------------------------------------------------------------------------------------------------- |
+| Frontend auth API                |    36 | 36/36 in isolated #24.18 fixture                                                                                                  |
+| Frontend auth form helpers       |    37 | 37/37 in isolated #24.18 fixture                                                                                                  |
+| Frontend recovery helpers        |    55 | 55/55 in isolated #24.18 fixture                                                                                                  |
+| Frontend session controller      |    39 | 39/39 in isolated #24.18 fixture                                                                                                  |
+| Frontend protected-route helpers |    53 | 53/53 in isolated #24.18 fixture                                                                                                  |
+| Backend regression               |    82 | Last detailed developer-local baseline: 82/82 in #24.16; subsequent #24.17 checks reported OK without a fresh detailed transcript |
+| Combined expected suite          |   302 | 220 frontend + 82 backend; **not a fresh 302/302 execution result**                                                               |
 
 The isolated frontend fixture used Node 22.16.0 and TypeScript 5.8.3 with supplied source and mocked Fetch. It does not establish the developer's installed tool versions, integrated build success or real browser behavior. Historical verification remains in the preceding records.
 
-| Final gate for the reviewed revision | Recorded result |
-| --- | --- |
-| Project-local five frontend test scripts | Pending — fresh output not supplied |
-| Backend build and full regression | Pending — fresh output not supplied |
-| ESLint / TypeScript / Next.js production build | Pending — fresh output not supplied |
-| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied |
-| Manual browser and Mailpit regression | Pending — no #24.18 per-check outcome supplied |
-| Dependency advisory audit | Pending — no fresh audit supplied |
-| Independent CI | No GitHub check runs returned for reviewed commit |
+| Final gate for the reviewed revision                 | Recorded result                                   |
+| ---------------------------------------------------- | ------------------------------------------------- |
+| Project-local five frontend test scripts             | Pending — fresh output not supplied               |
+| Backend build and full regression                    | Pending — fresh output not supplied               |
+| ESLint / TypeScript / Next.js production build       | Pending — fresh output not supplied               |
+| Live HTTP smoke (guest 20 / full 45 expected checks) | Pending — no execution result supplied            |
+| Manual browser and Mailpit regression                | Pending — no #24.18 per-check outcome supplied    |
+| Dependency advisory audit                            | Pending — no fresh audit supplied                 |
+| Independent CI                                       | No GitHub check runs returned for reviewed commit |
 
 **Decision:** Static code review approved for local development; final merge remains conditional on successful local verification and recording its evidence. No production security certification, full browser sign-off or successful deployment is claimed. Task #25 may use the authentication implementation as its development baseline, but do not merge Task #24 before satisfying the final local gate. Record actual counts, failures, skips, warnings, execution date and tested commit; do not replace pending results with assumed passes.
 
@@ -1187,7 +1186,6 @@ Manual checklist (record actual results for #24.18): guest access to all ten pro
 
 <!-- task-24.18-final-verification -->
 
-
 ## Workspace Foundation Migration — Task 25.01.03
 
 The AddWorkspaceFoundation migration introduces
@@ -1221,3 +1219,47 @@ dotnet test SocialFlow.Tests --filter "FullyQualifiedName~Workspace"
 Existing Identity data must be preserved.
 Never remove persistent PostgreSQL volumes
 to resolve migration problems.
+
+## Workspace Context Setup — Task 25.03
+
+Status: Planned.
+
+### Infrastructure
+
+The workspace context feature shall use the existing:
+
+- ASP.NET Core application.
+- Entity Framework Core infrastructure.
+- PostgreSQL database.
+- ASP.NET Core Identity authentication.
+- Antiforgery configuration.
+- Docker development environment.
+- xUnit and Testcontainers testing infrastructure.
+
+### Future Setup Changes
+
+Implementation will require:
+
+- Authentication session persistence.
+- Workspace context persistence.
+- Entity Framework Core configurations.
+- Database migration.
+- Dependency injection registration.
+- Session lifecycle integration.
+- Integration and security tests.
+
+### Configuration
+
+Session expiration settings must be coordinated with the
+existing authentication policy.
+
+No new session lifetime value is approved by Task 25.03.01.
+
+No additional paid service or Redis dependency is required.
+
+### Current Task
+
+Task 25.03.01 is documentation-only.
+
+No new packages, environment variables, migrations or
+runtime configuration changes are required.

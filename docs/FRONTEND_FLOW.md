@@ -1,5 +1,45 @@
 # Frontend Sitemap & User Flow
 
+## Current Workspace Context Flow
+
+The authenticated application uses server-side session verification followed by active workspace context verification.
+
+### Route Resolution
+
+| Condition                         | Destination           |
+| --------------------------------- | --------------------- |
+| Unauthenticated session           | /login                |
+| No active memberships             | /workspaces/new       |
+| Membership without active context | /workspaces           |
+| Verified active context           | Protected application |
+| Unavailable server verification   | /session-unavailable  |
+
+Workspace listing and creation remain accessible to authenticated users without requiring an active workspace.
+
+### Client Lifecycle
+
+ProtectedSessionGate verifies the authenticated account.
+
+WorkspaceGuard verifies the client workspace context and scopes mounted application state to the admitted workspace identifier.
+
+Temporary verification hides retained content and disables interaction.
+
+A confirmed workspace change, cleared context or verification error removes previously admitted workspace state.
+
+### Workspace Selection and Recovery
+
+Workspace selection and clearing use versioned backend mutations.
+
+Failed or uncertain mutations are reconciled through the authoritative context endpoint.
+
+Creation recovery does not automatically repeat workspace creation.
+
+Session-bound operation guards prevent stale asynchronous navigation.
+
+Routine authentication revalidation may invalidate the workspace switcher list.
+
+This flow supersedes earlier preview and pending descriptions of workspace context integration.
+
 ## Current routing and integration — Task 25.02.13 (2026-12-18)
 
 The authenticated `/workspaces` route uses real server-side pagination. An existing active membership is not required to enter the listing.
@@ -1440,13 +1480,14 @@ Browser rendering and responsive behavior
 require separate manual verification.
 
 <!-- task-25.02.07 -->
+
 ## Historical integration - Task 25.02.07
 
 This historical integration snapshot superseded Task 25.02.06 preview descriptions. `/workspaces` requires authentication but not an existing membership. WorkspacesPage uses ProtectedSessionGate and WorkspaceListing. WorkspaceListingContent uses WorkspaceListingLoader, getWorkspaces and the existing API client, then renders WorkspaceListingView and WorkspaceCard.
 
 Pagination uses backend metadata, not local slicing. Changing size resets page to 1. Out-of-range pages permit backward recovery. Obsolete requests are cancelled on replacement or unmount. Results are associated with request and session references; stale results and errors are ignored. The timeout is 15 seconds. Observed session invalidation discards listing content. HTTP 401 offers explicit session rechecking; other failures offer manual retry. Valid empty responses remain distinct from failures. Full UI polish and navigation were added in 25.02.08; see current routing summary.
-<!-- /task-25.02.07 -->
 
+<!-- /task-25.02.07 -->
 
 ### Historical preview baseline — Task 25.02.06
 
@@ -1542,3 +1583,274 @@ No application runtime code is modified.
 
 Execution results are recorded in
 WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Selection and Context Flow — Task 25.03
+
+Status: Frontend selection and switching implemented.
+
+This section supersedes earlier workspace
+switcher preview descriptions.
+
+The complete selected-workspace route guard
+and onboarding integration remain pending.
+
+### Current Architecture
+
+The root frontend layout integrates the
+Workspace Context Provider with the existing
+authentication provider.
+
+Workspace context is shared between:
+
+- Workspace management.
+- Workspace cards.
+- Application sidebar.
+- Mobile sidebar navigation.
+
+The provider retrieves authoritative context
+from the authenticated workspace context API.
+
+### Workspace Context Initialization
+
+1. Resolve the authentication state.
+2. Initialize the workspace context provider.
+3. Retrieve the current backend context.
+4. Validate the response.
+5. Expose the active workspace and context version.
+6. Render the appropriate loading, ready or error state.
+
+A ready context may contain no active workspace.
+
+Authentication and context loading are
+distinct frontend concerns.
+
+### Workspace Selection
+
+1. Open /workspaces.
+2. Retrieve the authenticated workspace listing.
+3. Retrieve the current workspace context.
+4. Display the active workspace indicator.
+5. Select a workspace card.
+6. Disable competing selection controls.
+7. Send a versioned PUT request through the provider.
+8. Wait for the authoritative backend response.
+9. Update the shared workspace context.
+10. Navigate to /dashboard after success.
+
+If selection fails, the user remains on
+the workspace management page.
+
+### Opening the Active Workspace
+
+An already selected workspace can be opened
+from its workspace card.
+
+The operation performs a server-validated
+selection using the current context version.
+
+A successful no-op preserves the context version.
+
+The workspace management Dashboard action
+uses the available active workspace.
+
+### Workspace Switcher
+
+The WorkspaceSwitcher replaces the previous
+mock workspace display in SidebarNav.
+
+The switcher displays:
+
+- Active workspace name.
+- Active membership role.
+- Context loading state.
+- Context error state.
+- Accessible workspace choices.
+- Current workspace indicator.
+- Workspace management navigation.
+- Workspace creation navigation.
+
+### Workspace Switcher Loading
+
+Workspace choices are loaded when the user
+opens the switcher.
+
+The first page contains up to 20 workspaces.
+
+The full paginated listing remains available
+through /workspaces.
+
+Obsolete listing requests are cancelled
+when the switcher closes or unmounts.
+
+The switcher provides explicit recovery
+after a listing request failure.
+
+### Workspace Switching
+
+1. Open the Workspace Switcher.
+2. Load accessible workspaces.
+3. Select another workspace.
+4. Prevent overlapping selection operations.
+5. Send a versioned context mutation.
+6. Wait for the validated backend response.
+7. Update the shared context.
+8. Close the switcher.
+9. Refresh the current Next.js route.
+
+Selecting the already active switcher item
+closes the menu without a redundant mutation.
+
+### Context Restoration
+
+Reloading the application retrieves the
+current context from the backend.
+
+The persisted selection belongs to the
+authenticated server-side session.
+
+The frontend does not restore selection
+from localStorage.
+
+A new authentication session starts with
+an empty server-side context.
+
+### Conflict and Error Handling
+
+Stale context versions are rejected
+by the backend with HTTP 409.
+
+The frontend must refresh authoritative
+context instead of replaying the mutation.
+
+The user may initiate a new explicit
+selection after reconciliation.
+
+Failed selection requests must not be
+treated as successful navigation.
+
+### Session Changes
+
+The frontend workspace context is associated
+with the authentication lifecycle.
+
+Obsolete requests must be cancelled and
+previous-session responses must be ignored.
+
+The context must not expose a previous
+account's workspace after authentication changes.
+
+### Responsive Integration
+
+Desktop and mobile navigation reuse SidebarNav.
+
+Both consume the shared workspace context
+rather than maintaining independent selections.
+
+The Workspace Switcher does not require
+an additional dropdown library.
+
+### Current Routing Limitations
+
+The complete selected-workspace route guard
+is not implemented by this package.
+
+The existing membership-based application
+entry behavior remains in place.
+
+Workspace creation navigation must be
+integrated with the context selection flow.
+
+The following entry behavior remains the
+target of the subsequent integration package:
+
+1. Validate authentication.
+2. Retrieve authoritative workspace context.
+3. Allow protected application access when
+   the selected workspace remains authorized.
+4. Otherwise retrieve membership availability.
+5. Show workspace selection when memberships exist.
+6. Show onboarding when no memberships exist.
+
+### Resource State Limitations
+
+router.refresh() refreshes the current
+Next.js route.
+
+It does not guarantee that every client
+component discards its previous workspace state.
+
+Future workspace-owned resources must:
+
+- Be keyed by the intended workspace identifier.
+- Cancel or invalidate obsolete requests.
+- Prevent previous-workspace data leakage.
+- Preserve the intended workspace of mutations.
+- Enforce backend resource authorization.
+
+### Multi-Tab Context Synchronization
+
+Browser tabs sharing an authentication
+session share the persisted server context.
+
+Context version validation prevents stale
+state-changing mutations.
+
+Proactive context change notifications
+between tabs are not established by this package.
+
+### Verification
+
+Developer-reported verification:
+
+- Provider manual tests: 5/5 passed.
+- Workspace card manual tests: 8/8 passed.
+- Workspace switcher manual tests: 10/10 passed.
+- Workspace selection and switching E2E: Passed.
+- Full frontend regression: Passed.
+
+Detailed execution status is recorded in
+WORKSPACE_IMPLEMENTATION.md.
+
+## Workspace Lifecycle and Protected Application Flow
+
+### Protected Route Entry
+
+1. Verify the authenticated session on the server.
+2. Verify the active workspace context.
+3. Redirect unauthenticated users to sign-in.
+4. Redirect users without memberships to workspace onboarding.
+5. Redirect users with memberships but no active workspace to workspace selection.
+6. Render the authenticated application through ProtectedSessionGate and WorkspaceGuard.
+
+### Workspace Creation
+
+1. Submit the workspace creation request.
+2. Display the confirmed creation result.
+3. Allow the user to select the created workspace explicitly.
+4. Recover unavailable context before retrying selection.
+5. Navigate to the dashboard only after confirmed selection and a valid operation lifecycle.
+
+### Workspace Switching
+
+1. Load workspaces available to the authenticated user.
+2. Associate the list response with the current authenticated session.
+3. Submit a versioned workspace selection request.
+4. Reconcile failed or uncertain mutations.
+5. Update the verified active workspace identifier.
+6. Remount the workspace-scoped application subtree when the identifier changes.
+
+### Temporary Revalidation
+
+Retain previously admitted application state while verification is pending.
+
+Hide retained content and disable interaction until context verification completes.
+
+Preserve state when the same workspace remains authorized.
+
+Remove retained state when context becomes unavailable or the active workspace is cleared.
+
+### Recovery
+
+Workspace listing, creation and protected application routes expose explicit context recovery controls.
+
+Context recovery does not repeat workspace creation or selection automatically.

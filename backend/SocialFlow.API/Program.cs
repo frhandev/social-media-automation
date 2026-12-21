@@ -119,6 +119,13 @@ app.Use(async (context, next) =>
         {
             context.Response.Headers["Cache-Control"] = "no-store";
 
+            if (context.Response.StatusCode
+                is StatusCodes.Status401Unauthorized
+                or StatusCodes.Status403Forbidden)
+            {
+                context.Response.Headers.Remove("Location");
+            }
+
             return Task.CompletedTask;
         });
     }

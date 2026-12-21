@@ -87,8 +87,6 @@ export class WorkspaceListingLoader {
     const controller = new AbortController();
 
     return new Promise<ListingResult>((resolve) => {
-      let timer: ReturnType<typeof setTimeout> | undefined;
-
       const active: ActiveRequest = {
         controller,
 
@@ -105,7 +103,7 @@ export class WorkspaceListingLoader {
 
       this.active = active;
 
-      timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         active.finish({
           kind: "failure",
           message: "The workspace request timed out. Please try again.",

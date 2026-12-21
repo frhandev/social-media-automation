@@ -11,5 +11,8 @@
     "outDir": "build/workspace-onboarding-tests",
     "noEmitOnError": true
   },
-  "include": ["src/lib/server/workspace-status.ts"]
+  "include": [
+    "src/lib/server/workspace-status.ts",
+    "src/lib/server/workspace-context-status.ts"
+  ]
 }

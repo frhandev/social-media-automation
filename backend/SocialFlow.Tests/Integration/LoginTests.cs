@@ -11,6 +11,10 @@ using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence;
 using SocialFlow.Tests.Infrastructure;
 using Testcontainers.PostgreSql;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.Extensions.Options;
+using SocialFlow.Application.Authentication;
 
 namespace SocialFlow.Tests.Integration;
 
@@ -28,12 +32,15 @@ public class LoginTests : IAsyncLifetime
 
     private SocialFlowApiFactory factory = null!;
 
+    private readonly ManualTimeProvider clock = new();
+
     public async Task InitializeAsync()
     {
         await postgres.StartAsync();
 
         factory = new SocialFlowApiFactory(
-            postgres.GetConnectionString());
+            postgres.GetConnectionString(),
+            timeProvider: clock);
 
         using var scope = factory.Services.CreateScope();
 
@@ -844,5 +851,395 @@ public class LoginTests : IAsyncLifetime
 
         Assert.NotNull(user);
         Assert.Equal(Email, user.Email);
+    }
+
+    private static string ExtractAuthenticationCookie(
+    HttpResponseMessage response)
+    {
+        var header = Assert.Single(
+            response.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith(
+                "socialflow-dev=",
+                StringComparison.Ordinal));
+
+        return header.Split(';', 2)[0];
+    }
+
+    private HttpClient CreateReplayClient(string cookie)
+    {
+        var client = factory.CreateClient(
+            new WebApplicationFactoryClientOptions
+            {
+                HandleCookies = false,
+                AllowAutoRedirect = false
+            });
+
+        client.DefaultRequestHeaders
+            .TryAddWithoutValidation("Cookie", cookie);
+
+        return client;
+    }
+
+    private AuthenticationTicket ReadAuthenticationTicket(
+        string cookie)
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var options = scope.ServiceProvider
+            .GetRequiredService<
+                IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        var value = cookie.Split('=', 2)[1];
+
+        var ticket = options.TicketDataFormat
+            .Unprotect(value);
+
+        Assert.NotNull(ticket);
+
+        return ticket;
+    }
+
+    private static Guid ReadSessionId(
+        AuthenticationTicket ticket)
+    {
+        var claim = ticket.Principal.FindFirst(
+            SessionClaims.SessionIdClaimType);
+
+        Assert.NotNull(claim);
+
+        return Guid.Parse(claim.Value);
+    }
+
+    [Fact]
+    public async Task SessionHttp_Logout_RejectsReplayedCookie()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        using var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var cookie = ExtractAuthenticationCookie(login);
+
+        var sessionId = ReadSessionId(
+            ReadAuthenticationTicket(cookie));
+
+        using var replayClient = CreateReplayClient(cookie);
+
+        using var before = await replayClient.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+
+        client.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+
+        var csrf = await GetLogoutCsrfTokenAsync(client);
+
+        using var logout = await PostLogoutAsync(client, csrf);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            logout.StatusCode);
+
+        using var replay = await replayClient.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            replay.StatusCode);
+
+        Assert.Null(replay.Headers.Location);
+
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var session = await db.AuthenticationSessions
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        var context = await db.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.NotNull(session.RevokedAtUtc);
+        Assert.NotNull(context.RetiredAtUtc);
+    }
+
+    [Fact]
+    public async Task SessionHttp_Logout_DoesNotRevokeOtherSession()
+    {
+        using var first = await CreateSignedInClientAsync();
+        using var second = await CreateSignedInClientAsync();
+
+        var csrf = await GetLogoutCsrfTokenAsync(first);
+
+        using var logout = await PostLogoutAsync(first, csrf);
+
+        Assert.Equal(
+            HttpStatusCode.NoContent,
+            logout.StatusCode);
+
+        using var firstResponse = await first.GetAsync(
+            "/api/v1/auth/me");
+
+        using var secondResponse = await second.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            firstResponse.StatusCode);
+
+        Assert.Equal(
+            HttpStatusCode.OK,
+            secondResponse.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var sessions = await db.AuthenticationSessions
+            .ToListAsync();
+
+        Assert.Equal(2, sessions.Count);
+
+        Assert.Single(
+            sessions,
+            item => item.RevokedAtUtc != null);
+
+        Assert.Single(
+            sessions,
+            item => item.RevokedAtUtc == null);
+    }
+
+    [Fact]
+    public async Task SessionHttp_SlidingExpiration_RenewsSession()
+    {
+        using var client = await CreateCsrfClientAsync();
+
+        using var login = await client.PostAsJsonAsync(
+            "/api/v1/auth/login",
+            new LoginRequest
+            {
+                Email = Email,
+                Password = Password
+            });
+
+        Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+
+        var originalCookie =
+            ExtractAuthenticationCookie(login);
+
+        var originalTicket =
+            ReadAuthenticationTicket(originalCookie);
+
+        var sessionId = ReadSessionId(originalTicket);
+
+        clock.Advance(TimeSpan.FromHours(5));
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var renewedCookie =
+            ExtractAuthenticationCookie(response);
+
+        var renewedTicket =
+            ReadAuthenticationTicket(renewedCookie);
+
+        Assert.Equal(
+            sessionId,
+            ReadSessionId(renewedTicket));
+
+        Assert.NotNull(originalTicket.Properties.ExpiresUtc);
+        Assert.NotNull(renewedTicket.Properties.ExpiresUtc);
+
+        Assert.True(
+            renewedTicket.Properties.ExpiresUtc >
+            originalTicket.Properties.ExpiresUtc);
+
+        using var scope = factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var session = await db.AuthenticationSessions
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        var context = await db.WorkspaceContexts
+            .SingleAsync(item =>
+                item.SessionId == sessionId);
+
+        Assert.Equal(
+            session.ExpiresAtUtc,
+            context.ExpiresAtUtc);
+
+        var cookieExpiration =
+            renewedTicket.Properties.ExpiresUtc
+                .GetValueOrDefault().UtcDateTime;
+
+        Assert.InRange(
+            (session.ExpiresAtUtc - cookieExpiration)
+                .Duration(),
+            TimeSpan.Zero,
+            TimeSpan.FromSeconds(1));
+
+        Assert.Equal(0L, context.ContextVersion);
+    }
+    [Fact]
+    public async Task SessionHttp_ExpiredTicket_ReturnsUnauthorized()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        clock.Advance(TimeSpan.FromHours(9));
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+    }
+
+    [Fact]
+    public async Task SessionHttp_ServerRevocation_RejectsCookie()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<ApplicationDbContext>();
+
+            var session = await db.AuthenticationSessions
+                .SingleAsync();
+
+            var service = scope.ServiceProvider
+                .GetRequiredService<IAuthenticationSessionService>();
+
+            await service.RevokeAsync(
+                session.UserId,
+                session.SessionId);
+        }
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
+    }
+
+    [Fact]
+    public async Task SessionHttp_SecurityStampChanged_RejectsCookie()
+    {
+        using var client = await CreateSignedInClientAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider
+                .GetRequiredService<
+                    UserManager<ApplicationUser>>();
+
+            var user = await manager.FindByEmailAsync(Email);
+
+            Assert.NotNull(user);
+
+            var result =
+                await manager.UpdateSecurityStampAsync(user);
+
+            Assert.True(result.Succeeded);
+        }
+
+        clock.Advance(TimeSpan.FromMinutes(31));
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        using var verificationScope =
+            factory.Services.CreateScope();
+
+        var db = verificationScope.ServiceProvider
+            .GetRequiredService<ApplicationDbContext>();
+
+        var session = await db.AuthenticationSessions
+            .SingleAsync();
+
+        var context = await db.WorkspaceContexts
+            .SingleAsync();
+
+        Assert.NotNull(session.RevokedAtUtc);
+        Assert.NotNull(context.RetiredAtUtc);
+    }
+
+    [Fact]
+    public async Task SessionHttp_LegacyCookie_ReturnsUnauthorized()
+    {
+        using var scope = factory.Services.CreateScope();
+
+        var manager = scope.ServiceProvider
+            .GetRequiredService<UserManager<ApplicationUser>>();
+
+        var signInManager = scope.ServiceProvider
+            .GetRequiredService<SignInManager<ApplicationUser>>();
+
+        var user = await manager.FindByEmailAsync(Email);
+
+        Assert.NotNull(user);
+
+        var principal = await signInManager
+            .CreateUserPrincipalAsync(user);
+
+        Assert.Null(principal.FindFirst(
+            SessionClaims.SessionIdClaimType));
+
+        var ticket = new AuthenticationTicket(
+            principal,
+            new AuthenticationProperties
+            {
+                IssuedUtc = clock.GetUtcNow(),
+                ExpiresUtc = clock.GetUtcNow().AddHours(8),
+                IsPersistent = false
+            },
+            IdentityConstants.ApplicationScheme);
+
+        var options = scope.ServiceProvider
+            .GetRequiredService<
+                IOptionsMonitor<CookieAuthenticationOptions>>()
+            .Get(IdentityConstants.ApplicationScheme);
+
+        var protectedTicket =
+            options.TicketDataFormat.Protect(ticket);
+
+        using var client = CreateReplayClient(
+            $"socialflow-dev={protectedTicket}");
+
+        using var response = await client.GetAsync(
+            "/api/v1/auth/me");
+
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            response.StatusCode);
+
+        Assert.Null(response.Headers.Location);
     }
 }

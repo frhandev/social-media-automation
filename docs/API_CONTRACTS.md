@@ -1,5 +1,27 @@
 # SocialFlow AI — REST API Contracts v1
 
+## Current Workspace Context Contract Status
+
+The workspace context API and frontend integration are implemented through Task 25.03.15.
+
+The following endpoints remain unchanged:
+
+- GET /api/v1/workspaces/context
+- PUT /api/v1/workspaces/context
+- DELETE /api/v1/workspaces/context
+
+Unsafe context mutations require the existing CSRF token and X-Workspace-Context-Version header.
+
+The backend remains authoritative for session validity, membership authorization and context version validation.
+
+The frontend implements context restoration, workspace selection, switching, reconciliation and protected-route integration.
+
+Earlier pending frontend integration statements are historical and are superseded by this implementation status.
+
+No API contract changes are introduced by Tasks 25.03.16–25.03.20.
+
+Business resource endpoints must independently enforce workspace ownership and operation-specific authorization.
+
 ## Current contract status — Task 25.02.13 (2026-12-18)
 
 The implemented workspace API surface includes:
@@ -173,23 +195,23 @@ Legend: `Public` anonymous; `User` authenticated; `Owner` workspace owner (MVP);
 
 ### Authentication & workspace
 
-| DTO                         | Fields and validation                                                                                                                                                                                                                                                                                                                          |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CsrfResponse`              | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
-| `RegisterRequest`           | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
-| `LoginRequest`              | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
-| `UserResponse`              | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
-| `ForgotPasswordRequest`     | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified                                                                                                                                                                                                                             |
-| `ResetPasswordRequest`      | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets                                                                                                                           |
-| `ConfirmEmailRequest`       | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token                                                                                                                                                                                                   |
-| `ResendConfirmationRequest` | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission                                                                                                                                                                                                                                                      |
-| `CreateWorkspaceRequest`    | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
-| `WorkspaceResponse`         | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
-| `WorkspaceStatusResponse`   | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
-| `WorkspaceListRequest` | `page`: integer >= 1 (default 1); `pageSize`: integer 1–100 (default 20); offset must fit Int32. |
-| `PagedResponse<WorkspaceResponse>` | `items`, `page`, `pageSize`, `totalItems`, `totalPages`; the six-field item shape above is reused. |
-| `UpdateWorkspaceRequest`    | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
-| `MemberResponse`            | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
+| DTO                                | Fields and validation                                                                                                                                                                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CsrfResponse`                     | `csrfToken: string` opaque, non-secret session-bound anti-forgery token                                                                                                                                                                                                                                                                        |
+| `RegisterRequest`                  | `fullName` required, 1–120 chars; `email` required, syntactically valid, max 254, normalized/unique; `password` required, 12–128 chars, at least one uppercase letter, lowercase letter, digit and non-alphanumeric character per Identity policy; `confirmPassword` checked client-side only, not part of the server DTO; never echo password |
+| `LoginRequest`                     | `email` required, syntactically valid, max 254 chars; `password` required, max 128 chars; no registration minimum-length or complexity check at login; generic credential failure messages; `lockoutOnFailure: true`; Identity account lockout and a separate observed-connection-IP request quota (10/minute) in #24.08                       |
+| `UserResponse`                     | `id`, `fullName`, `email`, `emailConfirmed`; **no hash, tokens, security stamps**                                                                                                                                                                                                                                                              |
+| `ForgotPasswordRequest`            | `email` required, syntactically valid, max 254 chars; generic 202 for admitted addresses; 400/429/503 as specified                                                                                                                                                                                                                             |
+| `ResetPasswordRequest`             | `email` required, valid, max 254; `resetToken` required, Base64URL, max 2048; `newPassword` required, 12–128 chars plus Identity complexity; 30-minute token bound to user/purpose/security stamp; never log secrets                                                                                                                           |
+| `ConfirmEmailRequest`              | `userId` required non-empty UUID; `confirmationToken` required, Base64URL, max 2048 chars; 24-hour dedicated Identity token; never log token                                                                                                                                                                                                   |
+| `ResendConfirmationRequest`        | `email` required, syntactically valid, max 254 chars; generic acknowledgment on admission                                                                                                                                                                                                                                                      |
+| `CreateWorkspaceRequest`           | Required nonblank `name` (raw length 1–120; no NUL); optional `timeZone` (null/omitted defaults to Europe/Istanbul; raw length max 64; supported IANA ID or UTC). Validate before trimming.                                                                                                                                                    |
+| `WorkspaceResponse`                | `id`, `name`, `timeZone`, `currentUserRole`, `version`, `createdAtUtc`; creation returns role `owner`, version `1`.                                                                                                                                                                                                                            |
+| `WorkspaceStatusResponse`          | `hasWorkspace: boolean`; no identifiers or membership list.                                                                                                                                                                                                                                                                                    |
+| `WorkspaceListRequest`             | `page`: integer >= 1 (default 1); `pageSize`: integer 1–100 (default 20); offset must fit Int32.                                                                                                                                                                                                                                               |
+| `PagedResponse<WorkspaceResponse>` | `items`, `page`, `pageSize`, `totalItems`, `totalPages`; the six-field item shape above is reused.                                                                                                                                                                                                                                             |
+| `UpdateWorkspaceRequest`           | optional `name`, `timeZone`; at least one field; If-Match required                                                                                                                                                                                                                                                                             |
+| `MemberResponse`                   | `userId`, `displayName`, `role`, `joinedAtUtc`, `revokedAtUtc?`                                                                                                                                                                                                                                                                                |
 
 ### Media, post and content
 
@@ -901,8 +923,8 @@ Each queue instance has capacity for 100 waiting jobs and 4096 tracked addresses
 | Social Accounts                              | `/social-accounts`, YouTube connect/callback/disconnect                            | MVP only real YouTube, other platforms stay explicitly preview-only                                                                                                                                                                                                                                                                       |
 | Publishing                                   | `/publications`, `/publications/{id}`, retry/cancel                                | Per-account publication and attempt states                                                                                                                                                                                                                                                                                                |
 | Analytics                                    | `/analytics/*`                                                                     | Deferred; mock stays visibly illustrative until actual source data exists                                                                                                                                                                                                                                                                 |
-| Workspaces | `GET /workspaces`, `POST /workspaces` | Live listing with server pagination and creation. Session required; active workspace not required. |
-| Settings | `/auth/me`; planned `/workspaces/{id}` | Read-only identity UI is integrated; workspace settings and member management remain deferred. |
+| Workspaces                                   | `GET /workspaces`, `POST /workspaces`                                              | Live listing with server pagination and creation. Session required; active workspace not required.                                                                                                                                                                                                                                        |
+| Settings                                     | `/auth/me`; planned `/workspaces/{id}`                                             | Read-only identity UI is integrated; workspace settings and member management remain deferred.                                                                                                                                                                                                                                            |
 
 **API contract integration tests (future):** schema validation, tenant ID swap, no-cookie/invalid-CSRF, two duplicate `Idempotency-Key` calls, If-Match conflicts, valid and invalid workspace timezone, upload size/type, approved vs unapproved schedule, provider revoked, failed/partial/needs_review status, and `Europe/Istanbul` midnight boundary (`2026-10-22T22:30:00Z` → `2026-10-23`).
 
@@ -1779,3 +1801,589 @@ pagination metadata consistency.
 The HTTP listing endpoint is implemented.
 
 Frontend API client and real listing UI integration are implemented (Tasks 25.02.05–25.02.08). Task 25.02.12 recorded successful local regression and security verification; see [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md). Workspace details, selection, switching, settings and resource-level authorization remain deferred.
+
+## Workspace Context API — Task 25.03
+
+### Implementation Status
+
+- Task 25.03.01: Architecture and API contracts completed.
+- Task 25.03.02: DTOs and version validation completed.
+- Task 25.03.03: Membership validation completed.
+- Task 25.03.04: Context persistence and authentication lifecycle completed.
+- Task 25.03.05: HTTP endpoint implementation prepared; local verification pending.
+
+Frontend context integration remains pending.
+
+### Base Endpoint
+
+`/api/v1/workspaces/context`
+
+### Available Operations
+
+| Method | Endpoint                   | Description                |
+| ------ | -------------------------- | -------------------------- |
+| GET    | /api/v1/workspaces/context | Read current context       |
+| PUT    | /api/v1/workspaces/context | Select or switch workspace |
+| DELETE | /api/v1/workspaces/context | Clear workspace selection  |
+
+### Authentication
+
+All workspace context endpoints require:
+
+- Valid ASP.NET Core Identity authentication cookie.
+- Trusted server-issued authentication session identifier.
+- Active server-side authentication session.
+- Valid authenticated user identity.
+
+User and session identifiers are obtained exclusively
+from trusted server-side claims.
+
+Client-supplied user identifiers, session identifiers
+and roles are not trusted.
+
+### Required Headers
+
+| Header                         | GET      | PUT      | DELETE   |
+| ------------------------------ | -------- | -------- | -------- |
+| Authentication cookie          | Required | Required | Required |
+| Content-Type: application/json | No       | Required | No       |
+| X-CSRF-TOKEN                   | No       | Required | Required |
+| X-Workspace-Context-Version    | No       | Required | Required |
+
+X-Workspace-Id is not required.
+
+All context responses use:
+
+Cache-Control: no-store
+
+### Context Response
+
+The WorkspaceContextResponse DTO contains:
+
+| Property        | Type           | Description                     |
+| --------------- | -------------- | ------------------------------- |
+| contextVersion  | number         | Current session context version |
+| activeWorkspace | object or null | Current authorized workspace    |
+
+An empty context:
+
+```json
+{
+  "contextVersion": 0,
+  "activeWorkspace": null
+}
+```
+
+A selected context:
+
+```json
+{
+  "contextVersion": 1,
+  "activeWorkspace": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "Personal Workspace",
+    "role": "owner"
+  }
+}
+```
+
+### Active Workspace Summary
+
+| Property | Type   |
+| -------- | ------ |
+| id       | UUID   |
+| name     | string |
+| role     | string |
+
+Supported role values:
+
+- owner
+- admin
+- member
+
+The role is resolved from current membership data.
+
+The context response does not expose authentication
+session identifiers, user identifiers or workspace
+entity versions.
+
+The context summary uses `role`, rather than the
+listing response's `currentUserRole`.
+
+### GET /api/v1/workspaces/context
+
+Returns the current authentication session's
+workspace context.
+
+#### Request
+
+No request body or context version header is required.
+
+#### Successful Response
+
+HTTP 200 OK.
+
+```json
+{
+  "contextVersion": 0,
+  "activeWorkspace": null
+}
+```
+
+#### Behavior
+
+- A new session starts with version zero.
+- An existing selection is restored from PostgreSQL.
+- Membership and workspace availability are checked.
+- Unavailable workspaces are not exposed as active.
+- Context reads do not increment the version.
+
+If the stored workspace becomes unavailable,
+activeWorkspace is returned as null without
+automatically changing the stored workspace ID
+or context version.
+
+### PUT /api/v1/workspaces/context
+
+Selects or switches the active workspace.
+
+#### Required Headers
+
+```http
+Content-Type: application/json
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: 0
+```
+
+#### Request Body
+
+```json
+{
+  "workspaceId": "550e8400-e29b-41d4-a716-446655440000"
+}
+```
+
+The request uses SelectWorkspaceRequest.
+
+Validation requirements:
+
+- workspaceId is required.
+- workspaceId must be a valid UUID.
+- Guid.Empty is rejected.
+- Null identifiers are rejected.
+- Missing or null request bodies are rejected.
+- Unknown JSON properties are rejected.
+- Context version must be supplied in the header.
+- User and session identifiers must not be supplied.
+
+#### Successful Response
+
+HTTP 200 OK.
+
+```json
+{
+  "contextVersion": 1,
+  "activeWorkspace": {
+    "id": "550e8400-e29b-41d4-a716-446655440000",
+    "name": "Personal Workspace",
+    "role": "owner"
+  }
+}
+```
+
+#### Authorization
+
+The selected workspace must:
+
+- Exist.
+- Be enabled.
+- Have an active membership for the authenticated user.
+- Have a recognized membership role.
+
+Unavailable workspaces return a uniform HTTP 404
+response without disclosing their existence.
+
+#### Version Behavior
+
+A successful state-changing selection increments
+the context version exactly once.
+
+Selecting the already active workspace with the
+current version is a successful no-op.
+
+A stale version returns HTTP 409.
+
+### DELETE /api/v1/workspaces/context
+
+Clears the current workspace selection.
+
+This operation does not delete the workspace,
+its memberships or its resources.
+
+#### Required Headers
+
+```http
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: 1
+```
+
+No request body is required.
+
+#### Successful Response
+
+HTTP 200 OK.
+
+```json
+{
+  "contextVersion": 2,
+  "activeWorkspace": null
+}
+```
+
+#### Behavior
+
+- Clears the persisted workspace selection.
+- Preserves the authentication session.
+- Preserves context version history.
+- Increments the version for a state-changing clear.
+- Clearing an already empty context with the current
+  version is a successful no-op.
+
+### Context Version Validation
+
+Header name:
+
+`X-Workspace-Context-Version`
+
+The existing WorkspaceContextVersion parser is reused.
+
+Supported range:
+
+0 through 9007199254740991 inclusive.
+
+The upper boundary corresponds to JavaScript's
+Number.MAX_SAFE_INTEGER.
+
+Accepted values contain exactly one sequence
+of ASCII decimal digits.
+
+Leading zeroes are accepted.
+
+The following are invalid:
+
+- Negative values.
+- Explicit positive signs.
+- Non-numeric values.
+- Decimal fractions.
+- Exponent notation.
+- Whitespace in the parsed value.
+- Comma-separated values.
+- Multiple header values.
+- Values exceeding the maximum supported version.
+
+A missing header returns HTTP 428.
+
+A present but malformed header returns HTTP 400.
+
+Header syntax validation does not authorize
+workspace access or compare persisted versions.
+
+### Optimistic Concurrency
+
+The supplied context version must match the
+persisted context version.
+
+Version comparison and context updates are
+performed atomically by WorkspaceContextService.
+
+Concurrent state-changing mutations using the
+same expected version cannot both succeed.
+
+The context version must never be reset or wrapped.
+
+When the maximum supported version is reached:
+
+- A valid current-version no-op remains successful.
+- An operation requiring another increment fails closed.
+- Version exhaustion maps to HTTP 500.
+
+ContextVersion is independent of Workspace.Version.
+
+### HTTP Result Mapping
+
+| Application Result   | HTTP Status               |
+| -------------------- | ------------------------- |
+| Success              | 200 OK                    |
+| InvalidInput         | 400 Bad Request           |
+| InvalidSession       | 401 Unauthorized          |
+| WorkspaceUnavailable | 404 Not Found             |
+| VersionConflict      | 409 Conflict              |
+| VersionExhausted     | 500 Internal Server Error |
+
+Additional request-level errors:
+
+| Condition                      | HTTP Status |
+| ------------------------------ | ----------- |
+| Missing authentication         | 401         |
+| Invalid CSRF token             | 400         |
+| Missing CSRF token             | 400         |
+| Invalid JSON request           | 400         |
+| Invalid context version        | 400         |
+| Missing context version        | 428         |
+| Unsupported request media type | 415         |
+| Unexpected server error        | 500         |
+
+Authentication and request validation may reject
+a request before controller execution.
+
+### Error Response Convention
+
+Errors follow the existing ProblemDetails
+and ValidationProblemDetails conventions.
+
+Existing application error codes are preserved.
+
+The current global configuration maps:
+
+| HTTP Status            | Error Code        |
+| ---------------------- | ----------------- |
+| 400 validation failure | VALIDATION_FAILED |
+| 400 general failure    | BAD_REQUEST       |
+| 401                    | UNAUTHORIZED      |
+| 403                    | FORBIDDEN         |
+| 404                    | NOT_FOUND         |
+| 500                    | INTERNAL_ERROR    |
+
+Statuses without a dedicated mapping use HTTP_ERROR.
+
+The frontend must use the HTTP status to distinguish
+context conflicts and missing preconditions.
+
+Unexpected internal exceptions must not expose
+database details or stack traces to clients.
+
+### Session Isolation
+
+Workspace context belongs to an authentication
+session rather than a global user preference.
+
+Independent sessions belonging to the same user
+may select different workspaces.
+
+Logging out of one session does not clear
+another session's context.
+
+Expired or revoked sessions cannot access
+workspace context endpoints.
+
+### Persistence Behavior
+
+Workspace context is persisted in PostgreSQL.
+
+The existing AuthenticationSessions and
+WorkspaceContexts entities are reused.
+
+Context mutations use transactional persistence,
+ordered row locking and conditional version updates.
+
+No additional database migration is required
+for the HTTP endpoint implementation.
+
+### Frontend Integration Contract
+
+Status: Implemented and locally verified
+in Tasks 25.03.06–25.03.10.
+
+The frontend uses the existing authenticated
+API client and workspace context endpoints.
+
+#### Frontend Types
+
+```typescript
+type ActiveWorkspaceResponse = {
+  id: string;
+  name: string;
+  role: "owner" | "admin" | "member";
+};
+
+type WorkspaceContextResponse = {
+  contextVersion: number;
+  activeWorkspace: ActiveWorkspaceResponse | null;
+};
+
+type SelectWorkspaceRequest = {
+  workspaceId: string;
+};
+```
+
+#### Frontend Operations
+
+| Operation             | HTTP Method | Endpoint            |
+| --------------------- | ----------- | ------------------- |
+| getWorkspaceContext   | GET         | /workspaces/context |
+| selectWorkspace       | PUT         | /workspaces/context |
+| clearWorkspaceContext | DELETE      | /workspaces/context |
+
+Paths are relative to the existing /api/v1
+API base path.
+
+All successful context operations return
+HTTP 200 with WorkspaceContextResponse.
+
+#### Request Requirements
+
+The frontend:
+
+- Includes same-origin authentication credentials.
+- Uses the existing API client configuration.
+- Obtains a fresh CSRF token before mutations.
+- Sends the current context version.
+- Validates mutation inputs.
+- Validates successful response payloads.
+- Supports request cancellation.
+- Does not automatically retry failed mutations.
+
+Required mutation headers:
+
+```http
+X-CSRF-TOKEN: <csrf-token>
+X-Workspace-Context-Version: <expected-version>
+```
+
+PUT requests include a JSON body containing
+only workspaceId.
+
+DELETE requests do not require a request body.
+
+#### Response Validation
+
+The frontend validates:
+
+- A non-negative safe integer context version.
+- The supported maximum context version.
+- A nullable active workspace.
+- A valid nonempty workspace UUID.
+- A valid workspace name.
+- A recognized membership role.
+
+Version zero requires an empty active context.
+
+A successful PUT response must identify the
+requested workspace.
+
+Successful mutation responses must contain
+either the expected version or its immediate
+successor.
+
+A successful DELETE response must contain
+a null activeWorkspace.
+
+#### Authoritative Context
+
+The Workspace Context Provider consumes the
+validated server response.
+
+The frontend does not independently assign
+a new context version.
+
+Workspace cards and the Workspace Switcher
+use the shared provider rather than issuing
+independent context mutation requests.
+
+Browser storage is not an authoritative
+workspace selection mechanism.
+
+#### Conflict Handling
+
+HTTP 409 indicates a stale context version.
+
+The frontend must retrieve the authoritative
+context and allow a new explicit selection.
+
+The original stale mutation must not be
+automatically replayed.
+
+#### Failure Handling
+
+HTTP 401 requires authentication lifecycle
+handling.
+
+HTTP 404 indicates an unavailable workspace
+without disclosing whether it exists.
+
+Invalid or unexpected response payloads
+must not become authoritative frontend state.
+
+Failed workspace selection must not trigger
+successful Dashboard navigation.
+
+A cancelled or failed network response does
+not prove that the server mutation was rolled back.
+
+Authoritative context must be reconciled
+before relying on an uncertain mutation result.
+
+### Security Boundaries
+
+Workspace context identifies the currently
+selected workspace.
+
+It does not independently authorize access
+to workspace-owned resources.
+
+Every future tenant-scoped resource operation
+must enforce its own authorization requirements.
+
+Context selection must not be treated as
+proof of permanent membership or unrestricted
+resource access.
+
+Client-side navigation and disabled buttons
+are usability controls, not authorization controls.
+
+### Verification Status
+
+Task 25.03.05:
+
+- Backend context HTTP integration: 13/13 passed.
+- Backend regression: Passed.
+- Manual HTTP verification: Passed.
+- GitHub repository review: Completed.
+
+Verified backend implementation commit:
+
+4cf2f661a74c2907466b5a1da481ac724cb0116d
+
+Tasks 25.03.06–25.03.10:
+
+- Frontend context API tests: 19/19 passed.
+- Workspace unit regression: Passed.
+- Workspace selection and switching E2E: Passed.
+- Frontend production build: Passed.
+- Manual integration verification: Passed.
+
+Execution results are developer-reported.
+
+The frontend integration package remains
+pending commit, push and final repository review.
+
+Independent CI and production deployment
+approval are not claimed.
+
+### Workspace Context Integration Clarification
+
+The workspace context API contract remains unchanged in Tasks 25.03.11–25.03.15.
+
+GET /api/v1/workspaces/context remains the authoritative source for the active workspace and context version.
+
+PUT and DELETE context operations require the existing CSRF and context-version headers.
+
+HTTP 404 indicates that the requested workspace is unavailable to the authenticated user.
+
+HTTP 409 indicates a context version conflict.
+
+After a failed or uncertain mutation, clients must reconcile through GET before allowing another mutation.
+
+Clients must not automatically replay context mutations.
+
+A successful context mutation does not authorize arbitrary workspace-owned resource operations. Resource endpoints must enforce their own authorization requirements.

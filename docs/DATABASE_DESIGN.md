@@ -11,18 +11,18 @@ erDiagram
     Workspaces ||--o{ WorkspaceMembers : contains
 ```
 
-| Migration | Purpose |
-|---|---|
-| `20261120081645_InitialIdentity` | Identity foundation |
-| `20261201171830_UpdateIdentityUser` | Identity profile changes |
+| Migration                               | Purpose                         |
+| --------------------------------------- | ------------------------------- |
+| `20261120081645_InitialIdentity`        | Identity foundation             |
+| `20261201171830_UpdateIdentityUser`     | Identity profile changes        |
 | `20261213122105_AddWorkspaceFoundation` | Workspace and membership schema |
 
 `AspNetUsers` is managed by ASP.NET Core Identity; `FullName` is required with max length 120 and the normalized email index is unique. Foreign keys reference `AspNetUsers.Id`. The physical names in the new tables are quoted `"Workspaces"` and `"WorkspaceMembers"` with snake_case columns.
 
-| Table | Implemented columns |
-|---|---|
-| `Workspaces` | `id` uuid PK, `created_by_user_id` uuid FK, `name` varchar(120), `timezone` varchar(64), `version` bigint, `created_at` and `updated_at` UTC instants, nullable `disabled_at` |
-| `WorkspaceMembers` | `workspace_id` uuid FK, `user_id` uuid FK, `role` varchar(16), `joined_at` UTC instant, nullable `revoked_at`; composite PK (`workspace_id`, `user_id`) |
+| Table              | Implemented columns                                                                                                                                                           |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Workspaces`       | `id` uuid PK, `created_by_user_id` uuid FK, `name` varchar(120), `timezone` varchar(64), `version` bigint, `created_at` and `updated_at` UTC instants, nullable `disabled_at` |
+| `WorkspaceMembers` | `workspace_id` uuid FK, `user_id` uuid FK, `role` varchar(16), `joined_at` UTC instant, nullable `revoked_at`; composite PK (`workspace_id`, `user_id`)                       |
 
 Constraints: nonblank workspace name/timezone, version >= 1, role in `owner/admin/member`, all workspace and user FKs use `RESTRICT`. Indexes include `(created_by_user_id, created_at)` and `(user_id, revoked_at)`. Version is an EF Core concurrency token; creation sets it to 1. Updates/If-Match are not implemented. The timezone default is `Europe/Istanbul`.
 
@@ -173,94 +173,94 @@ erDiagram
 
 ### 3.1 Users (`AspNetUsers` managed by ASP.NET Core Identity)
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                          | Optional                                                                                        | Constraints / indexes / delete                                                                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `user_name`, `normalized_user_name`, `email`, `normalized_email`, Identity-required security fields | `email_confirmed`, `phone`, profile display name, timestamps according to actual Identity model | Unique normalized username; adopt unique normalized email by policy; standard Identity indices; **Identity handles hashes**, lockout, security stamp. Referenced Users use `ON DELETE RESTRICT` or deliberate anonymization/purge. |
 
 Do not design independent `Users.password` or put a password hash in WorkspaceMembers.
 
 ### 3.2 Workspaces
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                           | Optional      | Constraints / indexes / delete                                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `created_by_user_id uuid FK -> Users`, `name varchar(120)`, `timezone varchar(64) DEFAULT 'Europe/Istanbul'`, `version bigint DEFAULT 1`, `created_at`, `updated_at` | `disabled_at` | `CHECK length(trim(name)) > 0`; `UNIQUE(id)` and optional `(created_by_user_id, created_at)` index; `FK Users RESTRICT`; no cascade of tenant data. |
 
 ### 3.3 WorkspaceMembers
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                    | Optional     | Constraints / indexes / delete                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `workspace_id uuid`, `user_id uuid`, `role varchar(16)` (`owner/admin/member`), `joined_at` | `revoked_at` | Composite `PK(workspace_id,user_id)`; FKs Workspace/Users **RESTRICT**; index `(user_id,revoked_at)`; `CHECK role IN (...)`. Initial owner is created atomically by the service; enforcing at least one active owner during future membership changes is a planned transactional application policy, not a database CHECK. |
 
 ### 3.4 SocialAccounts
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                                    | Optional                                                                                  | Constraints / indexes / delete                                                                                                                                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `platform varchar(20)`, `provider_account_id varchar(255)`, `display_name varchar(255)`, `status varchar(20)`, `created_at`, `updated_at`, `version bigint DEFAULT 1` | `connected_by_user_id FK Users`, `disconnected_at`, `last_verified_at`, `last_error_code` | `UNIQUE(workspace_id,id)` for tenant FKs; `UNIQUE(workspace_id,platform,provider_account_id)`; index `(workspace_id,status)`; `CHECK platform IN ('youtube','tiktok','instagram')`, status in `connected/expired/error/disconnected`; Workspace/User FKs RESTRICT; **soft disconnect** preserves historical publications. |
 
 The first MVP permits selecting one authorized YouTube account per Publication; database model leaves room for multiple channels later.
 
 ### 3.5 TokenCredentials
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                   | Optional                                                                                                                                    | Constraints / indexes / delete                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `social_account_id uuid FK`, `key_version varchar(80)`, `scopes jsonb`, `updated_at` | `encrypted_refresh_token bytea`, `encrypted_access_token bytea`, `access_expires_at`, `refresh_expires_at`, `secret_reference varchar(512)` | `UNIQUE(workspace_id, social_account_id)`; composite FK `(workspace_id,social_account_id) -> SocialAccounts(workspace_id,id)` **RESTRICT**; CHECK: encrypted material **or** secret reference must be present; credentials inaccessible in normal DTOs; short-lived access token may remain only in protected memory. |
 
 **Never** store OAuth tokens in Hangfire job arguments, normal logs, or frontend data structures.
 
 ### 3.6 MediaAssets
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                                                                                            | Optional                                                                                                      | Constraints / indexes / delete                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id uuid PK`, `workspace_id uuid FK`, `created_by_user_id FK Users`, `original_filename varchar(255)`, `storage_key varchar(512)`, `media_type` (`video/image`), `mime_type`, `size_bytes bigint`, `status`, `created_at`, `updated_at`, `version bigint DEFAULT 1` | `sha256 bytea`, `duration_ms bigint`, `width int`, `height int`, `processed_at`, `deleted_at`, `failure_code` | `UNIQUE(workspace_id,id)`, `UNIQUE(storage_key)`, index `(workspace_id,status,created_at DESC)`; CHECK `size_bytes >= 0`, positive dimensions/duration; Workspace/Users RESTRICT; referenced media cannot hard delete while publications reference it. |
 
 State: `uploading → processing → ready | failed`. Upload failure can skip processing; use a controlled retry rather than changing state from frontend.
 
 ### 3.7 Posts
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                                           | Optional                                                                                               | Constraints / indexes / delete                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `created_by_user_id FK Users`, `title varchar(200)`, `workflow_status varchar(20)` (`draft/ready/approved/archived`), `version bigint DEFAULT 1`, `created_at`, `updated_at` | `media_asset_id uuid`, `description text`, `approved_by_user_id FK Users`, `approved_at`, `deleted_at` | `UNIQUE(workspace_id,id)`; FK `(workspace_id,media_asset_id) -> MediaAssets(workspace_id,id)` RESTRICT; indexes `(workspace_id,created_at DESC,id)`, `(workspace_id,workflow_status,created_at DESC)`; trim title nonblank; workspace/user FKs RESTRICT. |
 
 `approved` signals a user-reviewed snapshot, **not** a successful remote publication. Once a Publication is created its content/media snapshot is frozen. Archiving should not delete live jobs without an explicit cancellation workflow.
 
 ### 3.8 PostPlatformContents
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                         | Optional                                                        | Constraints / indexes / delete                                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `post_id uuid`, `platform varchar(20)`, `body text`, `tags jsonb DEFAULT '[]'`, `created_at`, `updated_at` | `title varchar(200)`, `call_to_action text`, `extra_json jsonb` | `UNIQUE(workspace_id,id)`; `UNIQUE(workspace_id,post_id,platform)`; composite FK to Posts `(workspace_id,post_id)` RESTRICT; CHECK platform allowed and `tags` JSON array; per-provider title/body constraints in domain validation; `body` may be empty **for a draft** but not on approval where provider requires content. |
 
 ### 3.9 Publications — the authoritative delivery state
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                                                                                                                    | Optional                                                                                                                                                                                                                     | Constraints / indexes / delete                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `post_id uuid`, `social_account_id uuid`, `media_asset_id uuid`, `status varchar(24)`, `content_snapshot jsonb`, `approved_by_user_id FK Users`, `approved_at`, `attempt_count int DEFAULT 0`, `version bigint DEFAULT 1`, `created_at`, `updated_at` | `scheduled_at_utc timestamptz`, `queued_at`, `published_at`, `provider_post_id varchar(255)`, `provider_processing_status`, `next_retry_at`, `lease_token uuid`, `lease_until_utc`, `last_error_code`, `cancel_requested_at` | `UNIQUE(workspace_id,id)`; `UNIQUE(workspace_id,post_id,social_account_id)`; composite tenant FKs to Posts, SocialAccounts, MediaAssets all **RESTRICT**; `CHECK attempt_count >= 0`; status in `scheduled/queued/publishing/published/failed/cancelled/needs_review`; index `(workspace_id,status,created_at DESC)`; partial index `(status,scheduled_at_utc)` WHERE status='scheduled'; partial index `(status,next_retry_at)` WHERE next_retry_at IS NOT NULL; partial index `(lease_until_utc)` WHERE lease_token IS NOT NULL; unique partial `(social_account_id,provider_post_id)` WHERE provider_post_id IS NOT NULL. |
 
 Required business invariants: `scheduled` requires future `scheduled_at_utc`; `published` requires `provider_post_id` and `published_at`; `publishing` requires a live claim; `content_snapshot` captures approved YouTube fields and selected visibility. Use a constrained JSON schema validated in Application Services. The `social_account_id` must refer to a connected channel of a platform matching the PostPlatformContent used to build the snapshot; this cross-entity business rule is checked transactionally.
 
 ### 3.10 PublicationAttempts
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                             | Optional                                                                                                                                                                                                            | Constraints / indexes / delete                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `publication_id uuid`, `attempt_no int`, `status varchar(24)` (`started/succeeded/failed/uncertain`), `started_at timestamptz` | `ended_at`, `retryable boolean`, `error_code varchar(100)`, `sanitized_error text`, `provider_request_id`, `provider_post_id`, `encrypted_upload_session bytea`, `uploaded_bytes bigint`, `worker_lease_token uuid` | Composite FK to Publications `(workspace_id,publication_id)` RESTRICT; `UNIQUE(workspace_id,publication_id,attempt_no)`; index `(workspace_id,publication_id,started_at DESC)`; CHECK attempt_no>=1, uploaded_bytes>=0. Append attempts; only completion/checkpoint fields may update during in-flight execution. |
 
 ### 3.11 AnalyticsDailyRecords (post-MVP ingestion)
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                            | Optional                                                                                      | Constraints / indexes / delete                                                                                                                                                                                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `publication_id uuid`, `local_date date`, `views bigint DEFAULT 0`, `likes bigint DEFAULT 0`, `comments bigint DEFAULT 0`, `source varchar(40)`, `fetched_at` | `shares bigint NULL`, `raw_provider_ref` (non-secret), `engagements_cached bigint` (optional) | Composite FK to Publications `(workspace_id,publication_id)` RESTRICT; `UNIQUE(workspace_id,publication_id,local_date)`; index `(workspace_id,local_date,publication_id)`; CHECK all counts >=0, shares NULL means **unavailable**, not zero. Application service only ingests confirmed successful Publications. |
 
 `local_date` is the **workspace-local day** (`Europe/Istanbul` default). Source counts are defined as **daily increments** for a given calendar day; if YouTube provides cumulative counters, ingestion must compute normalized increments or revise the contract explicitly before real integration. Existing frontend Mock Analytics must be reviewed for snapshot-versus-increment semantics before replacing fixtures. No analytics record may be fabricated from failed/scheduled publications.
 
 ### 3.12 OAuthStates — short-lived, one-time authorization attempts
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                                | Optional                                                           | Constraints / indexes / delete                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `id uuid PK`, `workspace_id uuid FK`, `actor_user_id uuid FK Users`, `provider varchar(20)`, `state_hash bytea`, `session_binding_hash bytea`, `redirect_path varchar(256)`, `expires_at`, `created_at` | `encrypted_pkce_verifier bytea`, `consumed_at`, `nonce_hash bytea` | `UNIQUE(state_hash)`; index `(expires_at)` for TTL cleanup; index `(workspace_id,actor_user_id,created_at DESC)`; `redirect_path` must be an allowlisted local path; bind the attempt to an initiating session; verifier is required if PKCE is used; Workspace/User RESTRICT; consume state atomically only once. |
 
 ### 3.13 IdempotencyKeys
 
-| Required | Optional | Constraints / indexes / delete |
-|---|---|---|
+| Required                                                                                                                                                                                             | Optional                                                 | Constraints / indexes / delete                                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `id uuid PK`, `workspace_id uuid FK`, `actor_user_id uuid FK Users`, `operation varchar(100)`, `key_hash bytea`, `request_hash bytea`, `state` (`in_progress/completed`), `created_at`, `expires_at` | `http_status int`, `response_json jsonb`, `completed_at` | `UNIQUE(workspace_id,actor_user_id,operation,key_hash)`; index `(expires_at)` for retention cleanup; FK Workspace/User RESTRICT; identical key/different request hash → 409; 24h minimum retention initially. |
 
 ## 4. Cross-workspace safety at database level
@@ -285,19 +285,19 @@ UNIQUE (workspace_id, post_id, social_account_id)
 
 Application authorization must additionally query `WHERE workspace_id = @resolvedWorkspaceId` and check active `WorkspaceMembers(user_id, workspace_id)` and role **before** every access; a foreign key does not authenticate the caller. Defense-in-depth PostgreSQL RLS may be evaluated later, but no claim is made that RLS is enabled in the MVP.
 
-**Tenant-escape tests:** create users A/B in workspaces W1/W2, enumerate `GET/PATCH/DELETE` by known foreign media/post/publication IDs, send wrong `X-Workspace-Id`, manipulate body IDs and try cross-workspace FKs; expect `403` for selecting an unauthorized workspace and `404` for missing/foreign resources within an authorized workspace. Worker queries must also always carry `workspace_id`.
+**Tenant-escape tests:** create users A/B in workspaces W1/W2, enumerate `GET/PATCH/DELETE` by known foreign media/post/publication IDs, send wrong `X-Workspace-Id`, manipulate body IDs and try cross-workspace FKs; expect `404` for an unavailable workspace on the Task 25.03 context selection endpoint (including an unauthorized workspace), and `404` for missing/foreign resources within an authorized workspace. Other role-based denials within an authorized workspace remain subject to their endpoint contracts. Worker queries must also always carry `workspace_id`.
 
 ## 5. Delete behavior and retention
 
-| Relationship | Delete policy | Rationale |
-|---|---|---|
-| Workspace → child rows | `RESTRICT`, workspace may be disabled; explicit purge service later | No accidental deletion of publication/credentials history |
-| Users → Workspaces/Members/Posts | `RESTRICT` until controlled account delete/anonymization workflow | Preserve authorship and audit semantics |
-| Posts → Contents/Publications | `RESTRICT` after publications exist; draft may be soft-deleted | Prevent dangling history |
-| SocialAccount → TokenCredentials/Publications | Soft disconnect, retain account record; secret revocation/erasure via explicit credential cleanup | Never cascade delete publication history |
-| MediaAsset → Posts/Publications | `RESTRICT` while referenced, soft-delete or retention cleanup when eligible | Published history must remain attributable |
-| Publication → Attempts/Analytics | `RESTRICT` (no cascade) | Preserve outcome evidence |
-| OAuthStates/IdempotencyKeys | TTL job deletes expired records, after verifying no active transaction | Bound storage and replay window |
+| Relationship                                  | Delete policy                                                                                     | Rationale                                                 |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Workspace → child rows                        | `RESTRICT`, workspace may be disabled; explicit purge service later                               | No accidental deletion of publication/credentials history |
+| Users → Workspaces/Members/Posts              | `RESTRICT` until controlled account delete/anonymization workflow                                 | Preserve authorship and audit semantics                   |
+| Posts → Contents/Publications                 | `RESTRICT` after publications exist; draft may be soft-deleted                                    | Prevent dangling history                                  |
+| SocialAccount → TokenCredentials/Publications | Soft disconnect, retain account record; secret revocation/erasure via explicit credential cleanup | Never cascade delete publication history                  |
+| MediaAsset → Posts/Publications               | `RESTRICT` while referenced, soft-delete or retention cleanup when eligible                       | Published history must remain attributable                |
+| Publication → Attempts/Analytics              | `RESTRICT` (no cascade)                                                                           | Preserve outcome evidence                                 |
+| OAuthStates/IdempotencyKeys                   | TTL job deletes expired records, after verifying no active transaction                            | Bound storage and replay window                           |
 
 Sensitive OAuth secret ciphertext may be shredded on disconnect while retaining non-sensitive account metadata. Document data retention and user-data deletion rules before production release.
 
@@ -321,3 +321,122 @@ Sensitive OAuth secret ciphertext may be shredded on disconnect while retaining 
 7. Revoke account credentials without deleting old Publications and audit attempts.
 
 **No SQL migrations, `DbContext`, or live DB were created during TASK #22.**
+
+## Workspace Context Persistence — Task 25.03
+
+Status: Proposed schema — migration pending.
+
+### AuthenticationSessions
+
+Provides authoritative server-side session state.
+
+| Column       | PostgreSQL Type | Constraint           |
+| ------------ | --------------- | -------------------- |
+| SessionId    | UUID            | Primary key          |
+| UserId       | UUID            | Required foreign key |
+| IssuedAtUtc  | TIMESTAMPTZ     | Required             |
+| ExpiresAtUtc | TIMESTAMPTZ     | Required             |
+| RevokedAtUtc | TIMESTAMPTZ     | Nullable             |
+
+Session expiration must be coordinated with authentication
+ticket renewal and the approved authentication policy.
+
+### WorkspaceContexts
+
+Stores the selected workspace for each authentication session.
+
+| Column         | PostgreSQL Type | Constraint                          |
+| -------------- | --------------- | ----------------------------------- |
+| SessionId      | UUID            | Primary key and session foreign key |
+| UserId         | UUID            | Required foreign key                |
+| WorkspaceId    | UUID            | Nullable workspace foreign key      |
+| ContextVersion | BIGINT          | Required, default 0                 |
+| IssuedAtUtc    | TIMESTAMPTZ     | Required                            |
+| ExpiresAtUtc   | TIMESTAMPTZ     | Required                            |
+| RetiredAtUtc   | TIMESTAMPTZ     | Nullable                            |
+
+### Relationships
+
+- User to AuthenticationSessions: one-to-many.
+- AuthenticationSession to WorkspaceContext: one-to-one.
+- Workspace to WorkspaceContexts: one-to-many.
+- Workspace selection is optional.
+
+### Constraints
+
+- ContextVersion must be in the inclusive range 0–9007199254740991
+  (2^53 − 1), matching the JSON numeric API and JavaScript safe integers.
+  `BIGINT` remains the storage type. Add a database check constraint in
+  the persistence task; version 0 represents the initial empty context.
+- Context ownership must match session ownership.
+- Enforce ownership using a composite session foreign key
+  or an equivalent database-enforced constraint.
+- A retired context cannot be reused.
+- Context expiration must not exceed session validity.
+- Clearing selection must preserve the context record.
+- Workspace deletion must not silently reset context versions.
+
+### Indexes
+
+- AuthenticationSessions.UserId
+- AuthenticationSessions.ExpiresAtUtc
+- WorkspaceContexts.UserId
+- WorkspaceContexts.WorkspaceId
+- WorkspaceContexts.ExpiresAtUtc
+
+### Atomic Update Strategy
+
+Conceptual SQL:
+
+```sql
+UPDATE "WorkspaceContexts"
+SET
+    "WorkspaceId" = @WorkspaceId,
+    "ContextVersion" = "ContextVersion" + 1
+WHERE
+    "SessionId" = @SessionId
+    AND "UserId" = @UserId
+    AND "ContextVersion" = @ExpectedVersion
+    AND "RetiredAtUtc" IS NULL
+    AND "ExpiresAtUtc" > CURRENT_TIMESTAMP;
+```
+
+This SQL illustrates version checking only. The production CAS update
+must additionally guard `ContextVersion < 9007199254740991` before an
+increment. A current-version no-op requires no increment. A required
+increment at the maximum must fail closed (internal error), not wrap or
+reset the version, and must not be misclassified as a stale version.
+
+The final implementation must additionally coordinate active
+session and membership validation within the transaction.
+
+A failed conditional update must be classified as an expired
+session, unavailable context or version conflict as appropriate.
+
+### Migration Status
+
+No database migration is introduced by Tasks 25.03.01 or 25.03.02.
+
+### Task 25.03.04 — Persistence Implementation
+
+The AuthenticationSessions and WorkspaceContexts entities and EF Core configurations have been introduced.
+
+The schema includes:
+
+- Session-scoped workspace context.
+- Composite session ownership foreign key.
+- Context version range constraints.
+- Initial context state constraint.
+- Expiration and retirement constraints.
+- Restricted foreign key deletion.
+- Session and workspace lookup indexes.
+
+Context creation is coordinated with authentication session creation through a single SaveChanges operation.
+
+Context mutations use a database transaction, ordered row locking and conditional version updates.
+
+Session expiration and context expiration are validated by the service. Cross-table expiration consistency is not enforced by a database check constraint.
+
+The AddWorkspaceContextPersistence migration must be generated and verified locally.
+
+Authentication cookie lifecycle integration remains pending.

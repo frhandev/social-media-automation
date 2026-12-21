@@ -152,6 +152,37 @@ namespace SocialFlow.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("SocialFlow.Domain.Authentication.AuthenticationSession", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuthenticationSessions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AuthenticationSessions_Expiration", "\"ExpiresAtUtc\" > \"IssuedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_AuthenticationSessions_Revocation", "\"RevokedAtUtc\" IS NULL OR \"RevokedAtUtc\" >= \"IssuedAtUtc\"");
+                        });
+                });
+
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -206,6 +237,54 @@ namespace SocialFlow.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Workspaces_TimeZone_NotBlank", "length(trim(timezone)) > 0");
 
                             t.HasCheckConstraint("CK_Workspaces_Version_Positive", "version >= 1");
+                        });
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Workspaces.WorkspaceContext", b =>
+                {
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ContextVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(0L);
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("IssuedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RetiredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SessionId");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("SessionId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("WorkspaceContexts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_WorkspaceContexts_Expiration", "\"ExpiresAtUtc\" > \"IssuedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_WorkspaceContexts_InitialState", "\"ContextVersion\" <> 0 OR \"WorkspaceId\" IS NULL");
+
+                            t.HasCheckConstraint("CK_WorkspaceContexts_Retirement", "\"RetiredAtUtc\" IS NULL OR \"RetiredAtUtc\" >= \"IssuedAtUtc\"");
+
+                            t.HasCheckConstraint("CK_WorkspaceContexts_Version", "\"ContextVersion\" BETWEEN 0 AND 9007199254740991");
                         });
                 });
 
@@ -365,6 +444,15 @@ namespace SocialFlow.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SocialFlow.Domain.Authentication.AuthenticationSession", b =>
+                {
+                    b.HasOne("SocialFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>
                 {
                     b.HasOne("SocialFlow.Infrastructure.Identity.ApplicationUser", null)
@@ -372,6 +460,25 @@ namespace SocialFlow.Infrastructure.Migrations
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Workspaces.WorkspaceContext", b =>
+                {
+                    b.HasOne("SocialFlow.Domain.Workspaces.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SocialFlow.Domain.Authentication.AuthenticationSession", "Session")
+                        .WithOne()
+                        .HasForeignKey("SocialFlow.Domain.Workspaces.WorkspaceContext", "SessionId", "UserId")
+                        .HasPrincipalKey("SocialFlow.Domain.Authentication.AuthenticationSession", "SessionId", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
+
+                    b.Navigation("Workspace");
                 });
 
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.WorkspaceMember", b =>

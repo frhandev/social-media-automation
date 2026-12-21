@@ -8,6 +8,10 @@ const workspaceEndpoint = "/api/v1/workspaces";
 
 const workspaceRoute = "**/api/v1/workspaces";
 
+const contextEndpoint = "/api/v1/workspaces/context";
+
+const contextRoute = "**/api/v1/workspaces/context";
+
 let cookies;
 
 let workspaceName;
@@ -120,11 +124,14 @@ async function verifyUnknownOutcome(page) {
 
   await expect(timeZoneInput(page)).toBeDisabled();
 
-  await expect(
-    page.getByRole("button", {
-      name: "Check workspace access",
-    }),
-  ).toBeVisible();
+  const recoveryLink = page.getByRole("link", {
+    name: "Check existing workspaces",
+    exact: true,
+  });
+
+  await expect(recoveryLink).toBeVisible();
+
+  await expect(recoveryLink).toHaveAttribute("href", "/workspaces");
 }
 
 // --------------------------------------------------
@@ -217,7 +224,9 @@ test.beforeEach(async ({ context }) => {
 // E2E-01 — Real workspace onboarding
 // --------------------------------------------------
 
-test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
+test("E2E-01: real creation selects workspace and restores context", async ({
+  page,
+}) => {
   await page.goto("/dashboard");
 
   await expect(page).toHaveURL(`${origin}/workspaces/new`);
@@ -233,9 +242,21 @@ test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
 
   await expect(timeZoneInput(page)).toHaveValue("Europe/Istanbul");
 
+  // Read initial workspace context.
+
+  const initialResponse = await page.request.get(contextEndpoint);
+
+  expect(initialResponse.status()).toBe(200);
+
+  const initialContext = await initialResponse.json();
+
+  expect(initialContext.activeWorkspace).toBeNull();
+
+  // Create a real workspace.
+
   await fillForm(page, workspaceName);
 
-  const responsePromise = page.waitForResponse(
+  const creationPromise = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === workspaceEndpoint &&
       response.request().method() === "POST",
@@ -243,11 +264,11 @@ test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
 
   await submitButton(page).click();
 
-  const response = await responsePromise;
+  const creationResponse = await creationPromise;
 
-  expect(response.status()).toBe(201);
+  expect(creationResponse.status()).toBe(201);
 
-  const created = await response.json();
+  const created = await creationResponse.json();
 
   expect(created).toMatchObject({
     name: workspaceName,
@@ -265,13 +286,7 @@ test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
     }),
   ).toBeVisible();
 
-  await expect(
-    page.getByText(workspaceName, {
-      exact: true,
-    }),
-  ).toBeVisible();
-
-  // Real backend membership verification.
+  // Verify real backend membership.
 
   const status = await page.request.get("/api/v1/workspaces/status");
 
@@ -281,11 +296,44 @@ test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
     hasWorkspace: true,
   });
 
-  await page
-    .getByRole("button", {
-      name: "Continue to dashboard",
-    })
-    .click();
+  // Select the newly created workspace.
+
+  const continueButton = page.getByRole("button", {
+    name: "Continue to dashboard",
+    exact: true,
+  });
+
+  await expect(continueButton).toBeEnabled();
+
+  const selectionPromise = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === contextEndpoint &&
+      response.request().method() === "PUT",
+  );
+
+  await continueButton.click();
+
+  const selectionResponse = await selectionPromise;
+
+  expect(selectionResponse.status()).toBe(200);
+
+  expect(selectionResponse.request().postDataJSON()).toEqual({
+    workspaceId: created.id,
+  });
+
+  const selectedContext = await selectionResponse.json();
+
+  expect(selectedContext).toMatchObject({
+    contextVersion: initialContext.contextVersion + 1,
+
+    activeWorkspace: {
+      id: created.id,
+      name: workspaceName,
+      role: "owner",
+    },
+  });
+
+  // Navigation must follow successful selection.
 
   await expect(page).toHaveURL(`${origin}/dashboard`);
 
@@ -295,17 +343,26 @@ test("E2E-01: real creation unlocks dashboard access", async ({ page }) => {
     }),
   ).toBeVisible();
 
-  // Membership must remain valid after reload.
+  const workspaceButton = page.locator("aside").getByRole("button", {
+    name: workspaceName,
+    exact: true,
+  });
+
+  await expect(workspaceButton).toBeVisible();
+
+  // Verify persisted context after reload.
 
   await page.reload();
 
   await expect(page).toHaveURL(`${origin}/dashboard`);
 
-  await expect(
-    page.getByRole("heading", {
-      name: "Upcoming content",
-    }),
-  ).toBeVisible();
+  await expect(workspaceButton).toBeVisible();
+
+  const restoredResponse = await page.request.get(contextEndpoint);
+
+  expect(restoredResponse.status()).toBe(200);
+
+  expect(await restoredResponse.json()).toEqual(selectedContext);
 });
 
 // --------------------------------------------------
@@ -626,4 +683,169 @@ test("E2E-07: request timeout locks uncertain creation", async ({ page }) => {
   } finally {
     release();
   }
+});
+
+// --------------------------------------------------
+// E2E-08 — Selection failure and recovery
+// --------------------------------------------------
+
+test("E2E-08: failed selection retries without duplicate creation", async ({
+  page,
+}) => {
+  let posts = 0;
+
+  let puts = 0;
+
+  let rejectSelection = true;
+
+  const name = `Recovery Workspace ${randomUUID()}`;
+
+  // Count real workspace creation requests.
+
+  await page.route(workspaceRoute, async (route) => {
+    if (route.request().method() === "POST") {
+      posts++;
+    }
+
+    await route.continue();
+  });
+
+  // Reject the first selection request only.
+
+  await page.route(contextRoute, async (route) => {
+    if (route.request().method() !== "PUT") {
+      await route.continue();
+
+      return;
+    }
+
+    puts++;
+
+    if (rejectSelection) {
+      await mockProblem(route, 409, "HTTP_ERROR");
+
+      return;
+    }
+
+    await route.continue();
+  });
+
+  // Create a real workspace.
+
+  await openCreationForm(page);
+
+  await fillForm(page, name);
+
+  const creationPromise = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === workspaceEndpoint &&
+      response.request().method() === "POST",
+  );
+
+  await submitButton(page).click();
+
+  const creationResponse = await creationPromise;
+
+  expect(creationResponse.status()).toBe(201);
+
+  const created = await creationResponse.json();
+
+  const successHeading = page.getByRole("heading", {
+    name: "You're all set.",
+    exact: true,
+  });
+
+  await expect(successHeading).toBeVisible();
+
+  // First selection attempt fails.
+
+  const continueButton = page.getByRole("button", {
+    name: "Continue to dashboard",
+    exact: true,
+  });
+
+  await expect(continueButton).toBeEnabled();
+
+  const conflictPromise = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === contextEndpoint &&
+      response.request().method() === "PUT",
+  );
+
+  await continueButton.click();
+
+  const conflictResponse = await conflictPromise;
+
+  expect(conflictResponse.status()).toBe(409);
+
+  await expect(
+    page.getByText(
+      "Your workspace was created, but it could not be selected. Please try again.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
+  await expect(successHeading).toBeVisible();
+
+  await expect(page).toHaveURL(`${origin}/workspaces/new`);
+
+  expect(posts).toBe(1);
+
+  expect(puts).toBe(1);
+
+  // Allow the next selection to reach the backend.
+
+  rejectSelection = false;
+
+  const retryButton = page.getByRole("button", {
+    name: "Retry workspace selection",
+    exact: true,
+  });
+
+  await expect(retryButton).toBeEnabled();
+
+  const retryPromise = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === contextEndpoint &&
+      response.request().method() === "PUT",
+  );
+
+  await retryButton.click();
+
+  const retryResponse = await retryPromise;
+
+  expect(retryResponse.status()).toBe(200);
+
+  expect(retryResponse.request().postDataJSON()).toEqual({
+    workspaceId: created.id,
+  });
+
+  await expect(page).toHaveURL(`${origin}/dashboard`);
+
+  await expect(
+    page.locator("aside").getByRole("button", {
+      name,
+      exact: true,
+    }),
+  ).toBeVisible();
+
+  // Confirm authoritative backend state.
+
+  const contextResponse = await page.request.get(contextEndpoint);
+
+  expect(contextResponse.status()).toBe(200);
+
+  expect(await contextResponse.json()).toMatchObject({
+    activeWorkspace: {
+      id: created.id,
+      name,
+      role: "owner",
+    },
+  });
+
+  // Exactly one creation and two selection attempts.
+
+  expect(posts).toBe(1);
+
+  expect(puts).toBe(2);
 });

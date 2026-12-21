@@ -13,12 +13,13 @@
     "test:auth-session": "tsc -p tsconfig.auth-session-tests.json && node --test tests/auth-session.test.mjs",
     "test:auth-routes": "tsc -p tsconfig.auth-route-tests.json && node --test tests/auth-route.test.mjs",
     "test:auth-smoke": "node scripts/auth-route-smoke.mjs",
-    "test:workspaces": "tsc -p tsconfig.workspace-tests.json && node --test tests/workspace-api.test.mjs tests/workspace-listing-api.test.mjs",
+    "test:workspaces": "tsc -p tsconfig.workspace-tests.json && node --test tests/workspace-api.test.mjs tests/workspace-listing-api.test.mjs tests/workspace-context-api.test.mjs",
     "test:workspace-forms": "tsc -p tsconfig.workspace-form-tests.json && node --test tests/workspace-form.test.mjs tests/workspace-submission.test.mjs",
     "test:workspace-onboarding": "tsc -p tsconfig.workspace-onboarding-tests.json && node --test tests/workspace-onboarding.test.mjs",
     "test:workspace-e2e": "playwright test",
-    "test:workspace-unit": "npm run test:workspaces && npm run test:workspace-forms && npm run test:workspace-onboarding && npm run test:workspace-listing-ui",
-    "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs tests/workspace-listing-integration.test.mjs"
+    "test:workspace-unit": "npm run test:workspaces && npm run test:workspace-forms && npm run test:workspace-onboarding && npm run test:workspace-listing-ui && npm run test:workspace-context",
+    "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs tests/workspace-listing-integration.test.mjs",
+    "test:workspace-context": "tsc -p tsconfig.workspace-context-tests.json && node --test tests/workspace-context-store.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

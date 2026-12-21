@@ -145,16 +145,19 @@ The system should be capable of:
 Examples include:
 
 **YouTube**
+
 - Title
 - Description
 - Tags
 
 **TikTok**
+
 - Hook
 - Caption
 - Hashtags
 
 **Instagram**
+
 - Caption
 - Call to action
 - Hashtags
@@ -286,3 +289,46 @@ The project will be considered successful when the following conditions are sati
 21. Project architecture, important decisions, API integrations, security measures, testing results, and encountered problems are documented sufficiently for the graduation report.
 
 The primary measure of success is not the total number of implemented features, but whether the core publishing workflow is reliable, secure, understandable, testable, and demonstrable from end to end.
+
+## Workspace Context Requirements — Task 25.03
+
+Status: Planned.
+
+### Functional Requirements
+
+| ID       | Requirement                                     |
+| -------- | ----------------------------------------------- |
+| WC-FR-01 | Select an available workspace                   |
+| WC-FR-02 | Switch between available workspaces             |
+| WC-FR-03 | Clear active workspace selection                |
+| WC-FR-04 | Restore selection after page reload             |
+| WC-FR-05 | Maintain independent session contexts           |
+| WC-FR-06 | Synchronize context changes across tabs         |
+| WC-FR-07 | Redirect users without selection                |
+| WC-FR-08 | Support onboarding for users without workspaces |
+| WC-FR-09 | Reject unauthorized workspace selection         |
+| WC-FR-10 | Handle revoked workspace membership             |
+| WC-FR-11 | Detect concurrent context changes               |
+| WC-FR-12 | Revoke context during logout                    |
+
+### Non-Functional Requirements
+
+| ID        | Requirement                                |
+| --------- | ------------------------------------------ |
+| WC-NFR-01 | Server-authoritative context               |
+| WC-NFR-02 | Atomic context mutations                   |
+| WC-NFR-03 | No cross-workspace data leakage            |
+| WC-NFR-04 | Consistent API error responses             |
+| WC-NFR-05 | Accessible loading and error states        |
+| WC-NFR-06 | No sensitive response caching              |
+| WC-NFR-07 | Automated regression coverage              |
+| WC-NFR-08 | Compatibility with existing authentication |
+
+### Constraints
+
+- Use the existing ASP.NET Core and Next.js architecture.
+- Persist authoritative context in PostgreSQL.
+- Use existing authentication and CSRF conventions.
+- Avoid paid infrastructure dependencies.
+- Do not introduce unnecessary distributed caching.
+- Preserve existing workspace creation and listing behavior.

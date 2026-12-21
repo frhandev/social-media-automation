@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
 using SocialFlow.Infrastructure.Persistence;
 
 namespace SocialFlow.Infrastructure.Identity;
@@ -49,6 +50,41 @@ public static class IdentityConfiguration
             .AddTokenProvider<EmailConfirmationTokenProvider>(
                 EmailConfirmationTokenOptions.ProviderName);
 
+        services.AddHttpContextAccessor();
+
+        services.AddScoped<SessionCookieEvents>();
+
+        services.Configure<SecurityStampValidatorOptions>(
+            options =>
+            {
+                options.OnRefreshingPrincipal = context =>
+                {
+                    var sessionClaim = context.CurrentPrincipal?
+                        .FindFirst(
+                            SessionClaims.SessionIdClaimType);
+
+                    if (sessionClaim is not null &&
+                        context.NewPrincipal?.Identity
+                            is ClaimsIdentity identity)
+                    {
+                        foreach (var existing in identity
+                            .FindAll(SessionClaims.SessionIdClaimType)
+                            .ToArray())
+                        {
+                            identity.RemoveClaim(existing);
+                        }
+
+                        identity.AddClaim(
+                            new Claim(
+                                SessionClaims.SessionIdClaimType,
+                                sessionClaim.Value));
+                    }
+
+                    return Task.CompletedTask;
+                };
+            });
+
+
         services.ConfigureApplicationCookie(options =>
         {
             options.Cookie.Name = isDevelopment
@@ -71,25 +107,7 @@ public static class IdentityConfiguration
 
             options.SlidingExpiration = true;
 
-            options.Events.OnRedirectToLogin = context =>
-            {
-                context.Response.Headers.Remove("Location");
-
-                context.Response.StatusCode =
-                    StatusCodes.Status401Unauthorized;
-
-                return Task.CompletedTask;
-            };
-
-            options.Events.OnRedirectToAccessDenied = context =>
-            {
-                context.Response.Headers.Remove("Location");
-
-                context.Response.StatusCode =
-                    StatusCodes.Status403Forbidden;
-
-                return Task.CompletedTask;
-            };
+            options.EventsType = typeof(SessionCookieEvents);
         });
 
         return services;

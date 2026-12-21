@@ -30,6 +30,11 @@ import type {
 
 import WorkspaceCard from "./WorkspaceCard";
 
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useWorkspace } from "@/context/WorkspaceContext";
+import { useSessionOperation } from "@/hooks/useSessionOperation";
+
 type Props = {
   state: ListingState;
   request: ListingRequest;
@@ -45,6 +50,52 @@ export default function WorkspaceListingView({
   onPageSizeChange,
   onRetry,
 }: Props) {
+  const router = useRouter();
+
+  const { begin } = useSessionOperation();
+
+  const {
+    state: contextState,
+    activeWorkspace,
+    pending,
+    error: contextError,
+    select,
+    refresh,
+  } = useWorkspace();
+
+  const [selectingId, setSelectingId] = useState<string | null>(null);
+
+  const selectionLock = useRef(false);
+
+  const selectionDisabled =
+    contextState.status !== "ready" || pending || selectingId !== null;
+
+  async function handleSelectWorkspace(workspaceId: string) {
+    if (selectionDisabled || selectionLock.current) {
+      return;
+    }
+
+    const isCurrent = begin();
+
+    if (!isCurrent) {
+      return;
+    }
+
+    selectionLock.current = true;
+    setSelectingId(workspaceId);
+
+    try {
+      const selected = await select(workspaceId);
+
+      if (selected && isCurrent()) {
+        router.push("/dashboard");
+      }
+    } finally {
+      selectionLock.current = false;
+      setSelectingId(null);
+    }
+  }
+
   const response = state.kind === "success" ? state.response : null;
 
   const pagination = response ? getWorkspacePaginationState(response) : null;
@@ -69,15 +120,23 @@ export default function WorkspaceListingView({
       <PageHeader
         eyebrow="Workspace management"
         title="Your workspaces."
-        description="Browse the workspaces you belong to."
+        description="Select a workspace to continue managing your content."
         action={
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="outline" size="lg" asChild>
-              <Link href="/dashboard" prefetch={false}>
+            {activeWorkspace && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={selectionDisabled}
+                onClick={() => {
+                  void handleSelectWorkspace(activeWorkspace.id);
+                }}
+              >
                 <ArrowLeft aria-hidden="true" />
                 Dashboard
-              </Link>
-            </Button>
+              </Button>
+            )}
             <Button variant="brutal" size="lg" asChild>
               <Link href="/workspaces/new" prefetch={false}>
                 <Plus aria-hidden="true" />
@@ -134,6 +193,42 @@ export default function WorkspaceListingView({
           </fieldset>
         </div>
 
+        {contextState.status === "loading" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Checking workspace context...
+          </p>
+        )}
+
+        {(contextError || contextState.status === "error") && (
+          <div
+            role="alert"
+            className="space-y-3 rounded-lg border border-destructive bg-card p-4"
+          >
+            <div className="flex items-start gap-3">
+              <TriangleAlert
+                className="mt-0.5 size-5 shrink-0 text-destructive"
+                aria-hidden="true"
+              />
+
+              <p className="text-sm text-foreground">
+                {contextError ??
+                  "Unable to load workspace context. Please try again."}
+              </p>
+            </div>
+
+            {contextState.status === "error" && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={pending}
+                onClick={() => void refresh()}
+              >
+                Retry workspace context
+              </Button>
+            )}
+          </div>
+        )}
+
         <div aria-busy={state.kind === "loading"}>
           {state.kind === "loading" && (
             <div
@@ -187,7 +282,18 @@ export default function WorkspaceListingView({
             >
               {response.items.map((workspace) => (
                 <li key={workspace.id} className="min-w-0">
-                  <WorkspaceCard workspace={workspace} />
+                  <WorkspaceCard
+                    workspace={workspace}
+                    active={
+                      activeWorkspace?.id.toLowerCase() ===
+                      workspace.id.toLowerCase()
+                    }
+                    pending={selectingId === workspace.id}
+                    disabled={selectionDisabled}
+                    onSelect={(workspaceId) => {
+                      void handleSelectWorkspace(workspaceId);
+                    }}
+                  />
                 </li>
               ))}
             </ul>

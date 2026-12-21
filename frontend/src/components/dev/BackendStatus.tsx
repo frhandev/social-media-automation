@@ -78,9 +78,9 @@ export default function BackendStatus() {
   return (
     <div
       role="status"
-      className="fixed bottom-4 right-4 z-50 flex
-        items-center gap-3 rounded-xl border
-        border-border bg-background px-4 py-3 shadow-lg"
+      className="pointer-events-none fixed bottom-4 right-4 z-50 flex
+    items-center gap-3 rounded-xl border
+    border-border bg-background px-4 py-3 shadow-lg"
     >
       <span
         aria-hidden="true"
