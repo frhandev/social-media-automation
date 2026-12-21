@@ -150,6 +150,9 @@ Frontend-first development, incremental backend implementation and real frontend
 - Server-side and client-side route protection.
 - Workspace-scoped UI state isolation.
 - Context recovery and concurrency handling.
+- Workspace settings with owner-only name and time zone
+  updates, optimistic concurrency protection, and
+  synchronized workspace context.
 
 Consolidated local verification for Tasks 25.03.11–25.03.15 was reported successful. Final regression and repository approval remain subject to Tasks 25.03.16–25.03.20.
 

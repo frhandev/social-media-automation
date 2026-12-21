@@ -1855,30 +1855,23 @@ Workspace listing, creation and protected application routes expose explicit con
 
 Context recovery does not repeat workspace creation or selection automatically.
 
-## Workspace Settings API Integration — Task 25.04.01
+## Workspace Settings
 
-The typed workspace API client supports:
+The Workspace Settings section loads the active workspace
+through the authenticated Workspace Settings API.
 
-- getWorkspaceSettings(workspaceId, signal)
-- updateWorkspaceSettings(workspaceId, request,
-  expectedVersion, signal)
+Owners can update the workspace name and IANA time zone.
+Administrators and members have read-only access.
 
-Both operations use the shared same-origin API client.
+The form supports:
 
-Updates obtain the existing CSRF token and send the
-workspace identifier and If-Match revision header.
+- Loading and error states.
+- Client-side validation.
+- Partial updates.
+- Duplicate submission prevention.
+- Explicit conflict recovery.
+- Session-aware request cancellation.
+- Workspace context synchronization.
 
-Responses are validated against the requested workspace.
-Update responses must contain the Owner role and an
-expected workspace revision.
-
-Cancellation is supported through AbortSignal.
-Failed mutations are not retried automatically.
-
-The existing Settings UI remains a frontend preview
-until Task 25.04.02.
-
-The next package will implement the actual settings form,
-role-aware controls, loading and error states, conflict
-recovery, session/context-scoped stale response protection
-and Workspace Context/Switcher synchronization.
+The workspace switcher displays the authoritative active
+workspace name from the shared workspace context.

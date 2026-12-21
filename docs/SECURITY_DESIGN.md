@@ -1316,3 +1316,21 @@ boundaries.
 These controls apply to workspace settings only and
 do not establish authorization for future media, posts
 or publishing resources.
+
+## Workspace Settings UI Security
+
+Workspace settings are scoped to the active authenticated
+workspace context.
+
+The frontend exposes editing controls only to owners.
+Backend authorization remains the authoritative security
+boundary.
+
+Settings mutations require CSRF protection, a matching
+workspace identifier, and a valid If-Match revision.
+
+Stale or unconfirmed mutations require explicit reload.
+The frontend does not automatically retry mutations.
+
+Workspace settings changes do not increment the workspace
+selection context version.

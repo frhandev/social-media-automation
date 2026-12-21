@@ -45,8 +45,6 @@ export default function WorkspaceCreationForm({ serverUserId }: Props) {
 
   const { begin } = useSessionOperation();
 
-  const authStore = useAuthStore();
-
   const router = useRouter();
 
   const {

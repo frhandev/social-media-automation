@@ -11,5 +11,9 @@
     "outDir": "build/workspace-form-tests",
     "noEmitOnError": true
   },
-  "include": ["src/lib/workspace-form.ts", "src/lib/workspace-submission.ts"]
+  "include": [
+    "src/lib/workspace-form.ts",
+    "src/lib/workspace-submission.ts",
+    "src/lib/workspace-settings-form.ts"
+  ]
 }

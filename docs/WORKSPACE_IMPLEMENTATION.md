@@ -3660,3 +3660,27 @@ React subtree isolation does not clear external caches or automatically cancel e
 Routine authentication revalidation may invalidate the workspace switcher list and require reopening it.
 
 A new authenticated session must establish its own workspace context.
+
+## Task 25.04.02 — Workspace Settings Frontend
+
+### Implementation Scope
+
+- Real workspace settings data.
+- Owner-only editing controls.
+- Name and time zone validation.
+- Partial PATCH integration.
+- Workspace context synchronization.
+- Workspace switcher name synchronization.
+- Explicit optimistic concurrency recovery.
+- Automated and manual acceptance tests.
+
+### Verification
+
+Verification remains pending until local automated
+tests and manual acceptance tests are completed.
+
+### Scope Exclusions
+
+Workspace invitations, member management, billing,
+custom roles, deletion, and audit logs remain outside
+the current MVP scope.
