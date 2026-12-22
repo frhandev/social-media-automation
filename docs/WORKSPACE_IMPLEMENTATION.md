@@ -56,12 +56,12 @@ and confirms the corresponding local checks.
 
 **Implementation baseline:** `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1`
 
-| Task Range        | Status                                             |
-| ----------------- | -------------------------------------------------- |
-| 25.03.01–25.03.05 | Implemented and verified locally                   |
-| 25.03.06–25.03.10 | Implemented, verified locally and pushed           |
-| 25.03.11–25.03.15 | Implemented, verified locally and pushed           |
-| 25.03.16–25.03.20 | Merged into main via PR #21                         |
+| Task Range        | Status                                   |
+| ----------------- | ---------------------------------------- |
+| 25.03.01–25.03.05 | Implemented and verified locally         |
+| 25.03.06–25.03.10 | Implemented, verified locally and pushed |
+| 25.03.11–25.03.15 | Implemented, verified locally and pushed |
+| 25.03.16–25.03.20 | Merged into main via PR #21              |
 
 This section supersedes historical pending implementation, commit and push statuses for Tasks 25.03.01–25.03.15.
 
@@ -3705,3 +3705,4 @@ No database migration, dependency change or new authorization policy is required
 - TypeScript, ESLint, production build and backend regression: passed.
 
 Results are developer-confirmed local results; independent CI and merge approval are not claimed.
+

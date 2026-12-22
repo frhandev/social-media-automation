@@ -1,5 +1,52 @@
 # SocialFlow AI — REST API Contracts v1
 
+## Implemented Media API — Task 26
+
+This section supersedes the earlier proposed media
+endpoint catalog and MediaResponse schema.
+
+| Method | Endpoint | Access | Success |
+| --- | --- | --- | --- |
+| GET | /api/v1/media | Active member | 200 |
+| POST | /api/v1/media | Owner + CSRF | 201 |
+| GET | /api/v1/media/{id} | Active member | 200 |
+| GET | /api/v1/media/{id}/content | Active member | 200 / 206 |
+| DELETE | /api/v1/media/{id} | Owner + CSRF | 204 |
+
+Authentication and X-Workspace-Id are required.
+Upload and deletion require X-CSRF-TOKEN.
+
+Upload uses multipart/form-data with exactly one
+nonempty file field named file.
+
+MediaResponse fields:
+
+- id
+- workspaceId
+- originalFileName
+- mediaType: image or video
+- mimeType
+- sizeBytes
+- createdAtUtc
+- updatedAtUtc
+
+Listing uses page and pageSize, optional type and search.
+Default page: 1. Default page size: 20. Maximum: 100.
+
+Ordering: createdAtUtc DESC, id DESC.
+
+The list uses PagedResponse with items, page, pageSize,
+totalItems and totalPages.
+
+Applicable failure responses include 400, 401, 403,
+404, 413, 415, 416 and 429.
+
+The private content endpoint replaces download-url.
+Storage paths and storage keys are not exposed.
+Post attachment contracts remain outside this milestone.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Workspace Settings — Task 25.04.01
 
 The workspace settings backend and typed frontend API

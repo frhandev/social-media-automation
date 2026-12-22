@@ -1,5 +1,30 @@
 # SocialFlow AI — Backend Architecture
 
+## Implemented Media Architecture — Task 26
+
+MediaController exposes the workspace-scoped API.
+
+The Application layer defines media contracts,
+validation and storage/service interfaces.
+
+The Infrastructure layer implements LocalMediaStorage,
+MediaUploadService, MediaResourceService and
+MediaWorkspaceAccess.
+
+The Domain layer contains MediaAsset and MediaType.
+
+PostgreSQL stores media metadata, while private local
+filesystem storage contains the actual bytes.
+
+The existing authentication, antiforgery, workspace
+context and authorization architecture is reused.
+
+Cloud object storage, asynchronous media processing,
+transcoding and thumbnail generation are not required
+by the current MVP.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Workspace Settings Backend — Task 25.04.01
 
 WorkspaceSettingsController exposes the authenticated

@@ -1,5 +1,39 @@
 # SocialFlow AI — PostgreSQL / EF Core Database Design
 
+## Implemented Media Schema — Task 26
+
+Migration: 20261222132154_AddMediaFoundation.
+
+The MediaAssets table contains:
+
+- id
+- workspace_id
+- created_by_user_id
+- original_filename
+- storage_key
+- media_type
+- mime_type
+- size_bytes
+- created_at
+- updated_at
+
+PostgreSQL stores metadata only.
+
+Storage keys are unique and generated from workspace
+and media identifiers.
+
+The schema uses a workspace/id alternate key,
+restrictive foreign keys and a workspace/creation/id
+listing index.
+
+Size must be positive and no greater than 100 MiB.
+
+The earlier media schema proposal is historical.
+Processing status, dimensions, duration, versioning
+and post attachment references are not implemented.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Implemented physical schema — Tasks 25.01–25.02
 
 The running development database uses PostgreSQL 18. Identity and the following two workspace tables are implemented; later logical entities in this document are not migrated yet.

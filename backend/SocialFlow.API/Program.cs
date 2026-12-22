@@ -1,14 +1,14 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using SocialFlow.API.ErrorHandling;
-using SocialFlow.Application;
-using SocialFlow.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
-using SocialFlow.API.Configuration;
-using SocialFlow.Infrastructure.Email;
 using SocialFlow.API.Authentication;
+using SocialFlow.API.Configuration;
+using SocialFlow.API.ErrorHandling;
+using SocialFlow.Application;
 using SocialFlow.Application.Authentication;
+using SocialFlow.Infrastructure.DependencyInjection;
+using SocialFlow.Infrastructure.Email;
 using SocialFlow.Infrastructure.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -38,26 +38,24 @@ builder.Services.AddProblemDetails(options =>
 
         if (!problem.Extensions.ContainsKey("traceId"))
         {
-            problem.Extensions["traceId"] = Activity.Current?.Id ?? context.HttpContext.TraceIdentifier;
+            problem.Extensions["traceId"] = Activity.Current?.Id
+                ?? context.HttpContext.TraceIdentifier;
         }
 
         if (!problem.Extensions.ContainsKey("code"))
         {
-            var status =
-                problem.Status
-                ?? context.HttpContext.Response.StatusCode;
-
+            var status = problem.Status ?? context.HttpContext.Response.StatusCode;
 
             problem.Extensions["code"] = status switch
             {
-                StatusCodes.Status400BadRequest
-                    when problem is ValidationProblemDetails => "VALIDATION_FAILED",
+                StatusCodes.Status400BadRequest when problem is ValidationProblemDetails =>
+                    "VALIDATION_FAILED",
                 StatusCodes.Status400BadRequest => "BAD_REQUEST",
                 StatusCodes.Status401Unauthorized => "UNAUTHORIZED",
                 StatusCodes.Status403Forbidden => "FORBIDDEN",
                 StatusCodes.Status404NotFound => "NOT_FOUND",
                 StatusCodes.Status500InternalServerError => "INTERNAL_ERROR",
-                _ => "HTTP_ERROR"
+                _ => "HTTP_ERROR",
             };
         }
     };
@@ -68,13 +66,10 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddAuthorization();
 builder.Services.AddControllersWithViews(options =>
 {
-    options.Filters.Add(
-     new AutoValidateAntiforgeryTokenAttribute()
-    );
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
 
     options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
 });
-
 
 builder.Services.AddAntiforgery(options =>
 {
@@ -87,8 +82,7 @@ builder.Services.AddAntiforgery(options =>
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Strict;
 
-    options.Cookie.SecurePolicy =
-        builder.Environment.IsDevelopment()
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
         ? CookieSecurePolicy.SameAsRequest
         : CookieSecurePolicy.Always;
 
@@ -110,28 +104,35 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api/v1/auth")
-        || context.Request.Path.StartsWithSegments("/api/v1/workspaces"))
+app.Use(
+    async (context, next) =>
     {
-        context.Response.OnStarting(() =>
+        if (
+            context.Request.Path.StartsWithSegments("/api/v1/auth")
+            || context.Request.Path.StartsWithSegments("/api/v1/workspaces")
+            || context.Request.Path.StartsWithSegments("/api/v1/media")
+        )
         {
-            context.Response.Headers["Cache-Control"] = "no-store";
-
-            if (context.Response.StatusCode
-                is StatusCodes.Status401Unauthorized
-                or StatusCodes.Status403Forbidden)
+            context.Response.OnStarting(() =>
             {
-                context.Response.Headers.Remove("Location");
-            }
+                context.Response.Headers["Cache-Control"] = "no-store";
 
-            return Task.CompletedTask;
-        });
+                if (
+                    context.Response.StatusCode
+                    is StatusCodes.Status401Unauthorized
+                        or StatusCodes.Status403Forbidden
+                )
+                {
+                    context.Response.Headers.Remove("Location");
+                }
+
+                return Task.CompletedTask;
+            });
+        }
+
+        await next(context);
     }
-
-    await next(context);
-});
+);
 
 app.UseAuthentication();
 
@@ -139,24 +140,18 @@ app.UseRateLimiter();
 
 app.UseAuthorization();
 
-app.MapHealthChecks("/api/v1/health/live",
-    new HealthCheckOptions
-    {
-        Predicate = _ => false
-    });
+app.MapHealthChecks("/api/v1/health/live", new HealthCheckOptions { Predicate = _ => false });
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapHealthChecks("/api/v1/health/ready",
-        new HealthCheckOptions
-        {
-            Predicate = check => check.Tags.Contains("ready"),
-        });
+    app.MapHealthChecks(
+        "/api/v1/health/ready",
+        new HealthCheckOptions { Predicate = check => check.Tags.Contains("ready") }
+    );
 }
 
 app.MapControllers();
 
 app.Run();
-
 
 public partial class Program { }

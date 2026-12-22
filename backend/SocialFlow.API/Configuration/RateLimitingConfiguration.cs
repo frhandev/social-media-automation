@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
+using SocialFlow.Infrastructure.Identity;
 
 namespace SocialFlow.API.Configuration;
 
@@ -12,142 +13,122 @@ public static class RateLimitingConfiguration
 
     public const string RegisterPolicy = "auth-register";
 
-    public const string ForgotPasswordPolicy =
-        "auth-forgot-password";
+    public const string ForgotPasswordPolicy = "auth-forgot-password";
 
-    public const string ResetPasswordPolicy =
-        "auth-reset-password";
+    public const string ResetPasswordPolicy = "auth-reset-password";
 
-    public const string ConfirmEmailPolicy =
-        "auth-confirm-email";
+    public const string ConfirmEmailPolicy = "auth-confirm-email";
 
-    public const string ResendConfirmationPolicy =
-        "auth-resend-confirmation";
+    public const string ResendConfirmationPolicy = "auth-resend-confirmation";
 
-    public static IServiceCollection AddSocialFlowRateLimiting(
-        this IServiceCollection services)
+    public const string MediaUploadPolicy = "media-upload";
+
+    public static IServiceCollection AddSocialFlowRateLimiting(this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
         {
-            options.RejectionStatusCode =
-                StatusCodes.Status429TooManyRequests;
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
             options.AddPolicy(LoginPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    GetPartitionKey(context),
-                    _ => CreateOptions(
-                        10,
-                        TimeSpan.FromMinutes(1))));
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(10, TimeSpan.FromMinutes(1))
+                )
+            );
 
             options.AddPolicy(RegisterPolicy, context =>
-                RateLimitPartition.GetFixedWindowLimiter(
-                    GetPartitionKey(context),
-                    _ => CreateOptions(
-                        5,
-                        TimeSpan.FromHours(1))));
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(5, TimeSpan.FromHours(1))
+                )
+            );
 
-            options.AddPolicy(
-                ForgotPasswordPolicy,
-                context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        GetPartitionKey(context),
-                        _ => CreateOptions(
-                            3,
-                            TimeSpan.FromHours(1))));
+            options.AddPolicy(ForgotPasswordPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(3, TimeSpan.FromHours(1))
+                )
+            );
 
-            options.AddPolicy(
-                ResetPasswordPolicy,
-                context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        GetPartitionKey(context),
-                        _ => CreateOptions(
-                            10,
-                            TimeSpan.FromMinutes(5))));
+            options.AddPolicy(ResetPasswordPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(10, TimeSpan.FromMinutes(5))
+                )
+            );
 
-            options.AddPolicy(
-                ConfirmEmailPolicy,
-                context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        GetPartitionKey(context),
-                        _ => CreateOptions(
-                            10,
-                            TimeSpan.FromMinutes(5))));
+            options.AddPolicy(ConfirmEmailPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(10, TimeSpan.FromMinutes(5))
+                )
+            );
 
-            options.AddPolicy(
-                ResendConfirmationPolicy,
-                context =>
-                    RateLimitPartition.GetFixedWindowLimiter(
-                        GetPartitionKey(context),
-                        _ => CreateOptions(
-                            3,
-                            TimeSpan.FromHours(1))));
+            options.AddPolicy(ResendConfirmationPolicy, context =>
+                RateLimitPartition.GetFixedWindowLimiter(GetPartitionKey(context), _ =>
+                    CreateOptions(3, TimeSpan.FromHours(1))
+                )
+            );
 
-            options.OnRejected =
-                async (context, cancellationToken) =>
+            options.AddPolicy(MediaUploadPolicy, context =>
+            {
+                var partitionKey = SessionClaims.TryRead(context.User, out var userId, out _)
+                    ? $"user:{userId:N}"
+                    : $"ip:{GetPartitionKey(context)}";
+
+                return RateLimitPartition.GetConcurrencyLimiter(
+                    partitionKey,
+                    _ => new ConcurrencyLimiterOptions { PermitLimit = 2, QueueLimit = 0 }
+                );
+            });
+
+            options.OnRejected = async (context, cancellationToken) =>
+            {
+                var http = context.HttpContext;
+
+                http.Response.Headers["Cache-Control"] = "no-store";
+
+                if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
                 {
-                    var http = context.HttpContext;
+                    http.Response.Headers["Retry-After"] = Math.Max(
+                            1,
+                            Math.Ceiling(retryAfter.TotalSeconds)
+                        )
+                        .ToString(CultureInfo.InvariantCulture);
+                }
 
-                    http.Response.Headers["Cache-Control"] =
-                        "no-store";
-
-                    if (context.Lease.TryGetMetadata(
-                        MetadataName.RetryAfter,
-                        out var retryAfter))
-                    {
-                        http.Response.Headers["Retry-After"] =
-                            Math.Max(
-                                1,
-                                Math.Ceiling(
-                                    retryAfter.TotalSeconds))
-                            .ToString(
-                                CultureInfo.InvariantCulture);
-                    }
-
-                    var problem = new ProblemDetails
-                    {
-                        Type = "about:blank",
-                        Status =
-                            StatusCodes.Status429TooManyRequests,
-                        Title = "Too many requests.",
-                        Detail = "Please try again later.",
-                        Instance = http.Request.Path.Value
-                    };
-
-                    problem.Extensions["code"] =
-                        "RATE_LIMITED";
-
-                    problem.Extensions["traceId"] =
-                        Activity.Current?.Id
-                        ?? http.TraceIdentifier;
-
-                    await http.Response.WriteAsJsonAsync(
-                        problem,
-                        options: (JsonSerializerOptions?)null,
-                        contentType:
-                            "application/problem+json",
-                        cancellationToken:
-                            cancellationToken);
+                var problem = new ProblemDetails
+                {
+                    Type = "about:blank",
+                    Status = StatusCodes.Status429TooManyRequests,
+                    Title = "Too many requests.",
+                    Detail = "Please try again later.",
+                    Instance = http.Request.Path.Value,
                 };
+
+                problem.Extensions["code"] = "RATE_LIMITED";
+
+                problem.Extensions["traceId"] = Activity.Current?.Id ?? http.TraceIdentifier;
+
+                await http.Response.WriteAsJsonAsync(
+                    problem,
+                    options: (JsonSerializerOptions?)null,
+                    contentType: "application/problem+json",
+                    cancellationToken: cancellationToken
+                );
+            };
         });
 
         return services;
     }
 
-    private static FixedWindowRateLimiterOptions CreateOptions(
-        int permitLimit,
-        TimeSpan window)
+    private static FixedWindowRateLimiterOptions CreateOptions(int permitLimit, TimeSpan window)
     {
         return new FixedWindowRateLimiterOptions
         {
             PermitLimit = permitLimit,
             Window = window,
             QueueLimit = 0,
-            AutoReplenishment = true
+            AutoReplenishment = true,
         };
     }
 
-    private static string GetPartitionKey(
-        HttpContext context)
+    private static string GetPartitionKey(HttpContext context)
     {
         var ip = context.Connection.RemoteIpAddress;
 

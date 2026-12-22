@@ -87,10 +87,24 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
     const unsubscribe = authStore.subscribe(synchronizeSession);
 
+    const unsubscribeRevalidated = authStore.subscribeRevalidated(() => {
+      const current = authStore.getSnapshot();
+
+      if (
+        current.session.status === "authenticated" &&
+        current.action === null &&
+        store.belongsTo(current.session)
+      ) {
+        void store.refresh();
+      }
+    });
+
     synchronizeSession();
 
     return () => {
       unsubscribe();
+
+      unsubscribeRevalidated();
 
       store.stop();
     };

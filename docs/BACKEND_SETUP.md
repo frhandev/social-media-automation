@@ -1,5 +1,28 @@
 # SocialFlow AI — Backend Setup
 
+## Media Storage and Verification — Task 26
+
+Apply the existing AddMediaFoundation migration to the
+intended development database.
+
+MediaStorage:RootPath may configure an absolute private
+storage directory.
+
+The default storage location is SocialFlowAI/media
+under the application's LocalApplicationData directory.
+
+The storage directory must not be publicly served.
+
+An environment override can use MediaStorage__RootPath.
+
+Persistent storage, backup and filesystem permissions
+must be considered before deployment.
+
+Run the existing media and full backend test suites.
+Verify that EF Core has no pending model changes.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Current development verification — Task 25.02.13 (2026-12-18)
 
 Use .NET 10 / EF Core 10, PostgreSQL 18, Node.js 22 or 24 LTS and Next.js 16.5.1. The older task-specific transcripts below retain their original versions and expected counts as historical records. Use this procedure for the current milestone; [Workspace Implementation](WORKSPACE_IMPLEMENTATION.md) owns the results and audit evidence.
