@@ -425,3 +425,62 @@ No percentage-based upload progress is implemented.
 Production storage quotas, orphan-file reconciliation
 and further deployment hardening remain separate
 operational concerns.
+
+## Task 26.04 — Corrective Maintenance
+
+Status: Completed; corrective acceptance checks passed.
+
+### Issues Identified
+
+Manual frontend integration testing identified two independent issues:
+
+- Background authentication revalidation could reset the active workspace component and interrupt the media upload workflow.
+- A rejected upload could close the upload dialog instead of allowing the user to select another file.
+
+A test image with a PNG extension contained JPEG binary data. The backend correctly rejected the file with HTTP 415.
+
+### Session Lifecycle Correction
+
+- Ordinary background revalidation preserves the current authenticated snapshot while the server request is pending.
+- Unchanged user responses preserve the existing session reference.
+- User identity, email, full name and email confirmation changes publish an updated session.
+- Forced invalidation retains strict session revalidation behavior.
+- Authentication failures and expired sessions continue to invalidate stale identity.
+- Existing request cancellation and stale-response protection remain enabled.
+
+### Upload Error Handling
+
+- Successful uploads close the dialog and refresh the media list.
+- Rejected uploads with HTTP 400, 413, 415 or 429 retain the upload dialog and display an actionable error message.
+- Authentication failures trigger the existing session revalidation flow.
+- Uncertain mutation outcomes trigger an authoritative media list reload.
+- Temporary diagnostic console messages have been removed.
+
+### Security
+
+Backend authorization, workspace isolation, antiforgery validation, upload size limits and binary signature validation remain unchanged.
+
+Frontend session state is not a substitute for backend authorization.
+
+### Verification
+
+- Five additional authentication session regression tests: Passed.
+- Existing authentication regression tests: Passed.
+- Workspace frontend regression tests: Passed.
+- Media API and protected content tests: Passed.
+- Backend media regression tests: Passed.
+- TypeScript validation: Passed.
+- ESLint: Passed.
+- Production build: Passed.
+- Manual corrective acceptance checks: Passed (14/14).
+- PostgreSQL persistence verification: Passed.
+
+### Scope
+
+No new dependencies, database migrations, storage providers or architectural layers were introduced.
+
+Media cards continue to use type indicators. Actual media content is available through the protected detail preview.
+
+Thumbnail generation remains outside the current MVP scope.
+
+Task 26.05 is not included in this corrective maintenance package.

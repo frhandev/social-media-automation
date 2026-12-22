@@ -80,10 +80,10 @@ function errorMessage(error: unknown): string {
         return "The workspace or media is no longer available.";
 
       case 413:
-        return "The file exceeds the upload limit.";
+        return "The file exceeds the upload limit. Images must not exceed 10 MiB and videos must not exceed 100 MiB.";
 
       case 415:
-        return "The file format or content is invalid.";
+        return "Unsupported or invalid file format. Select a valid JPEG, PNG, WebP or MP4 file whose content matches its extension.";
 
       case 429:
         return "Too many requests. Try again later.";
@@ -220,11 +220,7 @@ function WorkspaceMediaLibrary({
   }, [workspaceId, query, revision, sessionKey, authStore]);
 
   useEffect(() => {
-    console.log("[MEDIA] Mutation lifecycle started");
-
     return () => {
-      console.warn("[MEDIA] Mutation lifecycle cleanup");
-
       const controller = mutationRequest.current;
 
       mutationRequest.current = null;
@@ -298,29 +294,15 @@ function WorkspaceMediaLibrary({
     successMessage: string,
     resetPage: boolean,
   ) {
-    console.log("[MEDIA] performMutation started");
-
     if (!canManage || mutationRequest.current) {
-      console.warn("[MEDIA] Mutation blocked", {
-        canManage,
-        mutationPending: mutationRequest.current !== null,
-      });
-
       return;
     }
 
     const current = authStore.getSnapshot();
 
     if (current.session !== sessionKey || current.action !== null) {
-      console.warn("[MEDIA] Session guard blocked mutation", {
-        sameSession: current.session === sessionKey,
-        action: current.action,
-      });
-
       return;
     }
-
-    console.log("[MEDIA] Session guard passed");
 
     const controller = new AbortController();
 
@@ -345,11 +327,7 @@ function WorkspaceMediaLibrary({
     }
 
     try {
-      console.log("[MEDIA] Starting API operation");
-
       await work(controller.signal);
-
-      console.log("[MEDIA] API operation completed");
 
       if (!isCurrent()) return;
 
@@ -372,15 +350,25 @@ function WorkspaceMediaLibrary({
         setRevision((value) => value + 1);
       }
     } catch (error) {
-      console.error("[MEDIA] Mutation failed", error);
       if (!isCurrent()) return;
 
       setMutationError(errorMessage(error));
 
+      const isRejectedUpload =
+        resetPage &&
+        error instanceof ApiError &&
+        [400, 413, 415, 429].includes(error.status);
+
+      if (isRejectedUpload) {
+        // Keep the upload dialog open so the user
+        // can select another file or retry later.
+        return;
+      }
+
       setUploadOpen(false);
 
-      // The mutation might have committed before
-      // the response was interrupted.
+      // An interrupted mutation may already
+      // have committed on the server.
       reloadList();
 
       if (error instanceof ApiError && error.status === 401) {
@@ -398,13 +386,6 @@ function WorkspaceMediaLibrary({
   }
 
   function handleUpload(file: File) {
-    console.log("[MEDIA] handleUpload", {
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      canManage,
-      mutationPending: mutationRequest.current !== null,
-    });
     if (!canManage || mutationRequest.current) return;
 
     try {

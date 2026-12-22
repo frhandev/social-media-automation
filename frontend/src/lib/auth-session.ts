@@ -96,19 +96,33 @@ export class AuthSessionStore {
   // Coalesce ordinary reads; invalidation supersedes an older read.
   refresh = (force = false): Promise<void> => {
     if (!this.running) return Promise.resolve();
+
     if (this.mutation) {
       this.dirty = true;
       return Promise.resolve();
     }
-    if (this.read && !force) return this.read.promise;
+
+    if (this.read && !force) {
+      return this.read.promise;
+    }
+
     this.cancelRead();
+
     const controller = new AbortController();
-    const read: Read = { controller, promise: Promise.resolve() };
+
+    const read: Read = {
+      controller,
+      promise: Promise.resolve(),
+    };
+
     this.read = read;
+
     read.promise = Promise.resolve().then(async () => {
       if (!this.running || this.read !== read) return;
+
       try {
         const user = await this.api.getCurrentUser(controller.signal);
+
         if (this.running && this.read === read) {
           const current = this.snapshot.session;
 
@@ -118,7 +132,8 @@ export class AuthSessionStore {
             current.status === "authenticated" &&
             current.user.id === user.id &&
             current.user.email === user.email &&
-            current.user.fullName === user.fullName
+            current.user.fullName === user.fullName &&
+            current.user.emailConfirmed === user.emailConfirmed
           ) {
             return;
           }
@@ -126,20 +141,39 @@ export class AuthSessionStore {
           this.publish(knownSession(user));
         }
       } catch {
-        if (this.running && this.read === read)
-          this.publish({ status: "error", user: null });
+        if (this.running && this.read === read) {
+          this.publish({
+            status: "error",
+            user: null,
+          });
+        }
       } finally {
         clearTimeout(read.timer);
-        if (this.read === read) this.read = null;
+
+        if (this.read === read) {
+          this.read = null;
+        }
       }
     });
+
     read.timer = setTimeout(() => {
       if (this.read !== read) return;
+
       this.cancelRead();
-      if (this.running) this.publish({ status: "error", user: null });
+
+      if (this.running) {
+        this.publish({
+          status: "error",
+          user: null,
+        });
+      }
     }, this.readTimeoutMs);
+
     if (force || this.snapshot.session.status !== "authenticated") {
-      this.publish({ status: "loading", user: null });
+      this.publish({
+        status: "loading",
+        user: null,
+      });
     }
 
     return read.promise;
