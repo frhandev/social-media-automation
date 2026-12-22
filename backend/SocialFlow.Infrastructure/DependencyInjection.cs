@@ -80,6 +80,8 @@ public static class DependencyInjection
 
         services.AddScoped<IMediaUploadService, MediaUploadService>();
 
+        services.AddScoped<IMediaResourceService, MediaResourceService>();
+
         services
             .AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

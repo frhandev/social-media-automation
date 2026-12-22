@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using SocialFlow.Application.Authentication.DTOs;
+using SocialFlow.Application.Common.DTOs;
 using SocialFlow.Application.Media;
 using SocialFlow.Application.Media.DTOs;
 using SocialFlow.Domain.Workspaces;
@@ -354,5 +355,401 @@ public sealed class MediaUploadApiTests
         request.Content = form;
 
         return await client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task ReadAndDelete_EnforcesWorkspaceSecurity()
+    {
+        var root = Path.Combine(Path.GetTempPath(), $"socialflow-media-read-{Guid.NewGuid():N}");
+
+        await using var postgres = new PostgreSqlBuilder("postgres:18")
+            .WithDatabase("socialflow_media_read_test")
+            .WithUsername("test_user")
+            .WithPassword("TestPassword123!")
+            .Build();
+
+        await postgres.StartAsync();
+
+        try
+        {
+            using var baseFactory = new SocialFlowApiFactory(postgres.GetConnectionString());
+
+            using var factory = baseFactory.WithWebHostBuilder(builder =>
+            {
+                builder.ConfigureTestServices(services =>
+                {
+                    services.RemoveAll<IMediaStorage>();
+
+                    services.AddSingleton<IMediaStorage>(new LocalMediaStorage(root));
+                });
+            });
+
+            using var scope = factory.Services.CreateScope();
+
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+            await db.Database.MigrateAsync();
+
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+            var ownerId = Guid.NewGuid();
+            var memberId = Guid.NewGuid();
+
+            await CreateUser(manager, ownerId, "media-read-owner@example.test");
+
+            await CreateUser(manager, memberId, "media-read-member@example.test");
+
+            HttpClient NewClient() =>
+                factory.CreateClient(
+                    new WebApplicationFactoryClientOptions
+                    {
+                        HandleCookies = true,
+                        AllowAutoRedirect = false,
+                    }
+                );
+
+            void SetWorkspace(HttpClient client, Guid workspaceId)
+            {
+                client.DefaultRequestHeaders.Remove("X-Workspace-Id");
+
+                client.DefaultRequestHeaders.Add("X-Workspace-Id", workspaceId.ToString());
+            }
+
+            async Task<MediaResponse> UploadMedia(HttpClient client, Guid workspaceId)
+            {
+                using var response = await SendUpload(client, workspaceId, Png);
+
+                Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+                var body = await response.Content.ReadFromJsonAsync<MediaResponse>();
+
+                Assert.NotNull(body);
+
+                return body;
+            }
+
+            async Task<HttpStatusCode> ReadStatus(HttpClient client, string path)
+            {
+                using var response = await client.GetAsync(path);
+
+                return response.StatusCode;
+            }
+
+            async Task<HttpStatusCode> DeleteStatus(HttpClient client, string path)
+            {
+                using var response = await client.DeleteAsync(path);
+
+                return response.StatusCode;
+            }
+
+            using var anonymous = NewClient();
+            using var owner = NewClient();
+            using var member = NewClient();
+
+            await Login(owner, "media-read-owner@example.test");
+
+            var firstWorkspace = await CreateWorkspace(owner);
+
+            await SelectWorkspace(owner, firstWorkspace);
+
+            var firstMedia = await UploadMedia(owner, firstWorkspace);
+
+            var secondMedia = await UploadMedia(owner, firstWorkspace);
+
+            var mediaPath = $"/api/v1/media/{firstMedia.Id}";
+
+            var physicalPath = Path.Combine(
+                root,
+                firstWorkspace.ToString("N"),
+                firstMedia.Id.ToString("N")
+            );
+
+            // 01 - Anonymous access.
+
+            SetWorkspace(anonymous, firstWorkspace);
+
+            Assert.Equal(HttpStatusCode.Unauthorized, await ReadStatus(anonymous, "/api/v1/media"));
+
+            Assert.Equal(
+                HttpStatusCode.Unauthorized,
+                await ReadStatus(anonymous, $"{mediaPath}/content")
+            );
+
+            // 02 - Missing workspace header.
+
+            Assert.Equal(HttpStatusCode.BadRequest, await ReadStatus(owner, "/api/v1/media"));
+
+            SetWorkspace(owner, firstWorkspace);
+
+            // 03 - Listing and pagination.
+
+            var page1 = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media?page=1&pageSize=1"
+            );
+
+            var page2 = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media?page=2&pageSize=1"
+            );
+
+            Assert.NotNull(page1);
+            Assert.NotNull(page2);
+
+            Assert.Single(page1.Items);
+            Assert.Single(page2.Items);
+
+            Assert.Equal(2, page1.TotalItems);
+            Assert.Equal(2, page1.TotalPages);
+
+            Assert.NotEqual(page1.Items[0].Id, page2.Items[0].Id);
+
+            // 04 - Pagination validation.
+
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                await ReadStatus(owner, "/api/v1/media?page=0")
+            );
+
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                await ReadStatus(owner, "/api/v1/media?pageSize=101")
+            );
+
+            // 05 - Search and filtering.
+
+            var filtered = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media?type=image&search=PHOTO"
+            );
+
+            Assert.NotNull(filtered);
+
+            Assert.Equal(2, filtered.TotalItems);
+
+            var videos = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media?type=video"
+            );
+
+            Assert.NotNull(videos);
+
+            Assert.Empty(videos.Items);
+
+            var literalSearch = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media?search=%25"
+            );
+
+            Assert.NotNull(literalSearch);
+
+            Assert.Empty(literalSearch.Items);
+
+            Assert.Equal(
+                HttpStatusCode.BadRequest,
+                await ReadStatus(owner, "/api/v1/media?type=invalid")
+            );
+
+            // 06 - Media details.
+
+            using (var response = await owner.GetAsync(mediaPath))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+                var media = await response.Content.ReadFromJsonAsync<MediaResponse>();
+
+                Assert.NotNull(media);
+
+                Assert.Equal(firstMedia.Id, media.Id);
+                Assert.Equal(firstWorkspace, media.WorkspaceId);
+
+                var json = await response.Content.ReadAsStringAsync();
+
+                Assert.DoesNotContain("storageKey", json);
+                Assert.DoesNotContain("createdByUserId", json);
+            }
+
+            // 07 - Content streaming.
+
+            using (var response = await owner.GetAsync($"{mediaPath}/content"))
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+                Assert.Equal("image/png", response.Content.Headers.ContentType?.MediaType);
+
+                Assert.True(response.Headers.CacheControl?.NoStore);
+
+                Assert.Equal(
+                    "nosniff",
+                    response.Headers.GetValues("X-Content-Type-Options").Single()
+                );
+
+                Assert.Equal(Png, await response.Content.ReadAsByteArrayAsync());
+            }
+
+            // 08 - HTTP range requests.
+
+            using (var request = new HttpRequestMessage(HttpMethod.Get, $"{mediaPath}/content"))
+            {
+                request.Headers.Range = new RangeHeaderValue(0, 7);
+
+                using var response = await owner.SendAsync(request);
+
+                Assert.Equal(HttpStatusCode.PartialContent, response.StatusCode);
+
+                Assert.Equal(Png[..8], await response.Content.ReadAsByteArrayAsync());
+            }
+
+            // 09 - Active members can read, but cannot delete.
+
+            db.WorkspaceMembers.Add(
+                new WorkspaceMember
+                {
+                    WorkspaceId = firstWorkspace,
+                    UserId = memberId,
+                    Role = WorkspaceRole.Member,
+                    JoinedAtUtc = DateTime.UtcNow,
+                }
+            );
+
+            await db.SaveChangesAsync();
+
+            await Login(member, "media-read-member@example.test");
+
+            await SelectWorkspace(member, firstWorkspace);
+
+            SetWorkspace(member, firstWorkspace);
+
+            Assert.Equal(HttpStatusCode.OK, await ReadStatus(member, "/api/v1/media"));
+
+            Assert.Equal(HttpStatusCode.OK, await ReadStatus(member, mediaPath));
+
+            Assert.Equal(HttpStatusCode.OK, await ReadStatus(member, $"{mediaPath}/content"));
+
+            Assert.Equal(HttpStatusCode.Forbidden, await DeleteStatus(member, mediaPath));
+
+            // 10 - Admin cannot delete either.
+
+            await db
+                .WorkspaceMembers.Where(m =>
+                    m.WorkspaceId == firstWorkspace && m.UserId == memberId
+                )
+                .ExecuteUpdateAsync(setters =>
+                    setters.SetProperty(m => m.Role, WorkspaceRole.Admin)
+                );
+
+            Assert.Equal(HttpStatusCode.Forbidden, await DeleteStatus(member, mediaPath));
+
+            // 11 - Cross-workspace access.
+
+            var otherWorkspace = await CreateWorkspace(owner);
+
+            await SelectWorkspace(owner, otherWorkspace);
+
+            SetWorkspace(owner, otherWorkspace);
+
+            var otherList = await owner.GetFromJsonAsync<PagedResponse<MediaResponse>>(
+                "/api/v1/media"
+            );
+
+            Assert.NotNull(otherList);
+
+            Assert.Empty(otherList.Items);
+
+            Assert.Equal(HttpStatusCode.NotFound, await ReadStatus(owner, mediaPath));
+
+            Assert.Equal(HttpStatusCode.NotFound, await ReadStatus(owner, $"{mediaPath}/content"));
+
+            Assert.Equal(HttpStatusCode.NotFound, await DeleteStatus(owner, mediaPath));
+
+            SetWorkspace(owner, firstWorkspace);
+
+            Assert.Equal(HttpStatusCode.NotFound, await ReadStatus(owner, "/api/v1/media"));
+
+            await SelectWorkspace(owner, firstWorkspace);
+
+            // 12 - Delete requires CSRF.
+
+            owner.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+
+            Assert.Equal(HttpStatusCode.BadRequest, await DeleteStatus(owner, mediaPath));
+
+            await RefreshCsrf(owner);
+
+            // 13 - A database failure must preserve physical content.
+
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                CREATE FUNCTION reject_media_delete()
+                RETURNS trigger
+                LANGUAGE plpgsql
+                AS $$
+                BEGIN
+                    RAISE EXCEPTION 'Test media delete failure';
+                END;
+                $$;
+
+                CREATE TRIGGER reject_media_delete_trigger
+                BEFORE DELETE ON "MediaAssets"
+                FOR EACH ROW
+                EXECUTE FUNCTION reject_media_delete();
+                """
+            );
+
+            Assert.Equal(HttpStatusCode.InternalServerError, await DeleteStatus(owner, mediaPath));
+
+            Assert.True(File.Exists(physicalPath));
+
+            Assert.True(await db.MediaAssets.AnyAsync(m => m.Id == firstMedia.Id));
+
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                DROP TRIGGER reject_media_delete_trigger
+                ON "MediaAssets";
+
+                DROP FUNCTION reject_media_delete();
+                """
+            );
+
+            // 14 - Successful deletion.
+
+            Assert.Equal(HttpStatusCode.NoContent, await DeleteStatus(owner, mediaPath));
+
+            Assert.False(File.Exists(physicalPath));
+
+            Assert.False(await db.MediaAssets.AnyAsync(m => m.Id == firstMedia.Id));
+
+            // 15 - Deleted resources cannot be accessed again.
+
+            Assert.Equal(HttpStatusCode.NotFound, await ReadStatus(owner, mediaPath));
+
+            Assert.Equal(HttpStatusCode.NotFound, await ReadStatus(owner, $"{mediaPath}/content"));
+
+            Assert.Equal(HttpStatusCode.NotFound, await DeleteStatus(owner, mediaPath));
+
+            // 16 - Missing physical files.
+
+            var secondPhysicalPath = Path.Combine(
+                root,
+                firstWorkspace.ToString("N"),
+                secondMedia.Id.ToString("N")
+            );
+
+            File.Delete(secondPhysicalPath);
+
+            Assert.Equal(
+                HttpStatusCode.NotFound,
+                await ReadStatus(owner, $"/api/v1/media/{secondMedia.Id}/content")
+            );
+
+            Assert.Equal(
+                HttpStatusCode.NoContent,
+                await DeleteStatus(owner, $"/api/v1/media/{secondMedia.Id}")
+            );
+
+            Assert.Equal(0, await db.MediaAssets.CountAsync());
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
     }
 }
