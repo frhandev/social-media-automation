@@ -109,8 +109,22 @@ export class AuthSessionStore {
       if (!this.running || this.read !== read) return;
       try {
         const user = await this.api.getCurrentUser(controller.signal);
-        if (this.running && this.read === read)
+        if (this.running && this.read === read) {
+          const current = this.snapshot.session;
+
+          if (
+            !force &&
+            user &&
+            current.status === "authenticated" &&
+            current.user.id === user.id &&
+            current.user.email === user.email &&
+            current.user.fullName === user.fullName
+          ) {
+            return;
+          }
+
           this.publish(knownSession(user));
+        }
       } catch {
         if (this.running && this.read === read)
           this.publish({ status: "error", user: null });
@@ -124,7 +138,10 @@ export class AuthSessionStore {
       this.cancelRead();
       if (this.running) this.publish({ status: "error", user: null });
     }, this.readTimeoutMs);
-    this.publish({ status: "loading", user: null });
+    if (force || this.snapshot.session.status !== "authenticated") {
+      this.publish({ status: "loading", user: null });
+    }
+
     return read.promise;
   };
 

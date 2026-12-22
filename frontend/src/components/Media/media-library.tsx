@@ -220,7 +220,11 @@ function WorkspaceMediaLibrary({
   }, [workspaceId, query, revision, sessionKey, authStore]);
 
   useEffect(() => {
+    console.log("[MEDIA] Mutation lifecycle started");
+
     return () => {
+      console.warn("[MEDIA] Mutation lifecycle cleanup");
+
       const controller = mutationRequest.current;
 
       mutationRequest.current = null;
@@ -294,15 +298,29 @@ function WorkspaceMediaLibrary({
     successMessage: string,
     resetPage: boolean,
   ) {
+    console.log("[MEDIA] performMutation started");
+
     if (!canManage || mutationRequest.current) {
+      console.warn("[MEDIA] Mutation blocked", {
+        canManage,
+        mutationPending: mutationRequest.current !== null,
+      });
+
       return;
     }
 
     const current = authStore.getSnapshot();
 
     if (current.session !== sessionKey || current.action !== null) {
+      console.warn("[MEDIA] Session guard blocked mutation", {
+        sameSession: current.session === sessionKey,
+        action: current.action,
+      });
+
       return;
     }
+
+    console.log("[MEDIA] Session guard passed");
 
     const controller = new AbortController();
 
@@ -327,7 +345,11 @@ function WorkspaceMediaLibrary({
     }
 
     try {
+      console.log("[MEDIA] Starting API operation");
+
       await work(controller.signal);
+
+      console.log("[MEDIA] API operation completed");
 
       if (!isCurrent()) return;
 
@@ -350,6 +372,7 @@ function WorkspaceMediaLibrary({
         setRevision((value) => value + 1);
       }
     } catch (error) {
+      console.error("[MEDIA] Mutation failed", error);
       if (!isCurrent()) return;
 
       setMutationError(errorMessage(error));
@@ -375,6 +398,13 @@ function WorkspaceMediaLibrary({
   }
 
   function handleUpload(file: File) {
+    console.log("[MEDIA] handleUpload", {
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      canManage,
+      mutationPending: mutationRequest.current !== null,
+    });
     if (!canManage || mutationRequest.current) return;
 
     try {
