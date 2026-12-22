@@ -19,7 +19,8 @@
     "test:workspace-e2e": "playwright test",
     "test:workspace-unit": "npm run test:workspaces && npm run test:workspace-forms && npm run test:workspace-onboarding && npm run test:workspace-listing-ui && npm run test:workspace-context",
     "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs tests/workspace-listing-integration.test.mjs",
-    "test:workspace-context": "tsc -p tsconfig.workspace-context-tests.json && node --test tests/workspace-context-store.test.mjs"
+    "test:workspace-context": "tsc -p tsconfig.workspace-context-tests.json && node --test tests/workspace-context-store.test.mjs",
+    "test:media": "tsc -p tsconfig.media-tests.json && node --test tests/media-api.test.mjs tests/media-content.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

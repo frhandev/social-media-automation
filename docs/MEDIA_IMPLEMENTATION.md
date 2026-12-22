@@ -322,3 +322,106 @@ The frontend must provide the required workspace
 header when requesting protected media content.
 
 Full frontend integration belongs to Task 26.04.
+
+## Task 26.04 — Media Library Frontend Integration
+
+Status: Completed; all acceptance checks passed.
+
+### Scope
+
+- Real workspace-scoped media library.
+- Typed media API client.
+- Server-side pagination, filtering and filename search.
+- Single-file image and video upload.
+- Protected image preview and video playback.
+- Media metadata retrieval.
+- Owner-only upload and deletion UI.
+- Permanent deletion confirmation.
+- Loading, empty, error and retry states.
+
+### Architecture
+
+The existing Next.js Media Library communicates
+with the ASP.NET Core Media API through the
+existing same-origin API rewrite.
+
+A dedicated Next.js media-content route forwards
+validated workspace identifiers, session cookies
+and optional HTTP Range headers to the backend.
+
+The backend remains authoritative for authentication
+and resource-level workspace authorization.
+
+Successful content responses are streamed without
+buffering the complete file in browser JavaScript.
+
+### Upload Limits
+
+- JPEG, PNG and WebP: maximum 10 MiB.
+- MP4: maximum 100 MiB.
+- Exactly one file per upload request.
+- Backend multipart request limit: 101 MiB.
+
+Frontend validation is advisory. Backend validation
+and authorization remain authoritative.
+
+Next.js proxy body size configuration is experimental.
+Large uploads require actual deployment verification.
+
+### Security
+
+- Existing authenticated session and workspace context.
+- Backend resource-level authorization.
+- Workspace-scoped response validation.
+- CSRF tokens for upload and deletion.
+- Request cancellation and stale-response protection.
+- Workspace-bound component state.
+- No public storage paths or storage keys.
+- Private no-store media responses.
+- Restricted content MIME types.
+- No forwarding of unrelated cookies.
+
+Interrupted mutation requests do not guarantee
+that a server-side operation was rolled back.
+The frontend reloads the authoritative media list.
+
+### Design Decisions
+
+- Reuse the existing API client and CSRF service.
+- Reuse the existing MediaCard, Modal and UploadArea.
+- Preserve the existing frontend design.
+- No new runtime or testing dependencies.
+- No additional database migrations.
+- No new cloud storage service.
+- No media processing or thumbnail generation pipeline.
+- Actual media content is loaded on detail preview.
+
+Post Wizard media attachment integration remains
+outside this task.
+
+### Verification
+
+- Media API client tests: Passed (14 expected).
+- Protected content tests: Passed (9 expected).
+- Backend media regression: Passed.
+- Backend regression: Passed.
+- Frontend authentication regression: Passed.
+- Workspace frontend regression: Passed.
+- TypeScript and ESLint: Passed.
+- Production build: Passed.
+- Manual acceptance: Passed (18 expected).
+
+### Known Limitations
+
+File cards display media type indicators.
+
+Actual content is loaded when opening details.
+
+Native browser video playback depends on the
+supported video codec.
+
+No percentage-based upload progress is implemented.
+
+Production storage quotas, orphan-file reconciliation
+and further deployment hardening remain separate
+operational concerns.
