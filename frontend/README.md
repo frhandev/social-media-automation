@@ -1,10 +1,36 @@
 # SocialFlow AI — Frontend
 
+## Media Library — Task 26
+
+The protected /media page consumes the actual Media API.
+
+Run:
+
+- npm run test:media
+- npm run test:auth-session
+- npm run test:workspace-unit
+- npm run lint
+- npx tsc --noEmit
+- npm run build
+
+The media browser regression is
+tests/e2e/media-library.spec.mjs.
+
+Run E2E tests only with a disposable local database
+and SOCIALFLOW_E2E_ALLOW_WRITE=1.
+
+The existing Next.js proxy and protected media-content
+route are reused.
+
+Workspace selection and switching are implemented.
+
+See [Media Implementation](../docs/MEDIA_IMPLEMENTATION.md).
+
 ## Workspace listing — current through Task 25.02.13
 
 The protected `/workspaces` route requires a session, not an existing membership. It uses `getWorkspaces` and server-side pagination, with default page 1 and size 20; available UI sizes are 6, 12, 20, 50 and 100. Changing size resets the page to 1. Preview fixtures were removed in 25.02.07. Requests support cancellation, latest-result selection, session-reference checks, a 15-second timeout and explicit retry. HTTP 401 offers session revalidation. These safeguards apply to observed session changes, not unobserved cookie changes.
 
-Desktop and mobile navigation expose Workspaces. The listing offers Dashboard and Create workspace links. Responsive skeletons and separate empty/recovery states cover no memberships, unavailable pages and empty in-range pages. Creation offers safe back-to-listing links. Workspace selection and switching remain pending. See [Frontend Flow](../docs/FRONTEND_FLOW.md).
+Desktop and mobile navigation expose Workspaces. The listing offers Dashboard and Create workspace links. Responsive skeletons and separate empty/recovery states cover no memberships, unavailable pages and empty in-range pages. Creation offers safe back-to-listing links. Workspace selection and switching were subsequently implemented. See [Frontend Flow](../docs/FRONTEND_FLOW.md).
 
 Next.js App Router application using React, TypeScript, Tailwind CSS v4 and source-based shadcn/ui components. The current dependency baseline is Next.js 16.5.1 and React 19.2.8.
 

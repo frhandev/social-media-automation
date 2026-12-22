@@ -39,6 +39,7 @@ const knownSession = (user: UserResponse | null): Session =>
 export class AuthSessionStore {
   private snapshot = INITIAL_SESSION;
   private listeners = new Set<() => void>();
+  private revalidationListeners = new Set<() => void>();
   private running = false;
   private read: Read | null = null;
   private mutation: Mutation | null = null;
@@ -57,6 +58,14 @@ export class AuthSessionStore {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
+    };
+  };
+
+  subscribeRevalidated = (listener: () => void) => {
+    this.revalidationListeners.add(listener);
+
+    return () => {
+      this.revalidationListeners.delete(listener);
     };
   };
 
@@ -135,6 +144,10 @@ export class AuthSessionStore {
             current.user.fullName === user.fullName &&
             current.user.emailConfirmed === user.emailConfirmed
           ) {
+            for (const listener of this.revalidationListeners) {
+              listener();
+            }
+
             return;
           }
 

@@ -1,5 +1,33 @@
 # Frontend Sitemap & User Flow
 
+## Implemented Media Library — Task 26
+
+The protected /media page uses actual workspace-scoped
+API data instead of media library demo data.
+
+Users can list, filter, search and preview media.
+
+Workspace owners can upload and permanently delete media.
+Other active members have read-only access.
+
+Rejected uploads retain the dialog for supported user
+input and rate-limit failures.
+
+Ordinary authentication revalidation preserves an
+unchanged authenticated session. Forced invalidation
+continues to perform strict authentication checks.
+
+Protected previews use the same-origin media-content
+route. Actual preview content is loaded on demand.
+
+Changing the workspace resets workspace-bound state.
+
+Media cards show type indicators, not generated thumbnails.
+Post Wizard media attachment integration is not implemented
+by Task 26.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Current Workspace Context Flow
 
 The authenticated application uses server-side session verification followed by active workspace context verification.

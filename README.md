@@ -1,5 +1,27 @@
 # SocialFlow AI
 
+## Media Management — Task 26
+
+Tasks 26.01–26.04 are implemented.
+
+The media library uses real workspace-scoped API data,
+PostgreSQL metadata and private local filesystem storage.
+
+Active workspace members may read media. Upload and
+permanent deletion are restricted to workspace owners.
+
+Protected image previews, video playback, pagination,
+search and filtering are implemented.
+
+Task 26.05 covers final regression verification,
+documentation and merge readiness.
+
+See [Media Implementation](docs/MEDIA_IMPLEMENTATION.md).
+
+Task 25.04 was merged into main via PR #22.
+
+The earlier implementation status below is historical.
+
 ## Current Implementation Status
 
 SocialFlow AI includes authenticated workspace creation, membership-scoped workspace listing, pagination, session-bound workspace selection, context restoration and workspace switching.
@@ -10,7 +32,7 @@ Tasks 25.03.01–25.03.15 have been implemented and pushed. Local verification w
 
 The workspace context implementation baseline is commit `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1` on `feature/workspace-context`.
 
-Task 25.03 was merged into main via PR #21. Task 25.04 implements workspace settings; final review fixes were verified locally; merge approval remains separate.
+Task 25.03 was merged via PR #21. Task 25.04 was subsequently merged via PR #22.
 
 Resource-level tenant authorization and production deployment hardening remain separate implementation requirements.
 
@@ -32,7 +54,8 @@ Historical documentation baseline: `feature/workspace-management`, commit `bacb0
 | Workspace status and first-workspace onboarding                                  | Implemented                                     |
 | Authenticated workspace listing, pagination and navigation                       | Implemented                                     |
 | Workspace selection and basic settings | Implemented; local verification reported |
-| Dashboard, posts, media, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
+| Media Library | Implemented with real workspace-scoped backend data |
+| Dashboard, posts, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
 | YouTube, TikTok, Instagram OAuth and publishing                                  | Planned                                         |
 | AI generation, background publishing and real analytics                          | Planned                                         |
 

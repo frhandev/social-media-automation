@@ -613,3 +613,58 @@ test("forced invalidation clears authenticated identity while pending", async (t
 
   assert.notStrictEqual(store.getSnapshot().session, before);
 });
+
+test("unchanged authenticated session emits a revalidation notification", async (t) => {
+  const { store } = fixture(t, {
+    getCurrentUser: async () => ({ ...alice }),
+  });
+
+  await store.start();
+
+  const before = store.getSnapshot();
+
+  let revalidations = 0;
+
+  const unsubscribe = store.subscribeRevalidated(() => {
+    revalidations++;
+  });
+
+  t.after(unsubscribe);
+
+  await store.refresh();
+
+  assert.equal(revalidations, 1);
+
+  assert.strictEqual(store.getSnapshot(), before);
+
+  unsubscribe();
+
+  await store.refresh();
+
+  assert.equal(revalidations, 1);
+});
+
+test("failed authentication check does not emit revalidation notification", async (t) => {
+  let current = alice;
+
+  const { store } = fixture(t, {
+    getCurrentUser: async () => current,
+  });
+
+  await store.start();
+
+  let revalidations = 0;
+
+  const unsubscribe = store.subscribeRevalidated(() => {
+    revalidations++;
+  });
+
+  t.after(unsubscribe);
+
+  current = null;
+
+  await store.refresh();
+
+  assert.equal(revalidations, 0);
+  assert.equal(status(store), "anonymous");
+});

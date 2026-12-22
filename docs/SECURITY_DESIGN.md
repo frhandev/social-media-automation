@@ -1,5 +1,39 @@
 # SocialFlow AI — Authentication, Authorization & Security Design
 
+## Implemented Media Security — Task 26
+
+Media operations require authentication and a verified
+active workspace context.
+
+The backend independently validates session state,
+workspace membership, role and resource ownership.
+
+Active owners, admins and members may read media.
+Only owners may upload or delete media.
+
+Unsafe operations require antiforgery validation.
+Foreign media identifiers are rejected.
+
+Upload validation includes filenames, file size,
+extension, MIME type and basic binary signatures.
+
+Images are limited to 10 MiB and MP4 to 100 MiB.
+Concurrent upload requests are limited per user.
+
+Media files remain outside the public web root.
+Private content uses no-store and nosniff protections.
+
+Basic file signature validation is not full media
+decoding or malware scanning.
+
+Production quotas, orphan reconciliation and
+deployment hardening remain operational limitations.
+
+Future post attachments must enforce restrictive
+reference handling before allowing deletion.
+
+See [Media Implementation](MEDIA_IMPLEMENTATION.md).
+
 ## Current Workspace Security Status
 
 Workspace context security is implemented through Task 25.03.15.
