@@ -78,6 +78,8 @@ public static class DependencyInjection
             return new LocalMediaStorage(rootPath);
         });
 
+        services.AddScoped<IMediaUploadService, MediaUploadService>();
+
         services
             .AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

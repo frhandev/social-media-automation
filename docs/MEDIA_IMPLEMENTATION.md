@@ -112,3 +112,91 @@ Storage foundation is not equivalent to HTTP authorization.
 Upload validation, HTTP endpoints, tenant authorization,
 filesystem/database failure reconciliation and frontend
 integration are outside Task 26.01.
+
+## Task 26.02 — Secure Media Upload
+
+Status: Implementation prepared; all tests passed.
+
+### Endpoint
+
+POST /api/v1/media
+
+Content-Type: multipart/form-data
+
+Required headers:
+
+- Authentication cookie
+- X-Workspace-Id
+- X-CSRF-TOKEN
+
+Only active workspace owners may upload media.
+
+The request contains exactly one nonempty file field
+named file. Caller-supplied workspace ownership,
+user identifiers and storage paths are not accepted.
+
+### Validation
+
+- Images: JPEG, PNG and WebP; maximum 10 MiB.
+- Videos: MP4; maximum 100 MiB.
+- Multipart request limit: 101 MiB.
+- Filename, extension, declared MIME and binary
+  signature checks.
+- Server-controlled MIME and storage key.
+- Basic signature validation is not full media decoding
+  or malware scanning.
+
+### Authorization
+
+Authorization validates the authenticated session,
+active workspace context, workspace state, membership,
+and owner role using the existing database locking order.
+
+Authorization and session expiration are checked again
+before persistence.
+
+### Persistence and failure handling
+
+Files are saved through IMediaStorage.
+
+Successful uploads create a MediaAsset record in PostgreSQL.
+
+If database persistence fails before commit, the application
+attempts to remove the new physical file.
+
+If the commit outcome is uncertain, the physical file is
+retained and reconciliation is required.
+
+Cleanup failures are logged.
+
+### HTTP responses
+
+- 201 Created
+- 400 Invalid input or antiforgery failure
+- 401 Invalid authentication
+- 403 Insufficient role
+- 404 Workspace unavailable
+- 413 File too large
+- 415 Unsupported media format
+- 429 Too many concurrent upload requests
+- 500 Unexpected internal failure
+
+### Verification
+
+- MediaUploadValidatorTests: Passed (16 cases).
+- MediaUploadApiTests: Passed (11 scenarios).
+- Backend regression: Passed.
+- Manual upload verification: Passed.
+- EF model verification: Passed.
+
+### Limitations
+
+The current implementation uses bounded buffered uploads.
+
+Concurrency is restricted per user, but workspace storage
+quotas and automatic orphan-file reconciliation are not
+implemented.
+
+Full media decoding, malware scanning, production storage
+hardening, large uploads through the frontend proxy,
+media retrieval and deletion remain separate requirements.
