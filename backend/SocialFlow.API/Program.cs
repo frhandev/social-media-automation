@@ -21,11 +21,15 @@ builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.Is
 builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
 
 builder.Services.AddScoped<IPasswordRecoveryService, PasswordRecoveryService>();
+
 builder.Services.AddSingleton<PasswordRecoveryQueue>();
+
 builder.Services.AddHostedService<PasswordRecoveryWorker>();
 
 builder.Services.AddScoped<IEmailConfirmationService, EmailConfirmationService>();
+
 builder.Services.AddSingleton<EmailConfirmationQueue>();
+
 builder.Services.AddHostedService<EmailConfirmationWorker>();
 
 builder.Services.AddProblemDetails(options =>
@@ -50,11 +54,17 @@ builder.Services.AddProblemDetails(options =>
             {
                 StatusCodes.Status400BadRequest when problem is ValidationProblemDetails =>
                     "VALIDATION_FAILED",
+
                 StatusCodes.Status400BadRequest => "BAD_REQUEST",
+
                 StatusCodes.Status401Unauthorized => "UNAUTHORIZED",
+
                 StatusCodes.Status403Forbidden => "FORBIDDEN",
+
                 StatusCodes.Status404NotFound => "NOT_FOUND",
+
                 StatusCodes.Status500InternalServerError => "INTERNAL_ERROR",
+
                 _ => "HTTP_ERROR",
             };
         }
@@ -64,6 +74,7 @@ builder.Services.AddProblemDetails(options =>
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddAuthorization();
+
 builder.Services.AddControllersWithViews(options =>
 {
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
@@ -80,6 +91,7 @@ builder.Services.AddAntiforgery(options =>
         : "__Host-socialflow-csrf";
 
     options.Cookie.HttpOnly = true;
+
     options.Cookie.SameSite = SameSiteMode.Strict;
 
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
@@ -111,6 +123,7 @@ app.Use(
             context.Request.Path.StartsWithSegments("/api/v1/auth")
             || context.Request.Path.StartsWithSegments("/api/v1/workspaces")
             || context.Request.Path.StartsWithSegments("/api/v1/media")
+            || context.Request.Path.StartsWithSegments("/api/v1/posts")
         )
         {
             context.Response.OnStarting(() =>
