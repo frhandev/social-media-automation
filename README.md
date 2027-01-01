@@ -1,98 +1,156 @@
 # SocialFlow AI
 
-## Media Management — Task 26
-
-Tasks 26.01–26.04 are implemented.
-
-The media library uses real workspace-scoped API data,
-PostgreSQL metadata and private local filesystem storage.
-
-Active workspace members may read media. Upload and
-permanent deletion are restricted to workspace owners.
-
-Protected image previews, video playback, pagination,
-search and filtering are implemented.
-
-Task 26.05 covers final regression verification,
-documentation and merge readiness.
-
-See [Media Implementation](docs/MEDIA_IMPLEMENTATION.md).
-
-Task 25.04 was merged into main via PR #22.
-
-The earlier implementation status below is historical.
-
-## Current Implementation Status
-
-SocialFlow AI includes authenticated workspace creation, membership-scoped workspace listing, pagination, session-bound workspace selection, context restoration and workspace switching.
-
-Server-side and client-side route guards protect application access. Workspace-scoped component state is reset when the verified workspace changes.
-
-Tasks 25.03.01–25.03.15 have been implemented and pushed. Local verification was reported successful by the developer.
-
-The workspace context implementation baseline is commit `1e1f2d006ce12c6dedd0ee9ec2df3b8ec3bb2de1` on `feature/workspace-context`.
-
-Task 25.03 was merged via PR #21. Task 25.04 was subsequently merged via PR #22.
-
-Resource-level tenant authorization and production deployment hardening remain separate implementation requirements.
-
 ## AI-Assisted Multi-Platform Social Media Content Management and Automation System
 
-A Computer Engineering graduation project for managing, scheduling, publishing and analyzing social media content across multiple platforms.
+A Computer Engineering graduation project designed to manage,
+schedule, publish and analyze social media content across
+multiple platforms with AI-assisted content generation.
 
-## Project status
+## Project Status
 
 **Phase 2 — Backend Development & Frontend Integration**
 
-Historical documentation baseline: `feature/workspace-management`, commit `bacb06cd431ca382e5f5dfbd25e73c8e2d5d3e06` (2026-12-15). Task #24 authentication and Task #25.01 workspace foundation and creation are implemented. Local regression and dependency advisory audit results have been reported; Task 25.01.16 was completed in the prior milestone review; the workspace-management branch was merged into main via [PR #19](https://github.com/frhandev/social-media-automation/pull/19) (merge commit `b3bfafc`). Production deployment is not approved by this record.
+The application currently provides authentication,
+workspace management, media management and real
+workspace-scoped post management.
 
-| Capability                                                                       | Current status                                  |
-| -------------------------------------------------------------------------------- | ----------------------------------------------- |
-| Identity, registration, login, logout and current user                           | Implemented                                     |
-| Password recovery and email confirmation                                         | Implemented with local Mailpit verification     |
-| Workspace creation, owner membership and PostgreSQL persistence                  | Implemented                                     |
-| Workspace status and first-workspace onboarding                                  | Implemented                                     |
-| Authenticated workspace listing, pagination and navigation                       | Implemented                                     |
-| Workspace selection and basic settings | Implemented; local verification reported |
-| Media Library | Implemented with real workspace-scoped backend data |
-| Dashboard, posts, calendar, accounts, publishing and analytics interfaces | Implemented UI; business data remains demo data |
-| YouTube, TikTok, Instagram OAuth and publishing                                  | Planned                                         |
-| AI generation, background publishing and real analytics                          | Planned                                         |
+Task 26 has been merged into main via
+[PR #23](https://github.com/frhandev/social-media-automation/pull/23).
 
-The first planned publishing integration is YouTube. No live social platform integration is claimed at this milestone.
+Task 27 implementation and local verification are complete.
+Documentation and final merge review are being finalized
+on the `feature/post-management` branch.
 
-## Technology stack
+| Capability                               | Status       |
+| ---------------------------------------- | ------------ |
+| Authentication and session management    | Implemented  |
+| Password recovery and email confirmation | Implemented  |
+| Workspace creation and membership        | Implemented  |
+| Workspace listing and selection          | Implemented  |
+| Workspace settings                       | Implemented  |
+| Media library                            | Implemented  |
+| Post listing and details                 | Implemented  |
+| Draft creation                           | Implemented  |
+| Draft editing and deletion               | Implemented  |
+| Multi-platform draft content             | Implemented  |
+| YouTube OAuth                            | Planned      |
+| Post scheduling                          | Planned      |
+| Social account management                | Planned      |
+| Automated publishing                     | Planned      |
+| Calendar integration                     | UI prototype |
+| Analytics                                | UI prototype |
+| Dashboard                                | UI prototype |
+| AI-assisted content generation           | Planned      |
 
-| Layer                | Technologies                                                                                   |
-| -------------------- | ---------------------------------------------------------------------------------------------- |
-| Frontend             | Next.js 16.5.1, React 19.2.8, TypeScript                                                       |
-| Styling              | Tailwind CSS v4, shadcn/ui components, Lucide                                                  |
-| Backend              | ASP.NET Core Web API, .NET 10, C#                                                              |
-| Persistence          | Entity Framework Core 10, PostgreSQL 18                                                        |
-| Identity             | ASP.NET Core Identity, cookie authentication, antiforgery                                      |
-| Local infrastructure | Docker Compose, PostgreSQL, Mailpit                                                            |
-| Tests                | xUnit, WebApplicationFactory, PostgreSQL Testcontainers, Node test runner, Playwright Chromium |
+The first planned live publishing integration is YouTube.
 
-The shadcn CLI and Playwright test runner are development dependencies. Hangfire, OpenAI API, FFmpeg/ffprobe and automated CI are planned, not implemented production capabilities.
+No live social platform publishing integration is claimed
+at this milestone.
 
-## System architecture
+## Implemented Features
+
+### Authentication
+
+- User registration and login.
+- Cookie-based authentication.
+- Session validation and logout.
+- Password recovery.
+- Email confirmation.
+- CSRF protection.
+- Authentication rate limiting.
+
+### Workspace Management
+
+- Workspace creation and onboarding.
+- Membership-scoped workspace listing.
+- Workspace pagination.
+- Session-bound workspace selection.
+- Workspace context restoration.
+- Workspace switching.
+- Owner-only workspace settings.
+- Optimistic concurrency protection.
+- Workspace-scoped frontend state isolation.
+
+### Media Management
+
+- Workspace-scoped media library.
+- Image and video uploads.
+- Private filesystem storage.
+- PostgreSQL media metadata.
+- Search, filtering and pagination.
+- Authenticated media previews.
+- Owner-only uploads and deletion.
+- Protection against deletion of referenced media.
+
+See [Media Implementation](docs/MEDIA_IMPLEMENTATION.md).
+
+### Post Management
+
+- Workspace-scoped post listing and details.
+- Search, filtering and pagination.
+- Draft creation, editing and deletion.
+- Shared five-step post wizard.
+- Optional media attachments.
+- YouTube, TikTok and Instagram content fields.
+- Independent platform content.
+- Owner-only draft mutations.
+- Explicit deletion confirmation.
+- Optimistic concurrency protection.
+- Media preservation after post deletion.
+- Backend-enforced tenant isolation.
+
+See [Post Management](docs/POST_MANAGEMENT.md).
+
+## Technology Stack
+
+| Layer                | Technologies                                 |
+| -------------------- | -------------------------------------------- |
+| Frontend             | Next.js 16.5.1, React 19.2.8, TypeScript     |
+| Styling              | Tailwind CSS v4, shadcn/ui, Lucide           |
+| Backend              | ASP.NET Core Web API, .NET 10, C#            |
+| Persistence          | Entity Framework Core 10, PostgreSQL 18      |
+| Identity             | ASP.NET Core Identity, cookie authentication |
+| Security             | Antiforgery, authorization, tenant isolation |
+| Local infrastructure | Docker Compose, PostgreSQL, Mailpit          |
+| Media storage        | Private local filesystem                     |
+| Backend testing      | xUnit, WebApplicationFactory, Testcontainers |
+| Frontend testing     | Node.js Test Runner, Playwright Chromium     |
+
+The shadcn CLI and Playwright test runner are
+development dependencies.
+
+Background job processing, AI provider integration
+and automated publishing remain planned capabilities.
+
+## System Architecture
 
 ```mermaid
 flowchart TD
     Browser[Browser / React] --> Next[Next.js App Router]
-    Next -->|Same-origin API rewrite and server checks| API[ASP.NET Core API]
+    Next -->|Same-origin API requests| API[ASP.NET Core API]
     API --> App[Application contracts and DTOs]
     API --> Infra[Infrastructure services]
+    App --> Domain[Domain entities and rules]
     Infra --> App
-    Infra --> Domain[Domain entities and roles]
-    App --> Domain
+    Infra --> Domain
     Infra --> DB[(PostgreSQL)]
-    Infra --> Mail[Local Mailpit SMTP]
+    Infra --> Storage[Private media storage]
+    Infra --> Mail[SMTP / Local Mailpit]
 ```
 
-The API is authoritative for identity, validation and persistence. Workspace creation inserts the workspace and initial owner membership atomically. Listing reads active memberships in non-disabled workspaces, scopes both items and totals to the signed-in user, and returns pages from PostgreSQL rather than client fixtures. The server-side onboarding gate checks membership existence; membership alone does not establish an active tenant context or replace resource-level authorization.
+The backend is authoritative for authentication,
+authorization, validation and persistence.
 
-## Repository structure
+Workspace-scoped resources are protected by
+session, membership and active workspace validation.
+
+Database relationships provide additional
+tenant consistency guarantees.
+
+Frontend permission checks improve the user
+experience but do not replace backend authorization.
+
+## Repository Structure
 
 ```text
 social-media-automation/
@@ -112,73 +170,218 @@ social-media-automation/
 └── README.md
 ```
 
-## Getting started
+## Getting Started
 
-Install .NET 10 SDK, EF Core CLI 10.x, Node.js 22 or 24 LTS, npm, Docker Desktop and Git. Follow [Backend Setup](docs/BACKEND_SETUP.md) to configure a local database, User Secrets, SMTP capture and `frontend/.env.local`. Never commit credentials or overwrite existing environment files.
+### Prerequisites
 
-From `backend`, after configuration:
+- .NET 10 SDK.
+- EF Core CLI 10.x.
+- Node.js 22 or 24 LTS.
+- npm.
+- Docker Desktop.
+- Git.
+
+Follow [Backend Setup](docs/BACKEND_SETUP.md)
+to configure PostgreSQL, User Secrets, SMTP
+and the frontend environment.
+
+Never commit credentials or overwrite
+existing environment files.
+
+### Start Backend
+
+From the backend directory:
 
 ```powershell
 docker compose --profile mail up -d
+
 dotnet restore SocialFlow.slnx
-dotnet ef database update --project SocialFlow.Infrastructure --startup-project SocialFlow.API --context ApplicationDbContext
+
+dotnet ef database update `
+    --project SocialFlow.Infrastructure `
+    --startup-project SocialFlow.API `
+    --context ApplicationDbContext
+
 dotnet run --project SocialFlow.API --launch-profile http
 ```
 
-In another terminal, from `frontend`:
+### Start Frontend
+
+From the frontend directory:
 
 ```powershell
 npm ci
+
 npm run dev
 ```
 
-Open <http://localhost:3000>. The backend is at <http://localhost:5233>; Mailpit is at <http://localhost:8025>. PostgreSQL is bound to loopback on port 5433 by default.
+### Local Services
+
+| Service    | Address               |
+| ---------- | --------------------- |
+| Frontend   | http://localhost:3000 |
+| Backend    | http://localhost:5233 |
+| Mailpit    | http://localhost:8025 |
+| PostgreSQL | localhost:5433        |
+
+Verify the application health:
 
 ```powershell
 curl.exe -i http://localhost:3000/api/v1/health/live
 ```
 
-## Testing and verification
+## Testing and Verification
 
-Run `dotnet test SocialFlow.slnx` from `backend` with Docker running. See [Frontend README](frontend/README.md) for frontend commands and [Backend Setup](docs/BACKEND_SETUP.md) for the full regression procedure.
+### Latest Local Verification
 
-Latest developer-reported workspace regression (Task 25.02.12): **188/188 backend, 144/144 frontend logic/API and 19/19 Playwright** (351 workspace test cases; full backend and separate authentication totals are not included). Manual acceptance: 20/20; HTTP validation/no-store: 10/10; database integrity: 8/8. Full backend regression, authentication regression/smoke, lint, type-check and build passed. Advisory checks were reported successful, without current detailed counts.
+Milestone: TASK 27.05.03
 
-The [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) document is the authoritative milestone test and audit record. It distinguishes developer-reported local results, static code review and unresolved limitations. Independent CI verification and line/branch coverage are not claimed.
+| Verification                  | Result           |
+| ----------------------------- | ---------------- |
+| Acceptance criteria           | 12/12 passed     |
+| Backend Release Build         | Passed           |
+| Backend regression            | 448 tests passed |
+| Post integration tests        | 5/5 passed       |
+| Frontend regression suites    | 8/8 passed       |
+| Frontend post tests           | 58/58 passed     |
+| Post end-to-end tests         | 2/2 passed       |
+| TypeScript validation         | Passed           |
+| ESLint                        | Passed           |
+| Frontend production build     | Passed           |
+| Pending EF Core model changes | None             |
+
+The post integration tests are included in the
+backend regression total.
+
+The frontend post tests are included in the
+frontend regression suites.
+
+Results were reported by the developer from
+local execution. Independent CI verification
+and code coverage measurements are not claimed.
+
+### Backend Tests
+
+From the backend directory with Docker running:
+
+```powershell
+dotnet test SocialFlow.slnx --configuration Release
+```
+
+### Frontend Tests
+
+From the frontend directory:
+
+```powershell
+npm run test:auth
+npm run test:auth-forms
+npm run test:auth-recovery
+npm run test:auth-session
+npm run test:auth-routes
+npm run test:workspace-unit
+npm run test:media
+npm run test:posts
+```
+
+### Post End-to-End Tests
+
+Use only a disposable local test database
+and isolated local application services.
+
+```powershell
+$env:SOCIALFLOW_E2E_ALLOW_WRITE = "1"
+
+try {
+    npx playwright test tests/e2e/posts.spec.mjs `
+        --workers=1 `
+        --retries=0
+}
+finally {
+    Remove-Item Env:SOCIALFLOW_E2E_ALLOW_WRITE `
+        -ErrorAction SilentlyContinue
+}
+```
+
+The tests create users, workspaces, media
+and post records.
+
+Do not run write-enabled E2E tests against
+production or personal development data.
+
+### Production Build Verification
+
+```powershell
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
 ## Documentation
 
-| Document                                                     | Purpose                                          |
-| ------------------------------------------------------------ | ------------------------------------------------ |
-| [Project Requirements](docs/PROJECT_REQUIREMENTS.md)         | Target scope and acceptance criteria             |
-| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md)         | Implemented architecture and future design       |
-| [Backend Setup](docs/BACKEND_SETUP.md)                       | Configuration, migrations and verification       |
-| [Database Design](docs/DATABASE_DESIGN.md)                   | Implemented schema and planned entities          |
-| [API Contracts](docs/API_CONTRACTS.md)                       | Current and planned API contracts                |
-| [Security Design](docs/SECURITY_DESIGN.md)                   | Security controls and remaining gates            |
-| [Frontend Flow](docs/FRONTEND_FLOW.md)                       | Route protection and application workflows       |
-| [Frontend Audit](docs/FRONTEND_AUDIT.md)                     | Historical frontend refinement review            |
-| [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) | Workspace task history and verification evidence |
+| Document                                                     | Purpose                    |
+| ------------------------------------------------------------ | -------------------------- |
+| [Project Requirements](docs/PROJECT_REQUIREMENTS.md)         | Target scope               |
+| [Backend Architecture](docs/BACKEND_ARCHITECTURE.md)         | Architecture               |
+| [Backend Setup](docs/BACKEND_SETUP.md)                       | Local configuration        |
+| [Database Design](docs/DATABASE_DESIGN.md)                   | Database schema            |
+| [API Contracts](docs/API_CONTRACTS.md)                       | API specifications         |
+| [Security Design](docs/SECURITY_DESIGN.md)                   | Security architecture      |
+| [Frontend Flow](docs/FRONTEND_FLOW.md)                       | Application workflows      |
+| [Frontend Audit](docs/FRONTEND_AUDIT.md)                     | Historical frontend review |
+| [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) | Workspace milestone        |
+| [Media Implementation](docs/MEDIA_IMPLEMENTATION.md)         | Media milestone            |
+| [Post Management](docs/POST_MANAGEMENT.md)                   | Post milestone             |
 
-## Development strategy and security
+Module-specific documents contain the latest
+implementation details for their respective modules.
 
-Frontend-first development, incremental backend implementation and real frontend/backend integration per module. Review and test each milestone before moving to the next. Keep credentials, cookies, email tokens and environment files out of Git. Production data protection key persistence, distributed session revocation and rate limiting, trusted proxies, real mail delivery, tenant-scoped resource authorization and deployment hardening remain future work. A clean dependency advisory audit is not proof that the application is vulnerability-free.
+General architecture and planning documents may
+include historical or planned capabilities.
 
-### Workspace Management Progress
+## Development Strategy
 
-- Workspace foundation and creation.
-- Membership-scoped workspace listing and pagination.
-- Session-bound workspace selection and context restoration.
-- Workspace switching.
-- Server-side and client-side route protection.
-- Workspace-scoped UI state isolation.
-- Context recovery and concurrency handling.
-- Workspace settings with owner-only name and time zone
-  updates, optimistic concurrency protection, and
-  synchronized workspace context.
+- Frontend-first development.
+- Explicit API contracts.
+- Incremental backend integration.
+- Workspace-scoped business resources.
+- Security verification at each milestone.
+- Automated regression testing.
+- MVP-first feature delivery.
+- GitHub review before merging.
 
-Consolidated local verification for Tasks 25.03.11–25.03.15 was reported successful. Task 25.03 was merged via PR #21; Task 25.04 final review verification is tracked in Workspace Implementation.
+## Known Limitations
 
-Workspace-owned business resources remain subject to their respective implementation and authorization milestones.
+- Social account OAuth is not implemented.
+- Scheduling and automated publishing are not implemented.
+- AI-assisted content generation is not implemented.
+- Platform-specific publishing requirements are deferred.
+- Posts support one optional media attachment.
+- Media uses private local filesystem storage.
+- Production deployment hardening is incomplete.
+- Distributed rate limiting and production infrastructure
+  require separate implementation and verification.
+- Local test success does not constitute a security audit
+  or production deployment approval.
 
-Resource-level authorization for business resources remains planned. Workspace settings conflict recovery revalidates the active context after explicit reload.
+## Security
+
+Never commit:
+
+- Database credentials.
+- Environment files containing secrets.
+- Authentication cookies.
+- CSRF tokens.
+- SMTP credentials.
+- Social platform access tokens.
+
+Production data protection key persistence,
+trusted proxy configuration, distributed session
+management, real mail delivery and deployment
+hardening require separate verification.
+
+## Next Milestone
+
+After Task 27 is reviewed and merged,
+the next planned implementation is:
+
+**TASK 28 — YouTube OAuth Integration**
