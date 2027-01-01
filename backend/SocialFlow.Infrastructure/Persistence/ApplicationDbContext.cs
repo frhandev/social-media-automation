@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using SocialFlow.Domain.Authentication;
 using SocialFlow.Domain.Media;
+using SocialFlow.Domain.Posts;
 using SocialFlow.Domain.Workspaces;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence.Configurations;
@@ -21,6 +22,10 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<WorkspaceContext> WorkspaceContexts => Set<WorkspaceContext>();
 
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+
+    public DbSet<Post> Posts => Set<Post>();
+
+    public DbSet<PostPlatformContent> PostPlatformContents => Set<PostPlatformContent>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -42,5 +47,9 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.ApplyConfiguration(new WorkspaceContextConfiguration());
 
         modelBuilder.ApplyConfiguration(new MediaAssetConfiguration());
+
+        modelBuilder.ApplyConfiguration(new PostConfiguration());
+
+        modelBuilder.ApplyConfiguration(new PostPlatformContentConfiguration());
     }
 }
