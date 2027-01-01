@@ -9,6 +9,20 @@ public interface IPostCommandService
         CreatePostRequest request,
         CancellationToken cancellationToken = default
     );
+
+    Task<PostCommandResult<PostDetailsResponse>> UpdateAsync(
+        PostRequestContext context,
+        Guid postId,
+        UpdatePostRequest request,
+        CancellationToken cancellationToken = default
+    );
+
+    Task<PostCommandResult<DeletePostResponse>> DeleteAsync(
+        PostRequestContext context,
+        Guid postId,
+        long version,
+        CancellationToken cancellationToken = default
+    );
 }
 
 public enum PostCommandStatus
@@ -19,6 +33,7 @@ public enum PostCommandStatus
     WorkspaceUnavailable,
     Forbidden,
     NotFound,
+    Conflict,
 }
 
 public sealed record PostCommandResult<T>(
@@ -27,3 +42,5 @@ public sealed record PostCommandResult<T>(
     string? Error = null
 )
     where T : class;
+
+public sealed record DeletePostResponse(Guid Id);

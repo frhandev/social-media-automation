@@ -38,70 +38,30 @@ public sealed class PostCommandService(
             return new(access);
         }
 
-        if (request.MediaAssetId is Guid mediaId)
+        if (!await MediaExistsAsync(context.WorkspaceId, request.MediaAssetId, cancellationToken))
         {
-            var mediaExists = await db
-                .MediaAssets.AsNoTracking()
-                .AnyAsync(
-                    media => media.Id == mediaId && media.WorkspaceId == context.WorkspaceId,
-                    cancellationToken
-                );
-
-            if (!mediaExists)
-            {
-                return new(PostCommandStatus.NotFound, Error: "The selected media is unavailable.");
-            }
+            return new(PostCommandStatus.NotFound, Error: "The selected media is unavailable.");
         }
 
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var postId = Guid.NewGuid();
-
         var post = new Post
         {
-            Id = postId,
+            Id = Guid.NewGuid(),
             WorkspaceId = context.WorkspaceId,
             CreatedByUserId = context.UserId,
-
-            MediaAssetId = request.MediaAssetId,
-
-            Title = request.Title.Trim(),
-
-            Description = PostContentValidator.NormalizeOptionalText(request.Description),
-
             WorkflowStatus = PostWorkflowStatus.Draft,
-
             Version = 1,
-
             CreatedAtUtc = now,
-
             UpdatedAtUtc = now,
-
-            PlatformContents = request
-                .PlatformContents.Select(content => new PostPlatformContent
-                {
-                    Id = Guid.NewGuid(),
-
-                    WorkspaceId = context.WorkspaceId,
-
-                    PostId = postId,
-
-                    Platform = ToPlatform(content.Platform),
-
-                    Title = PostContentValidator.NormalizeOptionalText(content.Title),
-
-                    Body = content.Body.Trim(),
-
-                    Tags = content.Tags.Select(PostContentValidator.NormalizeTag).ToArray(),
-
-                    CallToAction = PostContentValidator.NormalizeOptionalText(content.CallToAction),
-
-                    CreatedAtUtc = now,
-
-                    UpdatedAtUtc = now,
-                })
-                .ToList(),
         };
+
+        ApplyPostFields(post, request, now);
+
+        foreach (var content in request.PlatformContents)
+        {
+            post.PlatformContents.Add(CreatePlatformContent(post, content, now));
+        }
 
         db.Posts.Add(post);
 
@@ -109,20 +69,11 @@ public sealed class PostCommandService(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException postgres
-                && postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation
-                && postgres.ConstraintName == "FK_Posts_MediaAssets_workspace_id_media_asset_id"
-            )
+        catch (DbUpdateException exception) when (IsMediaForeignKeyViolation(exception))
         {
             await transaction.RollbackAsync(CancellationToken.None);
 
-            foreach (var content in post.PlatformContents)
-            {
-                db.Entry(content).State = EntityState.Detached;
-            }
-
-            db.Entry(post).State = EntityState.Detached;
+            db.ChangeTracker.Clear();
 
             return new(PostCommandStatus.NotFound, Error: "The selected media is unavailable.");
         }
@@ -131,24 +82,199 @@ public sealed class PostCommandService(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        try
-        {
-            await transaction.CommitAsync(CancellationToken.None);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(
-                exception,
-                "Post creation commit outcome is uncertain. "
-                    + "Workspace: {WorkspaceId}, Post: {PostId}.",
-                context.WorkspaceId,
-                post.Id
-            );
-
-            throw;
-        }
+        await CommitAsync(transaction, context.WorkspaceId, post.Id, "creation");
 
         return new(PostCommandStatus.Success, response);
+    }
+
+    public async Task<PostCommandResult<PostDetailsResponse>> UpdateAsync(
+        PostRequestContext context,
+        Guid postId,
+        UpdatePostRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (postId == Guid.Empty || request is null || request.Version < 1)
+        {
+            return new(
+                PostCommandStatus.InvalidInput,
+                Error: "Invalid post identifier or version."
+            );
+        }
+
+        var contentRequest = new CreatePostRequest
+        {
+            Title = request.Title,
+            Description = request.Description,
+            MediaAssetId = request.MediaAssetId,
+            PlatformContents = request.PlatformContents,
+        };
+
+        var validationError = PostContentValidator.Validate(contentRequest);
+
+        if (validationError is not null)
+        {
+            return new(PostCommandStatus.InvalidInput, Error: validationError);
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var access = await ValidateAccessAsync(context, cancellationToken);
+
+        if (access != PostCommandStatus.Success)
+        {
+            return new(access);
+        }
+
+        var post = await db
+            .Posts.Include(item => item.PlatformContents)
+            .SingleOrDefaultAsync(
+                item => item.Id == postId && item.WorkspaceId == context.WorkspaceId,
+                cancellationToken
+            );
+
+        if (post is null)
+        {
+            return new(PostCommandStatus.NotFound);
+        }
+
+        if (post.WorkflowStatus != PostWorkflowStatus.Draft)
+        {
+            return new(PostCommandStatus.Conflict, Error: "Only draft posts can be updated.");
+        }
+
+        if (post.Version != request.Version)
+        {
+            return new(
+                PostCommandStatus.Conflict,
+                Error: "The post has changed. Reload it before editing."
+            );
+        }
+
+        if (post.Version == long.MaxValue)
+        {
+            return new(
+                PostCommandStatus.Conflict,
+                Error: "The post version limit has been reached."
+            );
+        }
+
+        if (!await MediaExistsAsync(context.WorkspaceId, request.MediaAssetId, cancellationToken))
+        {
+            return new(PostCommandStatus.NotFound, Error: "The selected media is unavailable.");
+        }
+
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        ApplyPostFields(post, contentRequest, now);
+
+        SynchronizePlatformContents(post, contentRequest.PlatformContents, now);
+
+        post.Version++;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            db.ChangeTracker.Clear();
+
+            return new(
+                PostCommandStatus.Conflict,
+                Error: "The post has changed. Reload it before editing."
+            );
+        }
+        catch (DbUpdateException exception) when (IsMediaForeignKeyViolation(exception))
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            db.ChangeTracker.Clear();
+
+            return new(PostCommandStatus.NotFound, Error: "The selected media is unavailable.");
+        }
+
+        var response = ToResponse(post);
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await CommitAsync(transaction, context.WorkspaceId, post.Id, "update");
+
+        return new(PostCommandStatus.Success, response);
+    }
+
+    public async Task<PostCommandResult<DeletePostResponse>> DeleteAsync(
+        PostRequestContext context,
+        Guid postId,
+        long version,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (postId == Guid.Empty || version < 1)
+        {
+            return new(
+                PostCommandStatus.InvalidInput,
+                Error: "Invalid post identifier or version."
+            );
+        }
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var access = await ValidateAccessAsync(context, cancellationToken);
+
+        if (access != PostCommandStatus.Success)
+        {
+            return new(access);
+        }
+
+        var post = await db.Posts.SingleOrDefaultAsync(
+            item => item.Id == postId && item.WorkspaceId == context.WorkspaceId,
+            cancellationToken
+        );
+
+        if (post is null)
+        {
+            return new(PostCommandStatus.NotFound);
+        }
+
+        if (post.WorkflowStatus != PostWorkflowStatus.Draft)
+        {
+            return new(PostCommandStatus.Conflict, Error: "Only draft posts can be deleted.");
+        }
+
+        if (post.Version != version)
+        {
+            return new(
+                PostCommandStatus.Conflict,
+                Error: "The post has changed. Reload it before deleting."
+            );
+        }
+
+        db.Posts.Remove(post);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            db.ChangeTracker.Clear();
+
+            return new(
+                PostCommandStatus.Conflict,
+                Error: "The post has changed. Reload it before deleting."
+            );
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        await CommitAsync(transaction, context.WorkspaceId, postId, "deletion");
+
+        return new(PostCommandStatus.Success, new DeletePostResponse(postId));
     }
 
     private async Task<PostCommandStatus> ValidateAccessAsync(
@@ -180,6 +306,141 @@ public sealed class PostCommandService(
 
             _ => throw new InvalidOperationException("Unexpected post access result."),
         };
+    }
+
+    private async Task<bool> MediaExistsAsync(
+        Guid workspaceId,
+        Guid? mediaAssetId,
+        CancellationToken cancellationToken
+    )
+    {
+        if (mediaAssetId is null)
+        {
+            return true;
+        }
+
+        return await db
+            .MediaAssets.AsNoTracking()
+            .AnyAsync(
+                media => media.Id == mediaAssetId.Value && media.WorkspaceId == workspaceId,
+                cancellationToken
+            );
+    }
+
+    private static void ApplyPostFields(Post post, CreatePostRequest request, DateTime now)
+    {
+        post.Title = request.Title.Trim();
+
+        post.Description = PostContentValidator.NormalizeOptionalText(request.Description);
+
+        post.MediaAssetId = request.MediaAssetId;
+
+        post.UpdatedAtUtc = now;
+    }
+
+    private void SynchronizePlatformContents(
+        Post post,
+        PostPlatformContentRequest[] requestedContents,
+        DateTime now
+    )
+    {
+        var requested = requestedContents.ToDictionary(content => ToPlatform(content.Platform));
+
+        foreach (var existing in post.PlatformContents.ToList())
+        {
+            if (requested.TryGetValue(existing.Platform, out var content))
+            {
+                ApplyPlatformFields(existing, content, now);
+
+                requested.Remove(existing.Platform);
+            }
+            else
+            {
+                post.PlatformContents.Remove(existing);
+
+                db.PostPlatformContents.Remove(existing);
+            }
+        }
+
+        foreach (var content in requested.Values)
+        {
+            var entity = CreatePlatformContent(post, content, now);
+
+            post.PlatformContents.Add(entity);
+
+            db.PostPlatformContents.Add(entity);
+        }
+    }
+
+    private static PostPlatformContent CreatePlatformContent(
+        Post post,
+        PostPlatformContentRequest request,
+        DateTime now
+    )
+    {
+        var content = new PostPlatformContent
+        {
+            Id = Guid.NewGuid(),
+            WorkspaceId = post.WorkspaceId,
+            PostId = post.Id,
+            Platform = ToPlatform(request.Platform),
+            CreatedAtUtc = now,
+            UpdatedAtUtc = now,
+        };
+
+        ApplyPlatformFields(content, request, now);
+
+        return content;
+    }
+
+    private static void ApplyPlatformFields(
+        PostPlatformContent content,
+        PostPlatformContentRequest request,
+        DateTime now
+    )
+    {
+        content.Title = PostContentValidator.NormalizeOptionalText(request.Title);
+
+        content.Body = request.Body.Trim();
+
+        content.Tags = request.Tags.Select(PostContentValidator.NormalizeTag).ToArray();
+
+        content.CallToAction = PostContentValidator.NormalizeOptionalText(request.CallToAction);
+
+        content.UpdatedAtUtc = now;
+    }
+
+    private static bool IsMediaForeignKeyViolation(DbUpdateException exception)
+    {
+        return exception.InnerException is PostgresException postgres
+            && postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation
+            && postgres.ConstraintName == "FK_Posts_MediaAssets_workspace_id_media_asset_id";
+    }
+
+    private async Task CommitAsync(
+        Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction,
+        Guid workspaceId,
+        Guid postId,
+        string operation
+    )
+    {
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Post {Operation} commit outcome is uncertain. "
+                    + "Workspace: {WorkspaceId}, Post: {PostId}.",
+                operation,
+                workspaceId,
+                postId
+            );
+
+            throw;
+        }
     }
 
     private static PostPlatform ToPlatform(string platform)
