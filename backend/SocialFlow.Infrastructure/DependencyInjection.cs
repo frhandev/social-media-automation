@@ -86,6 +86,8 @@ public static class DependencyInjection
 
         services.AddScoped<IPostQueryService, PostQueryService>();
 
+        services.AddScoped<IPostCommandService, PostCommandService>();
+
         services
             .AddHealthChecks()
             .AddDbContextCheck<ApplicationDbContext>(

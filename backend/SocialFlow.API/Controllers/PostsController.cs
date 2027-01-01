@@ -11,7 +11,10 @@ namespace SocialFlow.API.Controllers;
 [Authorize]
 [Route("api/v1/posts")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PostsController(IPostQueryService queryService) : ControllerBase
+public sealed class PostsController(
+    IPostQueryService queryService,
+    IPostCommandService commandService
+) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResponse<PostListItemResponse>), StatusCodes.Status200OK)]
@@ -69,6 +72,39 @@ public sealed class PostsController(IPostQueryService queryService) : Controller
         return Ok(result.Value);
     }
 
+    [HttpPost]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(PostDetailsResponse), StatusCodes.Status201Created)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<ActionResult<PostDetailsResponse>> Create(
+        [FromBody] CreatePostRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var error = ReadContext(out var context);
+
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var result = await commandService.CreateAsync(context, request, cancellationToken);
+
+        if (result.Status != PostCommandStatus.Success)
+        {
+            return CommandError(result.Status, result.Error);
+        }
+
+        var post = result.Value
+            ?? throw new InvalidOperationException("Post creation succeeded without a response.");
+
+        return CreatedAtAction(nameof(GetById), new { id = post.Id }, post);
+    }
+
     private ActionResult? ReadContext(out PostRequestContext context)
     {
         context = default;
@@ -123,6 +159,37 @@ public sealed class PostsController(IPostQueryService queryService) : Controller
             ),
 
             _ => throw new InvalidOperationException("Unexpected post query result."),
+        };
+    }
+
+    private ActionResult CommandError(PostCommandStatus status, string? error)
+    {
+        return status switch
+        {
+            PostCommandStatus.InvalidInput => Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Invalid post request.",
+                detail: error
+            ),
+
+            PostCommandStatus.InvalidSession => Unauthorized(),
+
+            PostCommandStatus.WorkspaceUnavailable => Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Workspace unavailable."
+            ),
+
+            PostCommandStatus.Forbidden => Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Post creation is forbidden."
+            ),
+
+            PostCommandStatus.NotFound => Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "Selected media unavailable."
+            ),
+
+            _ => throw new InvalidOperationException("Unexpected post command result."),
         };
     }
 }
