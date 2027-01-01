@@ -5,16 +5,18 @@
 The Post Management module provides workspace-scoped
 management of multi-platform social media posts.
 
-The current implementation supports:
+The implementation supports:
 
 - Post persistence.
 - Listing, filtering and pagination.
 - Post details retrieval.
 - Authenticated media previews.
 - Draft creation.
+- Draft updates and deletion.
 - Multi-platform content.
 - Optional media attachments.
-- A five-step post creation wizard.
+- A shared five-step creation and editing wizard.
+- Optimistic concurrency protection.
 
 ## Technology
 
@@ -68,9 +70,12 @@ The current implementation supports:
 | draft | An incomplete or editable post.                     |
 | ready | A post prepared for subsequent workflow operations. |
 
-New posts are always created as drafts with version 1.
+New posts are created as drafts with version 1.
 
-Scheduling and publishing are implemented separately.
+Only draft posts can be updated or deleted through
+the current post management endpoints.
+
+Scheduling and publishing are outside this stage.
 
 ## Database Design
 
@@ -87,6 +92,9 @@ supported platform.
 Composite foreign keys enforce workspace consistency
 between posts, media assets and platform content.
 
+Post Version is configured as an optimistic
+concurrency token.
+
 ## Deletion Rules
 
 | Relationship             | Behavior |
@@ -96,23 +104,23 @@ between posts, media assets and platform content.
 | MediaAsset to Posts      | Restrict |
 | Post to PlatformContents | Cascade  |
 
-Deleting a post at the database level does not
-delete its media asset.
+Deleting a post permanently removes its platform
+content but preserves its attached media asset.
 
 Deleting media referenced by a post returns
 HTTP 409 Conflict.
-
-Post deletion through the API is not implemented yet.
 
 ## API Endpoints
 
 Base path: /api/v1/posts
 
-| Method | Endpoint           | Description            |
-| ------ | ------------------ | ---------------------- |
-| GET    | /api/v1/posts      | List workspace posts.  |
-| GET    | /api/v1/posts/{id} | Retrieve post details. |
-| POST   | /api/v1/posts      | Create a draft.        |
+| Method | Endpoint                             | Description            |
+| ------ | ------------------------------------ | ---------------------- |
+| GET    | /api/v1/posts                        | List workspace posts.  |
+| GET    | /api/v1/posts/{id}                   | Retrieve post details. |
+| POST   | /api/v1/posts                        | Create a draft.        |
+| PUT    | /api/v1/posts/{id}                   | Update a draft.        |
+| DELETE | /api/v1/posts/{id}?version={version} | Delete a draft.        |
 
 All endpoints require an authenticated session
 and a valid X-Workspace-Id header matching
@@ -125,6 +133,8 @@ the active workspace context.
 | List posts        | Yes   | Yes   | Yes    |
 | Read post details | Yes   | Yes   | Yes    |
 | Create draft      | Yes   | No    | No     |
+| Update draft      | Yes   | No    | No     |
+| Delete draft      | Yes   | No    | No     |
 
 ### Listing Parameters
 
@@ -153,9 +163,6 @@ Required headers:
 - Content-Type: application/json
 - X-Workspace-Id
 - X-CSRF-TOKEN
-
-The authenticated session is provided through
-the existing cookie authentication mechanism.
 
 Example request:
 
@@ -192,19 +199,94 @@ The server assigns:
 - Initial version.
 - UTC timestamps.
 
-Creation and platform content persistence occur
-within a database transaction.
+### Update Draft
+
+PUT /api/v1/posts/{id}
+
+Required headers:
+
+- Content-Type: application/json
+- X-Workspace-Id
+- X-CSRF-TOKEN
+
+The update request contains the draft fields
+and the current post version.
+
+Example request:
+
+```json
+{
+  "title": "Updated announcement",
+  "description": "Updated campaign",
+  "mediaAssetId": null,
+  "platformContents": [],
+  "version": 1
+}
+```
+
+The endpoint returns HTTP 200 OK with the
+updated post details.
+
+Successful updates increment Version by one.
+
+Post identity, workspace identity, creator
+identity and creation timestamp are preserved.
+
+Platform content reflects the submitted
+platform selection.
+
+A null media identifier removes the post's
+media association without deleting the media.
+
+### Delete Draft
+
+DELETE /api/v1/posts/{id}?version=2
+
+Required headers:
+
+- X-Workspace-Id
+- X-CSRF-TOKEN
+
+The endpoint returns HTTP 204 No Content
+after successful deletion.
+
+The current version must be supplied.
+
+Deletion is permanent and requires explicit
+confirmation in the frontend.
+
+### Concurrency
+
+Update and delete operations validate the
+client-provided version against the current
+persisted version.
+
+Stale versions return HTTP 409 Conflict.
+
+Non-draft mutation attempts also return
+HTTP 409 Conflict.
+
+The frontend does not automatically retry
+conflicting mutations.
+
+Users must reload the resource and review its
+current state before attempting another mutation.
+
+Creation, update and deletion use transactional
+persistence.
 
 ### Response Status Codes
 
 | Status | Description                                    |
 | ------ | ---------------------------------------------- |
-| 200    | Successful read request.                       |
+| 200    | Successful read or update.                     |
 | 201    | Draft created.                                 |
+| 204    | Draft deleted.                                 |
 | 400    | Invalid input, workspace header or CSRF token. |
 | 401    | Missing or invalid session.                    |
 | 403    | Access forbidden.                              |
 | 404    | Workspace, post or media unavailable.          |
+| 409    | Version or workflow conflict.                  |
 | 415    | Unsupported request content type.              |
 | 429    | Rate limit exceeded.                           |
 
@@ -234,11 +316,9 @@ Read operations and response validation:
 
 frontend/src/lib/api/posts.ts
 
-Draft creation:
+Create, update and delete operations:
 
 frontend/src/lib/api/post-commands.ts
-
-UpdatePostRequest is reserved for the next stage.
 
 ## Validation Limits
 
@@ -255,22 +335,31 @@ UpdatePostRequest is reserved for the next stage.
 | Search            | 255 characters   |
 | Page size         | 100 items        |
 
-Duplicate platforms and duplicate normalized tags
-are rejected.
+Duplicate platforms and duplicate normalized
+tags are rejected.
 
 Tags are trimmed and leading hash characters
 are removed.
+
+The frontend supports quoted tags containing
+commas and escaped double quotes to preserve
+existing tag values during editing.
+
+Example:
+
+    "AI, Security", Testing
 
 Platform-specific publishing requirements
 will be validated in subsequent stages.
 
 ## Frontend Integration
 
-The following routes use real backend data:
+Routes:
 
 - /posts
 - /posts/{id}
 - /posts/new
+- /posts/{id}/edit
 
 ### Post Listing
 
@@ -288,6 +377,7 @@ The following routes use real backend data:
 - Authenticated image and video previews.
 - Unavailable post handling.
 - Request cancellation and retry.
+- Owner-only draft edit and delete actions.
 
 The existing MediaDetails component is reused
 in read-only mode.
@@ -295,10 +385,10 @@ in read-only mode.
 Unsupported scheduling information and mock
 statistics are not displayed.
 
-### Post Creation Wizard
+### Post Wizard
 
-The original five-step wizard is integrated
-with the real backend.
+The original five-step wizard design is reused
+for both creation and editing.
 
 1. Media selection.
 2. Platform selection.
@@ -311,25 +401,40 @@ The wizard supports:
 - Workspace-scoped media listing.
 - Media search, filtering and pagination.
 - Image and video previews.
-- Optional media selection.
-- Optional platform selection.
+- Optional media and platform selection.
 - Independent platform content.
 - General post title and description.
 - Draft validation.
 - Real review data.
-- Secure draft creation.
-- Navigation to the created post details.
+- Existing draft initialization.
+- Secure draft creation and update.
+- Navigation to saved post details.
 
 Publishing and scheduling remain disabled.
 
 The wizard is reset when the active workspace
 context changes.
 
-Duplicate submissions are prevented while a
-creation request is in progress.
+Duplicate submissions are prevented while
+a mutation request is in progress.
 
-Uncertain creation outcomes are not retried
+Uncertain mutation outcomes are not retried
 automatically.
+
+### Delete Confirmation
+
+The post details page provides a native modal
+confirmation dialog for draft deletion.
+
+The dialog displays the selected post title
+and explains the permanent deletion behavior.
+
+Attached media remains in the media library.
+
+Successful deletion redirects to /posts.
+
+Version conflicts and uncertain outcomes
+require a resource reload.
 
 ## Security
 
@@ -338,26 +443,27 @@ The module includes:
 - Workspace-scoped database relationships.
 - Composite foreign keys.
 - Restricted deletion of referenced media.
-- Existing session and membership validation.
+- Session and membership validation.
 - Active workspace context validation.
-- Owner-only draft creation.
+- Owner-only draft mutations.
 - Workspace-scoped post queries.
 - IDOR protection.
 - Pagination and search validation.
 - Runtime API response validation.
 - Request cancellation on context changes.
 - No-store response caching policy.
-- Existing global CSRF protection.
+- Global CSRF protection.
 - Request DTOs excluding server-controlled fields.
-- Transactional draft creation.
-- Optimistic concurrency token configuration.
+- Transactional persistence.
+- Optimistic concurrency protection.
 
 GET endpoints do not require CSRF tokens.
 
-POST requests require a valid CSRF token.
+POST, PUT and DELETE requests require a
+valid CSRF token.
 
-Concurrency conflict handling for updates
-will be implemented in the next stage.
+Frontend permission checks are not a
+replacement for backend authorization.
 
 ## Testing
 
@@ -389,14 +495,12 @@ PostQueryApiTests verifies:
 - Workspace switching.
 - Private response cache headers.
 
-### Command API Integration
+### Create API Integration
 
 PostCommandApiTests verifies:
 
-- Anonymous access rejection.
-- Workspace header validation.
-- Active workspace validation.
-- CSRF enforcement.
+- Authentication and authorization.
+- Workspace and CSRF validation.
 - Draft input validation.
 - Duplicate platform and tag rejection.
 - Missing media rejection.
@@ -404,54 +508,67 @@ PostCommandApiTests verifies:
 - Created response and Location header.
 - Content normalization and persistence.
 - Minimal draft support.
-- Owner-only creation.
 - Tenant isolation.
 - No persistence from rejected requests.
+
+### Update and Delete API Integration
+
+PostMutationApiTests verifies:
+
+- Anonymous request rejection.
+- Missing CSRF and workspace rejection.
+- Invalid deletion versions.
+- Member and Admin mutation rejection.
+- Cross-workspace mutation rejection.
+- Successful draft updates.
+- Preservation of server-controlled fields.
+- Platform content replacement.
+- Version increments.
+- Stale version conflicts.
+- Ready post mutation rejection.
+- Successful draft deletion.
+- Cascade deletion of platform content.
+- Deleted resource handling.
 
 Integration tests use isolated PostgreSQL 18
 containers through Testcontainers.
 
 ### Frontend API and Validation Tests
 
-The posts-api.test.mjs suite contains
-20 post query tests.
+| Suite                      | Tests |
+| -------------------------- | ----- |
+| Post queries               | 20    |
+| Draft creation             | 12    |
+| Draft validation           | 8     |
+| Draft updates              | 8     |
+| Draft deletion             | 7     |
+| Edit round-trip validation | 3     |
+| Total                      | 58    |
 
-The post-commands.test.mjs suite contains:
-
-- 12 post creation API tests.
-- 8 draft validation tests.
-
-The tests cover:
-
-- Request construction.
-- Workspace and CSRF headers.
-- Runtime response validation.
-- Media attachment identifiers.
-- Server-controlled field exclusion.
-- Error and cancellation handling.
-- Prevention of automatic POST retries.
-- Draft validation and normalization.
-
-Run all 40 frontend post tests:
+Run all frontend post tests:
 
     npm run test:posts
 
 ### Manual Verification
 
-Draft creation has been manually verified through
-the API and the five-step post wizard.
+The post management workflow includes manual
+verification of:
 
-The verification includes:
-
-- Drafts with and without media.
-- Multiple platforms.
-- Cross-workspace media rejection.
-- Authorization and CSRF protection.
+- Draft creation with and without media.
+- Multi-platform content.
 - Media search and filtering.
-- Content editing and review.
+- Authorization and CSRF protection.
 - Workspace switching.
+- Edit wizard initialization.
+- Draft content and media updates.
+- Version conflict handling.
+- Delete confirmation and cancellation.
+- Media preservation after post deletion.
 - Duplicate submission prevention.
 - Persistence after page refresh.
+
+Full cross-feature end-to-end verification
+is scheduled for TASK 27.05.
 
 ## Implementation Status
 
@@ -460,7 +577,7 @@ The verification includes:
 | 27.01 | Post Management Foundation | Completed |
 | 27.02 | Post Listing and Details   | Completed |
 | 27.03 | Draft Creation             | Completed |
-| 27.04 | Post Update and Deletion   | Pending   |
+| 27.04 | Post Update and Deletion   | Completed |
 | 27.05 | Final Verification         | Pending   |
 
 ## Out of Scope

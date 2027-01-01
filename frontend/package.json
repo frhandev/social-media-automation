@@ -21,7 +21,7 @@
     "test:workspace-listing-ui": "tsc -p tsconfig.workspace-listing-ui-tests.json && node --test tests/workspace-listing-ui.test.mjs tests/workspace-listing-integration.test.mjs",
     "test:workspace-context": "tsc -p tsconfig.workspace-context-tests.json && node --test tests/workspace-context-store.test.mjs",
     "test:media": "tsc -p tsconfig.media-tests.json && node --test tests/media-api.test.mjs tests/media-content.test.mjs",
-    "test:posts": "tsc -p tsconfig.posts-tests.json && node --test tests/posts-api.test.mjs tests/post-commands.test.mjs"
+    "test:posts": "tsc -p tsconfig.posts-tests.json && node --test tests/posts-api.test.mjs tests/post-commands.test.mjs tests/post-mutations.test.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",

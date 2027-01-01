@@ -14,11 +14,92 @@ export const EMPTY_CONTENT: Content = {
   cta: "",
 };
 
+function parseTagInput(value: string): string[] {
+  const tags: string[] = [];
+
+  let current = "";
+  let quoted = false;
+  let closedQuote = false;
+
+  function appendTag() {
+    const tag = current.trim();
+
+    if (tag) {
+      tags.push(tag);
+    }
+
+    current = "";
+    closedQuote = false;
+  }
+
+  for (let index = 0; index < value.length; index++) {
+    const character = value[index];
+
+    if (quoted) {
+      if (character === '"') {
+        if (value[index + 1] === '"') {
+          current += '"';
+          index++;
+        } else {
+          quoted = false;
+          closedQuote = true;
+        }
+      } else {
+        current += character;
+      }
+
+      continue;
+    }
+
+    if (character === ",") {
+      appendTag();
+      continue;
+    }
+
+    if (closedQuote) {
+      if (!/\s/.test(character)) {
+        throw new Error("Invalid quoted tag.");
+      }
+
+      continue;
+    }
+
+    if (character === '"') {
+      if (current.trim()) {
+        throw new Error("Invalid quoted tag.");
+      }
+
+      current = "";
+      quoted = true;
+      continue;
+    }
+
+    current += character;
+  }
+
+  if (quoted) {
+    throw new Error("An opening tag quote is not closed.");
+  }
+
+  appendTag();
+
+  return tags;
+}
+
+export function formatDraftTags(tags: readonly string[]): string {
+  return tags
+    .map((tag) => {
+      if (/[",\r\n]/.test(tag)) {
+        return `"${tag.replace(/"/g, '""')}"`;
+      }
+
+      return tag;
+    })
+    .join(", ");
+}
+
 export function normalizeDraftTags(value: string): string[] {
-  const rawTags = value
-    .split(",")
-    .map((tag) => tag.trim())
-    .filter(Boolean);
+  const rawTags = parseTagInput(value);
 
   if (rawTags.length > 30) {
     throw new Error("A maximum of 30 tags is allowed per platform.");
@@ -109,7 +190,7 @@ export function getDraftInitialValues(post?: PostDetailsResponse) {
     contents[content.platform] = {
       title: content.title ?? "",
       body: content.body,
-      tags: content.tags.join(", "),
+      tags: formatDraftTags(content.tags),
       cta: content.callToAction ?? "",
     };
   }
