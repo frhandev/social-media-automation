@@ -40,6 +40,7 @@ public enum MediaResourceStatus
     WorkspaceUnavailable,
     Forbidden,
     NotFound,
+    InUse,
 }
 
 public sealed record MediaResourceResult<T>(MediaResourceStatus Status, T? Value = null)

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using SocialFlow.Application.Common.DTOs;
 using SocialFlow.Application.Media;
 using SocialFlow.Application.Media.DTOs;
@@ -233,9 +234,36 @@ public sealed class MediaResourceService(
             return MediaResourceStatus.NotFound;
         }
 
+        var isLinkedToPost = await db
+            .Posts.AsNoTracking()
+            .AnyAsync(
+                post => post.WorkspaceId == context.WorkspaceId && post.MediaAssetId == mediaId,
+                cancellationToken
+            );
+
+        if (isLinkedToPost)
+        {
+            return MediaResourceStatus.InUse;
+        }
+
         db.MediaAssets.Remove(asset);
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException postgres
+                && postgres.SqlState == PostgresErrorCodes.ForeignKeyViolation
+                && postgres.ConstraintName == "FK_Posts_MediaAssets_workspace_id_media_asset_id"
+            )
+        {
+            await transaction.RollbackAsync(CancellationToken.None);
+
+            db.Entry(asset).State = EntityState.Unchanged;
+
+            return MediaResourceStatus.InUse;
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 

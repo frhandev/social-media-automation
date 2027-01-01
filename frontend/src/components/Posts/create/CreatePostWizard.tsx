@@ -1,20 +1,35 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
 
-import { mediaItems, platformAccounts } from "@/lib/mock-data";
+import { useRouter } from "next/navigation";
 
-import { validateAllPlatformContents } from "@/lib/helperFunctions";
+import { ArrowLeft, ArrowRight, LoaderCircle, Save } from "lucide-react";
 
+import { useAuth, useAuthStore } from "@/context/AuthContext";
+
+import { useWorkspace } from "@/context/WorkspaceContext";
+
+import { ApiError } from "@/lib/api/ApiError";
+
+import { createPost, updatePost } from "@/lib/api/post-commands";
+
+import type { MediaResponse } from "@/lib/api/media";
 import type { Platform } from "@/types/platform/Platform";
 import type { PlatformContent } from "@/types/platform/PlatformContent";
 import type { Content } from "@/types/post/Content";
 
+import type {
+  CreatePostRequest,
+  PostDetailsResponse,
+} from "@/types/post/PostContracts";
+
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Page } from "@/components/shared";
+
+import { Page, EmptyState } from "@/components/shared";
 
 import WizardStepper, { type WizardStep } from "./WizardStepper";
 
@@ -22,62 +37,236 @@ import MediaSelectionStep from "./MediaSelectionStep";
 import PlatformSelectionStep from "./PlatformSelectionStep";
 import ContentStep from "./ContentStep";
 import ReviewStep from "./ReviewStep";
-
 import PublishingStep from "./PublishingStep";
-import { PublishingMode } from "@/types/post/PublishingMode";
-import { isAccountConnected } from "@/lib/social-accounts";
 
-const EMPTY_CONTENT: Content = {
-  title: "",
-  body: "",
-  tags: "",
-  cta: "",
+import EditDraftLoader from "./EditDraftLoader";
+
+import {
+  buildDraftRequest,
+  getDraftInitialValues,
+  EMPTY_CONTENT,
+} from "./draft-validation";
+
+function getErrorMessage(error: unknown, editing: boolean): string {
+  if (error instanceof ApiError) {
+    switch (error.status) {
+      case 400:
+        return "Please check the submitted information.";
+
+      case 401:
+        return "Your session has expired. Sign in again.";
+
+      case 403:
+        return "Only workspace owners can save drafts.";
+
+      case 404:
+        return "The workspace, post or selected media is unavailable.";
+
+      case 409:
+        return (
+          "This draft has changed or is no longer editable. " +
+          "Open the latest version before editing again."
+        );
+
+      case 415:
+        return "Unsupported request content type.";
+
+      case 429:
+        return "Too many requests. Try again later.";
+    }
+  }
+
+  return editing
+    ? "The save result could not be confirmed. Open the post details before trying again."
+    : "The save result could not be confirmed. Check the posts list before trying again.";
+}
+
+export default function CreatePostWizard({ postId }: { postId?: string }) {
+  const { session, action } = useAuth();
+
+  const { state, activeWorkspace, contextVersion, pending } = useWorkspace();
+
+  const editing = postId !== undefined;
+
+  return (
+    <Page>
+      <PageHeader
+        eyebrow={editing ? "Manage content" : "Create content"}
+        title={editing ? "Edit post" : "Create post"}
+        description={
+          editing
+            ? "Update your content across every channel."
+            : "One idea. Your voice. Every channel."
+        }
+      />
+
+      {session.status !== "authenticated" ||
+      action !== null ||
+      state.status === "loading" ||
+      pending ? (
+        <div
+          role="status"
+          className="flex items-center justify-center gap-2 py-12 text-muted-foreground"
+        >
+          <LoaderCircle size={18} className="animate-spin" />
+          Loading workspace…
+        </div>
+      ) : !activeWorkspace || contextVersion === null ? (
+        <EmptyState
+          title="No active workspace."
+          description="Select a workspace before managing a post."
+        />
+      ) : activeWorkspace.role !== "owner" ? (
+        <div
+          role="alert"
+          className="space-y-4 rounded-lg border border-border p-6"
+        >
+          <h2 className="font-semibold">Draft management is unavailable.</h2>
+
+          <p className="text-sm text-muted-foreground">
+            Only workspace owners can create or edit posts.
+          </p>
+
+          <Button variant="outline" asChild>
+            <Link href="/posts">
+              <ArrowLeft size={16} />
+              All posts
+            </Link>
+          </Button>
+        </div>
+      ) : postId !== undefined ? (
+        <EditDraftLoader
+          key={`${activeWorkspace.id}:${contextVersion}:${postId}`}
+          workspaceId={activeWorkspace.id}
+          contextVersion={contextVersion}
+          postId={postId}
+          sessionKey={session}
+        >
+          {(post, media) => (
+            <WorkspacePostWizard
+              key={`${post.workspaceId}:${post.id}:${post.version}`}
+              workspaceId={activeWorkspace.id}
+              sessionKey={session}
+              initialPost={post}
+              initialMedia={media}
+            />
+          )}
+        </EditDraftLoader>
+      ) : (
+        <WorkspacePostWizard
+          key={`${activeWorkspace.id}:${contextVersion}`}
+          workspaceId={activeWorkspace.id}
+          sessionKey={session}
+        />
+      )}
+    </Page>
+  );
+}
+
+type WizardProps = {
+  workspaceId: string;
+  sessionKey: object;
+  initialPost?: PostDetailsResponse;
+  initialMedia?: MediaResponse | null;
 };
 
-export default function CreatePostWizard() {
+function WorkspacePostWizard({
+  workspaceId,
+  sessionKey,
+  initialPost,
+  initialMedia = null,
+}: WizardProps) {
+  const router = useRouter();
+
+  const authStore = useAuthStore();
+
+  const editing = initialPost !== undefined;
+
+  const [initialValues] = useState(() => getDraftInitialValues(initialPost));
+
   const [step, setStep] = useState<WizardStep>(1);
 
-  // Step 1: Media
-  const [mediaId, setMediaId] = useState("");
+  const [media, setMedia] = useState<MediaResponse | null>(initialMedia);
 
-  // Step 2: Platforms
-  const [platforms, setPlatforms] = useState<Platform[]>([]);
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    initialValues.platforms,
+  );
 
-  // Step 3: Platform-specific content
-  const [contents, setContents] = useState<PlatformContent>({});
+  const [title, setTitle] = useState(initialValues.title);
 
-  // Step 5: Publishing
-  const [publishingMode, setPublishingMode] = useState<PublishingMode>("now");
+  const [description, setDescription] = useState(initialValues.description);
 
-  const [scheduledDate, setScheduledDate] = useState("");
-  const [scheduledTime, setScheduledTime] = useState("");
+  const [contents, setContents] = useState<PlatformContent>(
+    initialValues.contents,
+  );
 
-  // Wizard validation
   const [error, setError] = useState("");
-  const [showValidation, setShowValidation] = useState(false);
+
+  const [saving, setSaving] = useState(false);
+
+  const [saved, setSaved] = useState(false);
+
+  const [uncertain, setUncertain] = useState(false);
+
+  const [conflict, setConflict] = useState(false);
+
+  const submitting = useRef(false);
+
+  const requestRef = useRef<AbortController | null>(null);
+
+  const locked = saving || saved || uncertain || conflict;
+
+  const returnPath = initialPost ? `/posts/${initialPost.id}` : "/posts";
+
+  useEffect(() => {
+    return () => {
+      requestRef.current?.abort();
+    };
+  }, [sessionKey]);
+
+  function isCurrentSession() {
+    const current = authStore.getSnapshot();
+
+    return current.session === sessionKey && current.action === null;
+  }
 
   function goToStep(target: WizardStep) {
+    if (locked || submitting.current) {
+      return;
+    }
+
     setStep(target);
+
     setError("");
   }
 
-  function selectMedia(id: string) {
-    const media = mediaItems.find((item) => item.id === id);
+  function selectMedia(selected: MediaResponse | null) {
+    if (locked || submitting.current) {
+      return;
+    }
 
-    if (id && media?.status !== "ready") return;
+    if (
+      selected &&
+      selected.workspaceId.toLowerCase() !== workspaceId.toLowerCase()
+    ) {
+      setError("The selected media belongs to another workspace.");
 
-    setMediaId(id);
+      return;
+    }
+
+    setMedia(selected);
+
     setError("");
   }
 
   function togglePlatform(platform: Platform) {
-    const account = platformAccounts.find((item) => item.platform === platform);
-
-    if (!isAccountConnected(account)) return;
+    if (locked || submitting.current) {
+      return;
+    }
 
     setPlatforms((previous) =>
       previous.includes(platform)
-        ? previous.filter((p) => p !== platform)
+        ? previous.filter((item) => item !== platform)
         : [...previous, platform],
     );
 
@@ -85,6 +274,10 @@ export default function CreatePostWizard() {
   }
 
   function updateContent(platform: Platform, fields: Partial<Content>) {
+    if (locked || submitting.current) {
+      return;
+    }
+
     setContents((previous) => ({
       ...previous,
       [platform]: {
@@ -97,175 +290,230 @@ export default function CreatePostWizard() {
     setError("");
   }
 
-  function isMediaValid() {
-    return mediaItems.find((item) => item.id === mediaId)?.status === "ready";
-  }
+  function getRequest(): CreatePostRequest {
+    if (
+      media &&
+      media.workspaceId.toLowerCase() !== workspaceId.toLowerCase()
+    ) {
+      throw new Error("Invalid media workspace.");
+    }
 
-  function arePlatformsValid() {
-    return (
-      platforms.length > 0 &&
-      platforms.every((platform) => {
-        const account = platformAccounts.find(
-          (item) => item.platform === platform,
-        );
-
-        return isAccountConnected(account);
-      })
+    return buildDraftRequest(
+      title,
+      description,
+      media?.id ?? null,
+      platforms,
+      contents,
     );
   }
 
-  function isContentValid() {
-    return validateAllPlatformContents(platforms, contents);
-  }
-
   function nextStep() {
-    // Step 1 -> Step 2
+    if (locked || submitting.current) {
+      return;
+    }
+
     if (step === 1) {
-      if (!isMediaValid()) {
-        setError("Select a ready media asset to continue.");
-        return;
-      }
-
       goToStep(2);
+
       return;
     }
 
-    // Step 2 -> Step 3
     if (step === 2) {
-      if (!arePlatformsValid()) {
-        setError("Select at least one connected platform.");
-        return;
-      }
-
       goToStep(3);
+
       return;
     }
 
-    // Step 3 -> Step 4
-    if (step === 3) {
-      if (!isContentValid()) {
-        setShowValidation(true);
-        setError("Complete the required content for all selected platforms.");
-        return;
-      }
+    if (step === 3 || step === 4) {
+      try {
+        getRequest();
 
-      setShowValidation(false);
-      goToStep(4);
-      return;
-    }
-
-    // Step 4 -> Step 5
-    // Revalidate all previous steps.
-    if (step === 4) {
-      if (!isMediaValid()) {
-        goToStep(1);
+        goToStep(step === 3 ? 4 : 5);
+      } catch (validationError) {
         setError(
-          "The selected media is no longer ready. Choose a ready asset.",
+          validationError instanceof Error
+            ? validationError.message
+            : "Invalid draft information.",
         );
-        return;
       }
-
-      if (!arePlatformsValid()) {
-        goToStep(2);
-        setError(
-          "Review your selected platforms. At least one connected account is required.",
-        );
-        return;
-      }
-
-      if (!isContentValid()) {
-        setShowValidation(true);
-        goToStep(3);
-        setError("Complete the required content for all selected platforms.");
-        return;
-      }
-
-      setShowValidation(false);
-      goToStep(5);
-      return;
     }
-
-    // Step 5 has no execution action in TASK #13.
   }
 
   function previousStep() {
-    if (step === 1) return;
+    if (step === 1 || locked) {
+      return;
+    }
 
-    const previous: WizardStep =
-      step === 5 ? 4 : step === 4 ? 3 : step === 3 ? 2 : 1;
+    goToStep((step - 1) as WizardStep);
+  }
 
-    goToStep(previous);
+  async function saveDraft() {
+    if (submitting.current || locked || step !== 5 || !isCurrentSession()) {
+      return;
+    }
+
+    setError("");
+
+    let request: CreatePostRequest;
+
+    try {
+      request = getRequest();
+    } catch (validationError) {
+      setError(
+        validationError instanceof Error
+          ? validationError.message
+          : "Invalid draft information.",
+      );
+
+      return;
+    }
+
+    submitting.current = true;
+
+    setSaving(true);
+
+    const controller = new AbortController();
+
+    requestRef.current = controller;
+
+    try {
+      const post = initialPost
+        ? await updatePost(
+            workspaceId,
+            initialPost.id,
+            {
+              ...request,
+              version: initialPost.version,
+            },
+            controller.signal,
+          )
+        : await createPost(workspaceId, request, controller.signal);
+
+      if (controller.signal.aborted || !isCurrentSession()) {
+        return;
+      }
+
+      setSaved(true);
+
+      router.replace(`/posts/${post.id}`);
+    } catch (requestError) {
+      if (controller.signal.aborted || !isCurrentSession()) {
+        return;
+      }
+
+      if (requestError instanceof ApiError && requestError.status === 409) {
+        setConflict(true);
+
+        setError(getErrorMessage(requestError, editing));
+
+        return;
+      }
+
+      const definitiveFailure =
+        requestError instanceof ApiError &&
+        [400, 401, 403, 404, 415, 429].includes(requestError.status);
+
+      if (!definitiveFailure) {
+        setUncertain(true);
+      }
+
+      setError(getErrorMessage(requestError, editing));
+
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        void authStore.refresh(true);
+      }
+    } finally {
+      if (requestRef.current === controller) {
+        requestRef.current = null;
+      }
+
+      submitting.current = false;
+
+      if (!controller.signal.aborted && isCurrentSession()) {
+        setSaving(false);
+      }
+    }
   }
 
   return (
-    <Page>
-      <PageHeader
-        eyebrow="Create content"
-        title="Create post"
-        description="One idea. Your voice. Every channel."
-      />
-
+    <>
       <WizardStepper
         step={step}
+        disabled={locked}
         onStepChange={(target) => {
-          // Allow navigation backward only.
           if (target <= step) {
             goToStep(target);
           }
         }}
       />
 
-      <p className="text-xs text-subtle">Step {step} of 5</p>
+      <p className="text-xs text-subtle">
+        Step {step} of 5
+        {initialPost && <> · Editing version {initialPost.version}</>}
+      </p>
 
-      {/* Step 1 */}
-      {step === 1 && (
-        <MediaSelectionStep mediaId={mediaId} onSelect={selectMedia} />
-      )}
+      <div aria-busy={saving}>
+        {step === 1 && (
+          <MediaSelectionStep
+            workspaceId={workspaceId}
+            selectedMedia={media}
+            onSelect={selectMedia}
+          />
+        )}
 
-      {/* Step 2 */}
-      {step === 2 && (
-        <PlatformSelectionStep
-          platforms={platforms}
-          onToggle={togglePlatform}
-        />
-      )}
+        {step === 2 && (
+          <PlatformSelectionStep
+            platforms={platforms}
+            onToggle={togglePlatform}
+          />
+        )}
 
-      {/* Step 3 */}
-      {step === 3 && (
-        <ContentStep
-          platforms={platforms}
-          mediaId={mediaId}
-          contents={contents}
-          onContentChange={updateContent}
-          showValidation={showValidation}
-        />
-      )}
+        {step === 3 && (
+          <ContentStep
+            title={title}
+            description={description}
+            onTitleChange={(value) => {
+              if (locked || submitting.current) {
+                return;
+              }
 
-      {/* Step 4 */}
-      {step === 4 && (
-        <ReviewStep
-          mediaId={mediaId}
-          platforms={platforms}
-          contents={contents}
-          onEditMedia={() => goToStep(1)}
-          onEditPlatforms={() => goToStep(2)}
-          onEditContent={() => goToStep(3)}
-        />
-      )}
+              setTitle(value);
 
-      {/* Step 5 */}
-      {step === 5 && (
-        <PublishingStep
-          mode={publishingMode}
-          onModeChange={setPublishingMode}
-          scheduledDate={scheduledDate}
-          onDateChange={setScheduledDate}
-          scheduledTime={scheduledTime}
-          onTimeChange={setScheduledTime}
-          mediaId={mediaId}
-          platforms={platforms}
-        />
-      )}
+              setError("");
+            }}
+            onDescriptionChange={(value) => {
+              if (locked || submitting.current) {
+                return;
+              }
+
+              setDescription(value);
+
+              setError("");
+            }}
+            platforms={platforms}
+            media={media}
+            contents={contents}
+            onContentChange={updateContent}
+          />
+        )}
+
+        {step === 4 && (
+          <ReviewStep
+            title={title}
+            description={description}
+            media={media}
+            platforms={platforms}
+            contents={contents}
+            onEditMedia={() => goToStep(1)}
+            onEditPlatforms={() => goToStep(2)}
+            onEditContent={() => goToStep(3)}
+          />
+        )}
+
+        {step === 5 && (
+          <PublishingStep title={title} media={media} platforms={platforms} />
+        )}
+      </div>
 
       {error && (
         <p role="alert" className="error-note">
@@ -273,30 +521,67 @@ export default function CreatePostWizard() {
         </p>
       )}
 
+      {saved && (
+        <p role="status" className="text-sm">
+          {editing ? "Draft updated." : "Draft saved."}
+
+          {" Opening post details…"}
+        </p>
+      )}
+
       <footer className="wizard-footer">
-        {step === 1 ? (
+        {uncertain || conflict || step === 1 ? (
           <Button variant="ghost" asChild>
-            <Link href="/posts">
+            <Link href={returnPath}>
               <ArrowLeft size={15} />
-              All posts
+
+              {editing ? "View post" : "All posts"}
             </Link>
           </Button>
         ) : (
-          <Button type="button" variant="ghost" onClick={previousStep}>
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={locked}
+            onClick={previousStep}
+          >
             <ArrowLeft size={15} />
             Back
           </Button>
         )}
 
         {step === 5 ? (
-          <Button type="button" variant="brutal" size="lg" disabled>
-            Publishing — backend required
-            <ArrowRight size={16} />
+          <Button
+            type="button"
+            variant="brutal"
+            size="lg"
+            disabled={locked}
+            onClick={() => void saveDraft()}
+          >
+            {saving ? (
+              <LoaderCircle size={16} className="animate-spin" />
+            ) : (
+              <Save size={16} />
+            )}
+
+            {saving
+              ? "Saving…"
+              : saved
+                ? "Saved"
+                : editing
+                  ? "Save changes"
+                  : "Save draft"}
           </Button>
         ) : (
-          <Button type="button" variant="brutal" size="lg" onClick={nextStep}>
+          <Button
+            type="button"
+            variant="brutal"
+            size="lg"
+            disabled={locked}
+            onClick={nextStep}
+          >
             {step === 1
-              ? "Select & continue"
+              ? "Continue to platforms"
               : step === 2
                 ? "Continue to content"
                 : step === 3
@@ -307,6 +592,6 @@ export default function CreatePostWizard() {
           </Button>
         )}
       </footer>
-    </Page>
+    </>
   );
 }

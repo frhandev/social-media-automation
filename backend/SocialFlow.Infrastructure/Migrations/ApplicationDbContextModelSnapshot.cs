@@ -236,8 +236,6 @@ namespace SocialFlow.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("WorkspaceId", "Id");
-
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("StorageKey")
@@ -257,6 +255,138 @@ namespace SocialFlow.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_MediaAssets_SizeBytes", "size_bytes > 0 AND size_bytes <= 104857600");
 
                             t.HasCheckConstraint("CK_MediaAssets_StorageKey", "storage_key =\r\nreplace(workspace_id::text, '-', '')\r\n|| '/' ||\r\nreplace(id::text, '-', '')");
+                        });
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Posts.Post", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("MediaAssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("media_asset_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L)
+                        .HasColumnName("version");
+
+                    b.Property<string>("WorkflowStatus")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("workflow_status");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("WorkspaceId", "MediaAssetId");
+
+                    b.HasIndex("WorkspaceId", "CreatedAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("Posts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Posts_Title_NotBlank", "length(trim(title)) > 0");
+
+                            t.HasCheckConstraint("CK_Posts_Version_Positive", "version >= 1");
+
+                            t.HasCheckConstraint("CK_Posts_WorkflowStatus", "workflow_status IN ('draft', 'ready')");
+                        });
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Posts.PostPlatformContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasMaxLength(5000)
+                        .HasColumnType("character varying(5000)")
+                        .HasColumnName("body");
+
+                    b.Property<string>("CallToAction")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("call_to_action");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("platform");
+
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.PrimitiveCollection<string[]>("Tags")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("tags");
+
+                    b.Property<string>("Title")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("workspace_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId", "Platform")
+                        .IsUnique();
+
+                    b.HasIndex("WorkspaceId", "PostId");
+
+                    b.ToTable("PostPlatformContents", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PostPlatformContents_Platform", "platform IN ('youtube', 'tiktok', 'instagram')");
                         });
                 });
 
@@ -547,6 +677,43 @@ namespace SocialFlow.Infrastructure.Migrations
                     b.Navigation("Workspace");
                 });
 
+            modelBuilder.Entity("SocialFlow.Domain.Posts.Post", b =>
+                {
+                    b.HasOne("SocialFlow.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocialFlow.Domain.Workspaces.Workspace", "Workspace")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SocialFlow.Domain.Media.MediaAsset", "MediaAsset")
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId", "MediaAssetId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("MediaAsset");
+
+                    b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Posts.PostPlatformContent", b =>
+                {
+                    b.HasOne("SocialFlow.Domain.Posts.Post", "Post")
+                        .WithMany("PlatformContents")
+                        .HasForeignKey("WorkspaceId", "PostId")
+                        .HasPrincipalKey("WorkspaceId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
+                });
+
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>
                 {
                     b.HasOne("SocialFlow.Infrastructure.Identity.ApplicationUser", null)
@@ -590,6 +757,11 @@ namespace SocialFlow.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Workspace");
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.Posts.Post", b =>
+                {
+                    b.Navigation("PlatformContents");
                 });
 
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>

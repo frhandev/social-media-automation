@@ -1,14 +1,23 @@
-import { PlatformBadge } from "@/components/layout/PlatformBadge";
-import { MediaThumb, SectionTitle, sizeLabel } from "@/components/shared";
-import { Button } from "@/components/ui/button";
-import { mediaItems } from "@/lib/mock-data";
-import { Platform } from "@/types/platform/Platform";
-import { PlatformContent } from "@/types/platform/PlatformContent";
-import { Content } from "@/types/post/Content";
 import { ArrowUpRight } from "lucide-react";
 
-type ReviewStepProps = {
-  mediaId: string;
+import { PlatformBadge } from "@/components/layout/PlatformBadge";
+
+import { SectionTitle, sizeLabel } from "@/components/shared";
+
+import { Button } from "@/components/ui/button";
+
+import type { MediaResponse } from "@/lib/api/media";
+import type { Platform } from "@/types/platform/Platform";
+import type { PlatformContent } from "@/types/platform/PlatformContent";
+
+import WizardMediaPreview from "./WizardMediaPreview";
+
+import { EMPTY_CONTENT } from "./draft-validation";
+
+type Props = {
+  title: string;
+  description: string;
+  media: MediaResponse | null;
   platforms: Platform[];
   contents: PlatformContent;
 
@@ -17,104 +26,69 @@ type ReviewStepProps = {
   onEditContent: () => void;
 };
 
-type ContentSummaryProps = {
-  platform: Platform;
-  content: Content;
-};
-
-function ContentSummary({ platform, content }: ContentSummaryProps) {
-  const isInstagram = platform === "instagram";
-
-  const titleLabel = platform === "youtube" ? "Title" : "Hook";
-
-  const bodyLabel = platform === "youtube" ? "Description" : "Caption";
-
-  const tagsLabel = platform === "youtube" ? "Tags" : "Hashtags";
-
+function EditButton({ onClick }: { onClick: () => void }) {
   return (
-    <article className="min-w-0 space-y-4 border-b border-border pb-6 last:border-0 last:pb-0">
-      <PlatformBadge platform={platform} />
-
-      {!isInstagram && (
-        <div className="space-y-1">
-          <p className="eyebrow">{titleLabel}</p>
-          <h3 className="wrap-break-word font-display text-lg font-semibold">
-            {content.title}
-          </h3>
-        </div>
-      )}
-
-      <div className="space-y-1">
-        <p className="eyebrow">{bodyLabel}</p>
-        <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
-          {content.body}
-        </p>
-      </div>
-
-      {content.tags.trim() && (
-        <div className="space-y-1">
-          <p className="eyebrow">{tagsLabel}</p>
-          <p className="whitespace-pre-wrap wrap-break-word text-sm text-brand-2">
-            {content.tags}
-          </p>
-        </div>
-      )}
-
-      {isInstagram && content.cta.trim() && (
-        <div className="space-y-1">
-          <p className="eyebrow">Call to action</p>
-          <p className="wrap-break-word text-sm font-medium">{content.cta}</p>
-        </div>
-      )}
-    </article>
+    <Button type="button" variant="ghost" size="sm" onClick={onClick}>
+      Edit
+      <ArrowUpRight size={14} />
+    </Button>
   );
 }
 
 export default function ReviewStep({
-  mediaId,
+  title,
+  description,
+  media,
   platforms,
   contents,
   onEditMedia,
   onEditPlatforms,
   onEditContent,
-}: ReviewStepProps) {
-  const media = mediaItems.find((item) => item.id === mediaId);
-
+}: Props) {
   return (
     <section className="min-w-0 space-y-6">
       <div>
         <SectionTitle>Review your post</SectionTitle>
 
         <p className="text-sm text-muted-foreground">
-          Make sure everything looks right before continuing.
+          Make sure everything looks right before saving your draft.
         </p>
       </div>
 
-      {/* Media */}
+      <div className="review-row">
+        <p className="eyebrow">General information</p>
+
+        <div className="min-w-0 space-y-2">
+          <h3 className="wrap-break-word font-display text-lg font-semibold">
+            {title}
+          </h3>
+
+          <p className="whitespace-pre-wrap wrap-break-word text-sm text-muted-foreground">
+            {description || "No description provided."}
+          </p>
+        </div>
+
+        <EditButton onClick={onEditContent} />
+      </div>
+
       <div className="review-row">
         <p className="eyebrow">Media</p>
 
         <div className="flex min-w-0 flex-wrap items-center gap-5">
           <div className="w-28 shrink-0 overflow-hidden rounded-lg border border-border">
-            <MediaThumb media={media} compact />
+            <WizardMediaPreview media={media} />
           </div>
 
           <div className="min-w-0 space-y-2">
             {media ? (
               <>
                 <p className="break-all text-sm font-semibold">
-                  {media.filename}
-                </p>
-
-                <p className="text-xs leading-6 text-subtle">
-                  {media.type === "video" ? "Video" : "Image"}
-                  {" · "}
-                  {media.format}
-                  {" · "}
-                  {media.width} × {media.height}
+                  {media.originalFileName}
                 </p>
 
                 <p className="text-xs text-subtle">
+                  {media.mimeType}
+                  {" · "}
                   {sizeLabel(media.sizeBytes)}
                 </p>
               </>
@@ -126,13 +100,9 @@ export default function ReviewStep({
           </div>
         </div>
 
-        <Button type="button" variant="ghost" size="sm" onClick={onEditMedia}>
-          Edit
-          <ArrowUpRight size={14} />
-        </Button>
+        <EditButton onClick={onEditMedia} />
       </div>
 
-      {/* Platforms */}
       <div className="review-row">
         <p className="eyebrow">Platforms</p>
 
@@ -148,56 +118,60 @@ export default function ReviewStep({
           )}
         </div>
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={onEditPlatforms}
-        >
-          Edit
-          <ArrowUpRight size={14} />
-        </Button>
+        <EditButton onClick={onEditPlatforms} />
       </div>
 
-      {/* Platform content */}
       <div className="review-row">
         <p className="eyebrow">Platform content</p>
 
         <div className="min-w-0 space-y-7">
+          {platforms.length === 0 && (
+            <p className="text-sm text-muted-foreground">
+              No platform-specific content.
+            </p>
+          )}
+
           {platforms.map((platform) => {
-            const content = contents[platform];
-
-            if (!content) {
-              return (
-                <div key={platform} className="space-y-2">
-                  <PlatformBadge platform={platform} />
-
-                  <p className="text-sm text-destructive">
-                    Content is missing for this platform.
-                  </p>
-                </div>
-              );
-            }
+            const content = contents[platform] ?? EMPTY_CONTENT;
 
             return (
-              <ContentSummary
+              <article
                 key={platform}
-                platform={platform}
-                content={content}
-              />
+                className="min-w-0 space-y-4 border-b border-border pb-6 last:border-0 last:pb-0"
+              >
+                <PlatformBadge platform={platform} />
+
+                {content.title.trim() && (
+                  <h3 className="wrap-break-word font-display text-lg font-semibold">
+                    {content.title}
+                  </h3>
+                )}
+
+                <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
+                  {content.body || "No content provided."}
+                </p>
+
+                {content.tags.trim() && (
+                  <p className="wrap-break-word text-sm text-brand-2">
+                    {content.tags}
+                  </p>
+                )}
+
+                {content.cta.trim() && (
+                  <p className="wrap-break-word text-sm font-medium">
+                    {content.cta}
+                  </p>
+                )}
+              </article>
             );
           })}
         </div>
 
-        <Button type="button" variant="ghost" size="sm" onClick={onEditContent}>
-          Edit
-          <ArrowUpRight size={14} />
-        </Button>
+        <EditButton onClick={onEditContent} />
       </div>
 
       <p className="text-xs leading-6 text-subtle">
-        This is a review of your prepared content. No content has been published
-        or scheduled.
+        No content has been published or scheduled.
       </p>
     </section>
   );

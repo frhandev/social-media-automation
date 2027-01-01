@@ -110,6 +110,7 @@ public sealed class MediaController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
         var error = ReadContext(out var context);
@@ -280,6 +281,12 @@ public sealed class MediaController(
             MediaResourceStatus.NotFound => Problem(
                 statusCode: StatusCodes.Status404NotFound,
                 title: "Media unavailable."
+            ),
+
+            MediaResourceStatus.InUse => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Media is in use.",
+                detail: "This media is linked to one or more posts."
             ),
 
             _ => throw new InvalidOperationException("Unexpected media resource result."),

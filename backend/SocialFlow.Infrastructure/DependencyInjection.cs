@@ -5,11 +5,13 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using SocialFlow.Application.Authentication;
 using SocialFlow.Application.Media;
+using SocialFlow.Application.Posts;
 using SocialFlow.Application.Workspaces;
 using SocialFlow.Infrastructure.Configuration;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Media;
 using SocialFlow.Infrastructure.Persistence;
+using SocialFlow.Infrastructure.Posts;
 using SocialFlow.Infrastructure.Workspaces;
 
 namespace SocialFlow.Infrastructure.DependencyInjection;
@@ -81,6 +83,10 @@ public static class DependencyInjection
         services.AddScoped<IMediaUploadService, MediaUploadService>();
 
         services.AddScoped<IMediaResourceService, MediaResourceService>();
+
+        services.AddScoped<IPostQueryService, PostQueryService>();
+
+        services.AddScoped<IPostCommandService, PostCommandService>();
 
         services
             .AddHealthChecks()

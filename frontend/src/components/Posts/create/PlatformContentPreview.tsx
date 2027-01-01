@@ -1,18 +1,24 @@
 import { PlatformBadge, PLATFORMS } from "@/components/layout/PlatformBadge";
-import { MediaThumb, SectionTitle } from "@/components/shared";
-import MediaItem from "@/types/media/MediaItem";
-import { Platform } from "@/types/platform/Platform";
-import { Content } from "@/types/post/Content";
+
+import { SectionTitle } from "@/components/shared";
+
+import type { MediaResponse } from "@/lib/api/media";
+import type { Platform } from "@/types/platform/Platform";
+import type { Content } from "@/types/post/Content";
+
+import WizardMediaPreview from "./WizardMediaPreview";
 
 type Props = {
   platform: Platform;
   content: Content;
-  media?: MediaItem;
+  media: MediaResponse | null;
 };
 
-function PlatformContentPreview({ platform, content, media }: Props) {
-  const showTitle = platform !== "instagram";
-
+export default function PlatformContentPreview({
+  platform,
+  content,
+  media,
+}: Props) {
   return (
     <aside className="min-w-0">
       <SectionTitle>
@@ -23,29 +29,23 @@ function PlatformContentPreview({ platform, content, media }: Props) {
       </SectionTitle>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        <div className=" flex items-center justify-between p-4">
+        <div className="flex items-center justify-between p-4">
           <PlatformBadge platform={platform} />
 
           <span className="text-[10px] text-subtle">PREVIEW</span>
         </div>
 
-        <MediaThumb media={media} />
+        <WizardMediaPreview media={media} />
 
         <div className="space-y-4 p-5">
-          {showTitle && (
+          {(platform !== "instagram" || content.title.trim()) && (
             <h3 className="wrap-break-word font-display text-lg font-semibold">
-              {content.title.trim() ||
-                (platform === "youtube"
-                  ? "Your video title"
-                  : "Your video hook")}
+              {content.title.trim() || "Your post title"}
             </h3>
           )}
 
           <p className="whitespace-pre-wrap wrap-break-word text-sm leading-6 text-muted-foreground">
-            {content.body.trim() ||
-              (platform === "youtube"
-                ? "Your video description will appear here."
-                : "Your caption will appear here.")}
+            {content.body.trim() || "Your content will appear here."}
           </p>
 
           {content.tags.trim() && (
@@ -54,7 +54,7 @@ function PlatformContentPreview({ platform, content, media }: Props) {
             </p>
           )}
 
-          {platform === "instagram" && content.cta.trim() && (
+          {content.cta.trim() && (
             <p className="text-sm font-semibold">{content.cta}</p>
           )}
         </div>
@@ -67,5 +67,3 @@ function PlatformContentPreview({ platform, content, media }: Props) {
     </aside>
   );
 }
-
-export default PlatformContentPreview;

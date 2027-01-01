@@ -1,80 +1,241 @@
-import Link from "next/link";
-import { ArrowLeft, CalendarClock } from "lucide-react";
+"use client";
 
-import { mediaItems, posts, workspace } from "@/lib/mock-data";
+import { useState } from "react";
+
+import Link from "next/link";
+
+import { ArrowLeft, LoaderCircle, Pencil } from "lucide-react";
+
+import { useAuth } from "@/context/AuthContext";
+
+import { useWorkspace } from "@/context/WorkspaceContext";
+
+import MediaDetails from "@/components/Media/MediaDetails";
+
+import type { PostDetailsResponse } from "@/types/post/PostContracts";
+
 import { PageHeader } from "../layout/PageHeader";
 import { PlatformBadge } from "../layout/PlatformBadge";
 import { StatusBadge } from "../layout/StatusBadge";
-import {
-  EmptyState,
-  MediaFacts,
-  MediaThumb,
-  Page,
-  SectionTitle,
-} from "../shared";
-import { Button } from "../ui/button";
-import { formatDate } from "@/lib/helperFunctions";
 
-const TIME_ZONE = "Europe/Istanbul";
+import { EmptyState, Page, SectionTitle } from "../shared";
+
+import { Button } from "../ui/button";
+
+import { usePostDetails } from "./usePostDetails";
+
+import DeletePostDialog from "./DeletePostDialog";
+
+function formatPostDate(value: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+function BackToPosts() {
+  return (
+    <Link
+      href="/posts"
+      className="inline-flex items-center gap-2 text-xs text-muted-foreground"
+    >
+      <ArrowLeft size={14} />
+      All posts
+    </Link>
+  );
+}
+
+function LoadingDetails() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center justify-center gap-2 py-12 text-muted-foreground"
+    >
+      <LoaderCircle size={18} className="animate-spin" />
+      Loading post details…
+    </div>
+  );
+}
 
 export default function PostDetails({ id }: { id: string }) {
-  const post = posts.find((p) => p.id === id);
+  const { session, action } = useAuth();
 
-  if (!post) {
-    return (
-      <Page>
+  const { state, activeWorkspace, contextVersion, pending } = useWorkspace();
+
+  return (
+    <Page>
+      <BackToPosts />
+
+      {session.status !== "authenticated" ||
+      action !== null ||
+      state.status === "loading" ||
+      pending ? (
+        <LoadingDetails />
+      ) : !activeWorkspace || contextVersion === null ? (
         <EmptyState
-          title="Post not found."
-          description="This post is not available in this demo workspace."
+          title="No active workspace."
+          description="Select a workspace to view this post."
           action={
             <Button asChild variant="outline">
               <Link href="/posts">Back to posts</Link>
             </Button>
           }
         />
-      </Page>
+      ) : (
+        <WorkspacePostDetails
+          key={`${activeWorkspace.id}:${contextVersion}:${id}`}
+          workspaceId={activeWorkspace.id}
+          workspaceName={activeWorkspace.name}
+          contextVersion={contextVersion}
+          postId={id}
+          sessionKey={session}
+          canManage={activeWorkspace.role === "owner"}
+        />
+      )}
+    </Page>
+  );
+}
+
+function WorkspacePostDetails({
+  workspaceId,
+  workspaceName,
+  contextVersion,
+  postId,
+  sessionKey,
+  canManage,
+}: {
+  workspaceId: string;
+  workspaceName: string;
+  contextVersion: number;
+  postId: string;
+  sessionKey: object;
+  canManage: boolean;
+}) {
+  const { state, reload } = usePostDetails(
+    workspaceId,
+    postId,
+    contextVersion,
+    sessionKey,
+  );
+
+  if (state.status === "loading") {
+    return <LoadingDetails />;
+  }
+
+  if (state.status === "not-found") {
+    return (
+      <EmptyState
+        title="Post not found."
+        description="This post is not available in the current workspace."
+        action={
+          <Button asChild variant="outline">
+            <Link href="/posts">Back to posts</Link>
+          </Button>
+        }
+      />
     );
   }
 
-  const media = mediaItems.find((m) => m.id === post.mediaId);
+  if (state.status === "error") {
+    return (
+      <div
+        role="alert"
+        className="space-y-4 rounded-lg border border-border p-6"
+      >
+        <div>
+          <h2 className="font-semibold">Unable to load post details.</h2>
+
+          <p className="mt-1 text-sm text-muted-foreground">{state.message}</p>
+        </div>
+
+        <Button variant="outline" onClick={reload}>
+          Try again
+        </Button>
+      </div>
+    );
+  }
 
   return (
-    <Page>
-      <Link
-        href="/posts"
-        className="inline-flex items-center gap-2 text-xs text-muted-foreground"
-      >
-        <ArrowLeft size={14} />
-        All posts
-      </Link>
+    <PostContent
+      key={`${state.data.id}:${state.data.version}`}
+      post={state.data}
+      workspaceName={workspaceName}
+      sessionKey={sessionKey}
+      canManage={canManage && state.data.workflowStatus === "draft"}
+      onReload={reload}
+    />
+  );
+}
 
+function PostContent({
+  post,
+  workspaceName,
+  sessionKey,
+  canManage,
+  onReload,
+}: {
+  post: PostDetailsResponse;
+  workspaceName: string;
+  sessionKey: object;
+  canManage: boolean;
+  onReload: () => void;
+}) {
+  return (
+    <>
       <PageHeader
         eyebrow="Post details"
         title={post.title}
         description={
           <>
-            Created {formatDate(post.createdAt, false, true)} · {workspace.name}
+            Created {formatPostDate(post.createdAtUtc)}
+            {" · "}
+            {workspaceName}
           </>
         }
-        action={<StatusBadge status={post.status} />}
+        action={
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={post.workflowStatus} />
+
+            {canManage && (
+              <>
+                <Button variant="outline" asChild>
+                  <Link href={`/posts/${post.id}/edit`}>
+                    <Pencil size={15} />
+                    Edit post
+                  </Link>
+                </Button>
+
+                <DeletePostDialog
+                  post={post}
+                  sessionKey={sessionKey}
+                  onReload={onReload}
+                />
+              </>
+            )}
+          </div>
+        }
       />
 
       <div className="editor-layout">
-        <div className="space-y-8">
+        <div className="min-w-0 space-y-8">
           <section className="panel">
             <SectionTitle>Post information</SectionTitle>
 
-            <p className="text-sm leading-7 text-muted-foreground">
-              {post.excerpt || "No description provided."}
+            <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7 text-muted-foreground">
+              {post.description || "No description provided."}
             </p>
 
             <div className="mt-6 border-t border-border pt-5">
               <h3 className="mb-3 text-xs font-semibold">Target platforms</h3>
 
               <div className="flex flex-wrap gap-2">
-                {post.platforms.length ? (
-                  post.platforms.map((platform) => (
-                    <PlatformBadge key={platform} platform={platform} />
+                {post.platformContents.length > 0 ? (
+                  post.platformContents.map((content) => (
+                    <PlatformBadge
+                      key={content.platform}
+                      platform={content.platform}
+                    />
                   ))
                 ) : (
                   <p className="text-xs text-subtle">No platforms selected.</p>
@@ -83,70 +244,180 @@ export default function PostDetails({ id }: { id: string }) {
             </div>
           </section>
 
-          <section>
+          <section className="space-y-4">
+            <SectionTitle>Platform content</SectionTitle>
+
+            {post.platformContents.length === 0 ? (
+              <EmptyState
+                title="No platform content."
+                description="This post does not have platform-specific content yet."
+              />
+            ) : (
+              post.platformContents.map((content) => (
+                <article
+                  key={content.platform}
+                  className="panel min-w-0 space-y-5"
+                >
+                  <PlatformBadge platform={content.platform} />
+
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      Title
+                    </h3>
+
+                    <p className="wrap-break-word text-sm font-semibold">
+                      {content.title || "No title provided."}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      Content
+                    </h3>
+
+                    <p className="whitespace-pre-wrap wrap-break-word text-sm leading-7">
+                      {content.body || "No content provided."}
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      Tags
+                    </h3>
+
+                    {content.tags.length > 0 ? (
+                      <div className="flex flex-wrap gap-2">
+                        {content.tags.map((tag, index) => (
+                          <span
+                            key={`${tag}:${index}`}
+                            className="max-w-full break-all rounded-md border border-border bg-muted px-2 py-1 text-xs"
+                          >
+                            {tag.startsWith("#") ? tag : `#${tag}`}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-subtle">No tags.</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground">
+                      Call to action
+                    </h3>
+
+                    <p className="whitespace-pre-wrap wrap-break-word text-sm">
+                      {content.callToAction || "No call to action."}
+                    </p>
+                  </div>
+                </article>
+              ))
+            )}
+          </section>
+
+          <section className="space-y-4">
             <SectionTitle>Media</SectionTitle>
 
-            <div className="overflow-hidden rounded-lg border border-border bg-card">
-              <MediaThumb media={media} playback />
-
-              {media ? (
-                <div className="space-y-5 p-5">
-                  <p className="break-all text-sm font-semibold">
-                    {media.filename}
-                  </p>
-                  <MediaFacts media={media} />
-                </div>
-              ) : (
-                <p className="p-5 text-xs text-muted-foreground">
-                  No media available for this post.
-                </p>
-              )}
-            </div>
+            {post.mediaAssetId ? (
+              <PostMedia
+                key={`${post.workspaceId}:${post.mediaAssetId}`}
+                workspaceId={post.workspaceId}
+                mediaId={post.mediaAssetId}
+                sessionKey={sessionKey}
+              />
+            ) : (
+              <EmptyState
+                title="No media attached."
+                description="This post does not have an attached media file."
+              />
+            )}
           </section>
         </div>
 
-        <aside className="space-y-7">
-          <section className="panel">
-            <div className="mb-5 flex items-center gap-2">
-              <CalendarClock size={17} />
-              <h2 className="font-display font-semibold">
-                Publishing schedule
-              </h2>
-            </div>
-
-            <p className="font-display text-xl font-bold">
-              {formatDate(post.scheduledAt, true, true)}
-            </p>
-
-            <p className="mt-2 text-xs text-subtle">
-              Demo timezone: {TIME_ZONE}
-            </p>
-          </section>
-
+        <aside className="min-w-0 space-y-7">
           <section className="panel">
             <SectionTitle>Details</SectionTitle>
 
             <dl className="facts">
               <div>
                 <dt>Post ID</dt>
-                <dd>{post.id}</dd>
+
+                <dd className="break-all">{post.id}</dd>
+              </div>
+
+              <div>
+                <dt>Workspace</dt>
+
+                <dd className="wrap-break-word">{workspaceName}</dd>
               </div>
 
               <div>
                 <dt>Created</dt>
-                <dd>{formatDate(post.createdAt, true, true)}</dd>
+
+                <dd>{formatPostDate(post.createdAtUtc)}</dd>
+              </div>
+
+              <div>
+                <dt>Last updated</dt>
+
+                <dd>{formatPostDate(post.updatedAtUtc)}</dd>
               </div>
 
               <div>
                 <dt>Status</dt>
+
                 <dd>
-                  <StatusBadge status={post.status} />
+                  <StatusBadge status={post.workflowStatus} />
                 </dd>
               </div>
+
+              <div>
+                <dt>Version</dt>
+
+                <dd>{post.version}</dd>
+              </div>
             </dl>
+
+            <p className="mt-4 text-xs text-subtle">
+              Times shown in your local timezone.
+            </p>
           </section>
         </aside>
       </div>
-    </Page>
+    </>
+  );
+}
+
+function PostMedia({
+  workspaceId,
+  mediaId,
+  sessionKey,
+}: {
+  workspaceId: string;
+  mediaId: string;
+  sessionKey: object;
+}) {
+  const [expanded, setExpanded] = useState(true);
+
+  if (!expanded) {
+    return (
+      <Button variant="outline" onClick={() => setExpanded(true)}>
+        Show media details
+      </Button>
+    );
+  }
+
+  return (
+    <div className="panel">
+      <MediaDetails
+        workspaceId={workspaceId}
+        mediaId={mediaId}
+        sessionKey={sessionKey}
+        canDelete={false}
+        busy={false}
+        onDelete={() => {}}
+        onClose={() => setExpanded(false)}
+      />
+    </div>
   );
 }

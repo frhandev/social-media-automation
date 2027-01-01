@@ -22,60 +22,83 @@ const statuses = [
 function Filters({
   f,
   publishing = false,
+  postManagement = false,
 }: {
   f: ReturnType<typeof useFilters>;
   publishing?: boolean;
+  postManagement?: boolean;
 }) {
+  const availableStatuses = postManagement
+    ? ["draft", "ready"]
+    : statuses.filter(
+        (status) => !publishing || !["draft", "partial"].includes(status),
+      );
+
   return (
     <div className="flex flex-wrap items-center gap-3">
       <div className="search-field mr-auto">
         <Search size={16} />
+
         <input
           aria-label="Search posts"
           placeholder="Search your posts…"
           value={f.search}
+          maxLength={postManagement ? 255 : undefined}
           onChange={(e) => f.setSearch(e.target.value)}
         />
       </div>
+
       <Select
         label="Filter by status"
         value={f.status}
         onChange={f.setStatus}
         options={[
-          { value: "all", label: "All statuses" },
-          ...statuses
-            .filter((s) => !publishing || !["draft", "partial"].includes(s))
-            .map((s) => ({
-              value: s,
-              label:
-                s === "partial"
-                  ? "Mixed results"
-                  : s.charAt(0).toUpperCase() + s.slice(1),
-            })),
+          {
+            value: "all",
+            label: "All statuses",
+          },
+          ...availableStatuses.map((status) => ({
+            value: status,
+            label:
+              status === "partial"
+                ? "Mixed results"
+                : status.charAt(0).toUpperCase() + status.slice(1),
+          })),
         ]}
       />
+
       <Select
         label="Filter by platform"
         value={f.platform}
         onChange={f.setPlatform}
         options={[
-          { value: "all", label: "All platforms" },
-          ...(["youtube", "tiktok", "instagram"] as const).map((p) => ({
-            value: p,
-            label: PLATFORMS[p].label,
+          {
+            value: "all",
+            label: "All platforms",
+          },
+          ...(["youtube", "tiktok", "instagram"] as const).map((platform) => ({
+            value: platform,
+            label: PLATFORMS[platform].label,
           })),
         ]}
       />
-      <input
-        type="date"
-        className="form-control max-w-40"
-        aria-label={
-          publishing ? "Filter by scheduled date" : "Filter by created date"
-        }
-        value={f.date}
-        onChange={(e) => f.setDate(e.target.value)}
-      />
-      {(f.search || f.status !== "all" || f.platform !== "all" || f.date) && (
+
+      {!postManagement && (
+        <input
+          type="date"
+          className="form-control max-w-40"
+          aria-label={
+            publishing ? "Filter by scheduled date" : "Filter by created date"
+          }
+          value={f.date}
+          onChange={(e) => f.setDate(e.target.value)}
+        />
+      )}
+
+      {(f.search ||
+        f.status !== "all" ||
+        f.platform !== "all" ||
+        (!postManagement && f.date)) && (
         <Button
           size="sm"
           variant="ghost"
