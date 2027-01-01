@@ -3,20 +3,28 @@
 import { useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
+
 import { useRouter } from "next/navigation";
 
 import { ArrowLeft, ArrowRight, LoaderCircle, Save } from "lucide-react";
 
+import { useAuth, useAuthStore } from "@/context/AuthContext";
+
 import { useWorkspace } from "@/context/WorkspaceContext";
 
 import { ApiError } from "@/lib/api/ApiError";
-import { createPost } from "@/lib/api/post-commands";
+
+import { createPost, updatePost } from "@/lib/api/post-commands";
 
 import type { MediaResponse } from "@/lib/api/media";
 import type { Platform } from "@/types/platform/Platform";
 import type { PlatformContent } from "@/types/platform/PlatformContent";
 import type { Content } from "@/types/post/Content";
-import type { CreatePostRequest } from "@/types/post/PostContracts";
+
+import type {
+  CreatePostRequest,
+  PostDetailsResponse,
+} from "@/types/post/PostContracts";
 
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -31,9 +39,15 @@ import ContentStep from "./ContentStep";
 import ReviewStep from "./ReviewStep";
 import PublishingStep from "./PublishingStep";
 
-import { buildDraftRequest, EMPTY_CONTENT } from "./draft-validation";
+import EditDraftLoader from "./EditDraftLoader";
 
-function getErrorMessage(error: unknown): string {
+import {
+  buildDraftRequest,
+  getDraftInitialValues,
+  EMPTY_CONTENT,
+} from "./draft-validation";
+
+function getErrorMessage(error: unknown, editing: boolean): string {
   if (error instanceof ApiError) {
     switch (error.status) {
       case 400:
@@ -43,34 +57,53 @@ function getErrorMessage(error: unknown): string {
         return "Your session has expired. Sign in again.";
 
       case 403:
-        return "Only workspace owners can create drafts.";
+        return "Only workspace owners can save drafts.";
 
       case 404:
-        return "The workspace or selected media is unavailable.";
+        return "The workspace, post or selected media is unavailable.";
+
+      case 409:
+        return (
+          "This draft has changed or is no longer editable. " +
+          "Open the latest version before editing again."
+        );
+
+      case 415:
+        return "Unsupported request content type.";
 
       case 429:
         return "Too many requests. Try again later.";
     }
   }
 
-  return (
-    "The save result could not be confirmed. " +
-    "Check the posts list before trying again."
-  );
+  return editing
+    ? "The save result could not be confirmed. Open the post details before trying again."
+    : "The save result could not be confirmed. Check the posts list before trying again.";
 }
 
-export default function CreatePostWizard() {
+export default function CreatePostWizard({ postId }: { postId?: string }) {
+  const { session, action } = useAuth();
+
   const { state, activeWorkspace, contextVersion, pending } = useWorkspace();
+
+  const editing = postId !== undefined;
 
   return (
     <Page>
       <PageHeader
-        eyebrow="Create content"
-        title="Create post"
-        description="One idea. Your voice. Every channel."
+        eyebrow={editing ? "Manage content" : "Create content"}
+        title={editing ? "Edit post" : "Create post"}
+        description={
+          editing
+            ? "Update your content across every channel."
+            : "One idea. Your voice. Every channel."
+        }
       />
 
-      {state.status === "loading" || pending ? (
+      {session.status !== "authenticated" ||
+      action !== null ||
+      state.status === "loading" ||
+      pending ? (
         <div
           role="status"
           className="flex items-center justify-center gap-2 py-12 text-muted-foreground"
@@ -81,17 +114,17 @@ export default function CreatePostWizard() {
       ) : !activeWorkspace || contextVersion === null ? (
         <EmptyState
           title="No active workspace."
-          description="Select a workspace before creating a post."
+          description="Select a workspace before managing a post."
         />
       ) : activeWorkspace.role !== "owner" ? (
         <div
           role="alert"
           className="space-y-4 rounded-lg border border-border p-6"
         >
-          <h2 className="font-semibold">Draft creation is unavailable.</h2>
+          <h2 className="font-semibold">Draft management is unavailable.</h2>
 
           <p className="text-sm text-muted-foreground">
-            Only workspace owners can create posts.
+            Only workspace owners can create or edit posts.
           </p>
 
           <Button variant="outline" asChild>
@@ -101,48 +134,101 @@ export default function CreatePostWizard() {
             </Link>
           </Button>
         </div>
+      ) : postId !== undefined ? (
+        <EditDraftLoader
+          key={`${activeWorkspace.id}:${contextVersion}:${postId}`}
+          workspaceId={activeWorkspace.id}
+          contextVersion={contextVersion}
+          postId={postId}
+          sessionKey={session}
+        >
+          {(post, media) => (
+            <WorkspacePostWizard
+              key={`${post.workspaceId}:${post.id}:${post.version}`}
+              workspaceId={activeWorkspace.id}
+              sessionKey={session}
+              initialPost={post}
+              initialMedia={media}
+            />
+          )}
+        </EditDraftLoader>
       ) : (
         <WorkspacePostWizard
           key={`${activeWorkspace.id}:${contextVersion}`}
           workspaceId={activeWorkspace.id}
+          sessionKey={session}
         />
       )}
     </Page>
   );
 }
 
-function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
+type WizardProps = {
+  workspaceId: string;
+  sessionKey: object;
+  initialPost?: PostDetailsResponse;
+  initialMedia?: MediaResponse | null;
+};
+
+function WorkspacePostWizard({
+  workspaceId,
+  sessionKey,
+  initialPost,
+  initialMedia = null,
+}: WizardProps) {
   const router = useRouter();
+
+  const authStore = useAuthStore();
+
+  const editing = initialPost !== undefined;
+
+  const [initialValues] = useState(() => getDraftInitialValues(initialPost));
 
   const [step, setStep] = useState<WizardStep>(1);
 
-  const [media, setMedia] = useState<MediaResponse | null>(null);
+  const [media, setMedia] = useState<MediaResponse | null>(initialMedia);
 
-  const [platforms, setPlatforms] = useState<Platform[]>([]);
+  const [platforms, setPlatforms] = useState<Platform[]>(
+    initialValues.platforms,
+  );
 
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const [title, setTitle] = useState(initialValues.title);
 
-  const [contents, setContents] = useState<PlatformContent>({});
+  const [description, setDescription] = useState(initialValues.description);
+
+  const [contents, setContents] = useState<PlatformContent>(
+    initialValues.contents,
+  );
 
   const [error, setError] = useState("");
 
   const [saving, setSaving] = useState(false);
+
   const [saved, setSaved] = useState(false);
 
   const [uncertain, setUncertain] = useState(false);
+
+  const [conflict, setConflict] = useState(false);
 
   const submitting = useRef(false);
 
   const requestRef = useRef<AbortController | null>(null);
 
-  const locked = saving || saved || uncertain;
+  const locked = saving || saved || uncertain || conflict;
+
+  const returnPath = initialPost ? `/posts/${initialPost.id}` : "/posts";
 
   useEffect(() => {
     return () => {
       requestRef.current?.abort();
     };
-  }, []);
+  }, [sessionKey]);
+
+  function isCurrentSession() {
+    const current = authStore.getSnapshot();
+
+    return current.session === sessionKey && current.action === null;
+  }
 
   function goToStep(target: WizardStep) {
     if (locked || submitting.current) {
@@ -150,6 +236,7 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
     }
 
     setStep(target);
+
     setError("");
   }
 
@@ -168,11 +255,14 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
     }
 
     setMedia(selected);
+
     setError("");
   }
 
   function togglePlatform(platform: Platform) {
-    if (locked) return;
+    if (locked || submitting.current) {
+      return;
+    }
 
     setPlatforms((previous) =>
       previous.includes(platform)
@@ -184,7 +274,9 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
   }
 
   function updateContent(platform: Platform, fields: Partial<Content>) {
-    if (locked) return;
+    if (locked || submitting.current) {
+      return;
+    }
 
     setContents((previous) => ({
       ...previous,
@@ -222,11 +314,13 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
 
     if (step === 1) {
       goToStep(2);
+
       return;
     }
 
     if (step === 2) {
       goToStep(3);
+
       return;
     }
 
@@ -246,13 +340,15 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
   }
 
   function previousStep() {
-    if (step === 1 || locked) return;
+    if (step === 1 || locked) {
+      return;
+    }
 
     goToStep((step - 1) as WizardStep);
   }
 
   async function saveDraft() {
-    if (submitting.current || locked || step !== 5) {
+    if (submitting.current || locked || step !== 5 || !isCurrentSession()) {
       return;
     }
 
@@ -273,6 +369,7 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
     }
 
     submitting.current = true;
+
     setSaving(true);
 
     const controller = new AbortController();
@@ -280,9 +377,19 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
     requestRef.current = controller;
 
     try {
-      const post = await createPost(workspaceId, request, controller.signal);
+      const post = initialPost
+        ? await updatePost(
+            workspaceId,
+            initialPost.id,
+            {
+              ...request,
+              version: initialPost.version,
+            },
+            controller.signal,
+          )
+        : await createPost(workspaceId, request, controller.signal);
 
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || !isCurrentSession()) {
         return;
       }
 
@@ -290,7 +397,15 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
 
       router.replace(`/posts/${post.id}`);
     } catch (requestError) {
-      if (controller.signal.aborted) {
+      if (controller.signal.aborted || !isCurrentSession()) {
+        return;
+      }
+
+      if (requestError instanceof ApiError && requestError.status === 409) {
+        setConflict(true);
+
+        setError(getErrorMessage(requestError, editing));
+
         return;
       }
 
@@ -302,7 +417,11 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
         setUncertain(true);
       }
 
-      setError(getErrorMessage(requestError));
+      setError(getErrorMessage(requestError, editing));
+
+      if (requestError instanceof ApiError && requestError.status === 401) {
+        void authStore.refresh(true);
+      }
     } finally {
       if (requestRef.current === controller) {
         requestRef.current = null;
@@ -310,7 +429,7 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
 
       submitting.current = false;
 
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && isCurrentSession()) {
         setSaving(false);
       }
     }
@@ -328,7 +447,10 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
         }}
       />
 
-      <p className="text-xs text-subtle">Step {step} of 5</p>
+      <p className="text-xs text-subtle">
+        Step {step} of 5
+        {initialPost && <> · Editing version {initialPost.version}</>}
+      </p>
 
       <div aria-busy={saving}>
         {step === 1 && (
@@ -351,11 +473,21 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
             title={title}
             description={description}
             onTitleChange={(value) => {
+              if (locked || submitting.current) {
+                return;
+              }
+
               setTitle(value);
+
               setError("");
             }}
             onDescriptionChange={(value) => {
+              if (locked || submitting.current) {
+                return;
+              }
+
               setDescription(value);
+
               setError("");
             }}
             platforms={platforms}
@@ -391,16 +523,19 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
 
       {saved && (
         <p role="status" className="text-sm">
-          Draft saved. Opening post details…
+          {editing ? "Draft updated." : "Draft saved."}
+
+          {" Opening post details…"}
         </p>
       )}
 
       <footer className="wizard-footer">
-        {uncertain || step === 1 ? (
+        {uncertain || conflict || step === 1 ? (
           <Button variant="ghost" asChild>
-            <Link href="/posts">
+            <Link href={returnPath}>
               <ArrowLeft size={15} />
-              All posts
+
+              {editing ? "View post" : "All posts"}
             </Link>
           </Button>
         ) : (
@@ -429,7 +564,13 @@ function WorkspacePostWizard({ workspaceId }: { workspaceId: string }) {
               <Save size={16} />
             )}
 
-            {saving ? "Saving…" : saved ? "Saved" : "Save draft"}
+            {saving
+              ? "Saving…"
+              : saved
+                ? "Saved"
+                : editing
+                  ? "Save changes"
+                  : "Save draft"}
           </Button>
         ) : (
           <Button

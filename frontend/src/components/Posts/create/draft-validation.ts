@@ -1,7 +1,11 @@
 import type { Platform } from "@/types/platform/Platform";
 import type { PlatformContent } from "@/types/platform/PlatformContent";
 import type { Content } from "@/types/post/Content";
-import type { CreatePostRequest } from "@/types/post/PostContracts";
+
+import type {
+  CreatePostRequest,
+  PostDetailsResponse,
+} from "@/types/post/PostContracts";
 
 export const EMPTY_CONTENT: Content = {
   title: "",
@@ -91,5 +95,29 @@ export function buildDraftRequest(
         callToAction: content.cta.trim() || null,
       };
     }),
+  };
+}
+
+export function getDraftInitialValues(post?: PostDetailsResponse) {
+  const contents: PlatformContent = {};
+
+  const platforms: Platform[] = [];
+
+  for (const content of post?.platformContents ?? []) {
+    platforms.push(content.platform);
+
+    contents[content.platform] = {
+      title: content.title ?? "",
+      body: content.body,
+      tags: content.tags.join(", "),
+      cta: content.callToAction ?? "",
+    };
+  }
+
+  return {
+    title: post?.title ?? "",
+    description: post?.description ?? "",
+    platforms,
+    contents,
   };
 }

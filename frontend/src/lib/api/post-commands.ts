@@ -11,8 +11,48 @@ import {
 
 import type {
   CreatePostRequest,
+  UpdatePostRequest,
   PostDetailsResponse,
 } from "@/types/post/PostContracts";
+
+function validateTarget(workspaceId: string, mediaAssetId: string | null) {
+  validateWorkspaceSettingsTarget(workspaceId);
+
+  if (mediaAssetId !== null) {
+    validateWorkspaceSettingsTarget(mediaAssetId);
+  }
+}
+
+function buildPayload(request: CreatePostRequest) {
+  return {
+    title: request.title,
+    description: request.description,
+    mediaAssetId: request.mediaAssetId,
+    platformContents: request.platformContents.map((content) => ({
+      platform: content.platform,
+      title: content.title,
+      body: content.body,
+      tags: content.tags,
+      callToAction: content.callToAction,
+    })),
+  };
+}
+
+function validateSavedPost(
+  post: PostDetailsResponse,
+  request: CreatePostRequest,
+  expectedVersion: number,
+  status: number,
+) {
+  if (
+    post.workflowStatus !== "draft" ||
+    post.version !== expectedVersion ||
+    (post.mediaAssetId?.toLowerCase() ?? null) !==
+      (request.mediaAssetId?.toLowerCase() ?? null)
+  ) {
+    throw new ApiError("Unexpected post save result.", status);
+  }
+}
 
 export async function createPost(
   workspaceId: string,
@@ -21,11 +61,7 @@ export async function createPost(
 ): Promise<PostDetailsResponse> {
   signal?.throwIfAborted();
 
-  validateWorkspaceSettingsTarget(workspaceId);
-
-  if (request.mediaAssetId !== null) {
-    validateWorkspaceSettingsTarget(request.mediaAssetId);
-  }
+  validateTarget(workspaceId, request.mediaAssetId);
 
   const csrfToken = await getCsrfToken(signal);
 
@@ -40,18 +76,7 @@ export async function createPost(
         "X-CSRF-TOKEN": csrfToken,
         [WORKSPACE_ID_HEADER]: workspaceId,
       },
-      body: JSON.stringify({
-        title: request.title,
-        description: request.description,
-        mediaAssetId: request.mediaAssetId,
-        platformContents: request.platformContents.map((content) => ({
-          platform: content.platform,
-          title: content.title,
-          body: content.body,
-          tags: content.tags,
-          callToAction: content.callToAction,
-        })),
-      }),
+      body: JSON.stringify(buildPayload(request)),
       signal,
     },
     201,
@@ -65,14 +90,58 @@ export async function createPost(
 
   const post = parsePostDetails(response, workspaceId, response.id);
 
+  validateSavedPost(post, request, 1, 201);
+
+  return post;
+}
+
+export async function updatePost(
+  workspaceId: string,
+  postId: string,
+  request: UpdatePostRequest,
+  signal?: AbortSignal,
+): Promise<PostDetailsResponse> {
+  signal?.throwIfAborted();
+
+  validateTarget(workspaceId, request.mediaAssetId);
+
+  validateWorkspaceSettingsTarget(postId);
+
   if (
-    post.workflowStatus !== "draft" ||
-    post.version !== 1 ||
-    (post.mediaAssetId?.toLowerCase() ?? null) !==
-      (request.mediaAssetId?.toLowerCase() ?? null)
+    !Number.isSafeInteger(request.version) ||
+    request.version < 1 ||
+    request.version >= Number.MAX_SAFE_INTEGER
   ) {
-    throw new ApiError("Unexpected post creation result.", 201);
+    throw new RangeError("Invalid post version.");
   }
+
+  const csrfToken = await getCsrfToken(signal);
+
+  signal?.throwIfAborted();
+
+  const response = await apiClient<unknown>(
+    `/posts/${postId}`,
+    {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-TOKEN": csrfToken,
+        [WORKSPACE_ID_HEADER]: workspaceId,
+      },
+      body: JSON.stringify({
+        ...buildPayload(request),
+        version: request.version,
+      }),
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  const post = parsePostDetails(response, workspaceId, postId);
+
+  validateSavedPost(post, request, request.version + 1, 200);
 
   return post;
 }
