@@ -5,9 +5,16 @@
 The Post Management module provides workspace-scoped
 management of multi-platform social media posts.
 
-The current implementation supports post persistence,
-listing, filtering, pagination, details retrieval,
-and authenticated media previews.
+The current implementation supports:
+
+- Post persistence.
+- Listing, filtering and pagination.
+- Post details retrieval.
+- Authenticated media previews.
+- Draft creation.
+- Multi-platform content.
+- Optional media attachments.
+- A five-step post creation wizard.
 
 ## Technology
 
@@ -61,6 +68,8 @@ and authenticated media previews.
 | draft | An incomplete or editable post.                     |
 | ready | A post prepared for subsequent workflow operations. |
 
+New posts are always created as drafts with version 1.
+
 Scheduling and publishing are implemented separately.
 
 ## Database Design
@@ -87,10 +96,13 @@ between posts, media assets and platform content.
 | MediaAsset to Posts      | Restrict |
 | Post to PlatformContents | Cascade  |
 
-Deleting a post does not delete its media asset.
+Deleting a post at the database level does not
+delete its media asset.
 
 Deleting media referenced by a post returns
 HTTP 409 Conflict.
+
+Post deletion through the API is not implemented yet.
 
 ## API Endpoints
 
@@ -100,13 +112,19 @@ Base path: /api/v1/posts
 | ------ | ------------------ | ---------------------- |
 | GET    | /api/v1/posts      | List workspace posts.  |
 | GET    | /api/v1/posts/{id} | Retrieve post details. |
+| POST   | /api/v1/posts      | Create a draft.        |
 
-Both endpoints require an authenticated session
+All endpoints require an authenticated session
 and a valid X-Workspace-Id header matching
 the active workspace context.
 
-Owner, Admin and Member roles can read posts
-within their active workspace.
+### Authorization
+
+| Operation         | Owner | Admin | Member |
+| ----------------- | ----- | ----- | ------ |
+| List posts        | Yes   | Yes   | Yes    |
+| Read post details | Yes   | Yes   | Yes    |
+| Create draft      | Yes   | No    | No     |
 
 ### Listing Parameters
 
@@ -126,17 +144,73 @@ Search length is limited to 255 characters.
 Posts are sorted by creation time descending,
 followed by identifier descending.
 
+### Create Draft
+
+POST /api/v1/posts
+
+Required headers:
+
+- Content-Type: application/json
+- X-Workspace-Id
+- X-CSRF-TOKEN
+
+The authenticated session is provided through
+the existing cookie authentication mechanism.
+
+Example request:
+
+```json
+{
+  "title": "Product announcement",
+  "description": "Campaign draft",
+  "mediaAssetId": null,
+  "platformContents": [
+    {
+      "platform": "youtube",
+      "title": "Product introduction",
+      "body": "Introducing our new product.",
+      "tags": ["Product", "SocialFlow"],
+      "callToAction": "Learn more"
+    }
+  ]
+}
+```
+
+The endpoint returns HTTP 201 Created,
+a Location header and the created post details.
+
+Media and platform content are optional.
+
+Connected social accounts are not required.
+
+The server assigns:
+
+- Post identifier.
+- Workspace identifier.
+- Creator identifier.
+- Draft workflow status.
+- Initial version.
+- UTC timestamps.
+
+Creation and platform content persistence occur
+within a database transaction.
+
 ### Response Status Codes
 
-| Status | Description                          |
-| ------ | ------------------------------------ |
-| 200    | Successful request.                  |
-| 400    | Invalid request or workspace header. |
-| 401    | Missing or invalid session.          |
-| 403    | Access forbidden.                    |
-| 404    | Workspace or post unavailable.       |
+| Status | Description                                    |
+| ------ | ---------------------------------------------- |
+| 200    | Successful read request.                       |
+| 201    | Draft created.                                 |
+| 400    | Invalid input, workspace header or CSRF token. |
+| 401    | Missing or invalid session.                    |
+| 403    | Access forbidden.                              |
+| 404    | Workspace, post or media unavailable.          |
+| 415    | Unsupported request content type.              |
+| 429    | Rate limit exceeded.                           |
 
-Cross-workspace post identifiers return 404.
+Cross-workspace post and media identifiers
+return 404 when accessed through a valid
+workspace context.
 
 Private post responses use Cache-Control: no-store.
 
@@ -152,34 +226,43 @@ The application layer defines:
 - CreatePostRequest
 - UpdatePostRequest
 
-Matching TypeScript response and mutation contracts
-are defined in:
+Matching TypeScript contracts are defined in:
 
 frontend/src/types/post/PostContracts.ts
 
-Listing requests and API response validation
-are implemented in:
+Read operations and response validation:
 
 frontend/src/lib/api/posts.ts
 
-Creation and update contracts are reserved for
-subsequent implementation stages.
+Draft creation:
+
+frontend/src/lib/api/post-commands.ts
+
+UpdatePostRequest is reserved for the next stage.
 
 ## Validation Limits
 
-| Field             | Limit           |
-| ----------------- | --------------- |
-| Title             | 200 characters  |
-| Description       | 5000 characters |
-| Platform body     | 5000 characters |
-| Call to action    | 500 characters  |
-| Platform contents | 3 per post      |
-| Tags              | 30 per platform |
-| Search            | 255 characters  |
-| Page size         | 100 items       |
+| Field             | Limit            |
+| ----------------- | ---------------- |
+| Post title        | 1–200 characters |
+| Description       | 5000 characters  |
+| Platform title    | 200 characters   |
+| Platform body     | 5000 characters  |
+| Call to action    | 500 characters   |
+| Platform contents | 3 per post       |
+| Tags              | 30 per platform  |
+| Tag length        | 100 characters   |
+| Search            | 255 characters   |
+| Page size         | 100 items        |
 
-Platform-specific publishing limits will be
-validated in subsequent stages.
+Duplicate platforms and duplicate normalized tags
+are rejected.
+
+Tags are trimmed and leading hash characters
+are removed.
+
+Platform-specific publishing requirements
+will be validated in subsequent stages.
 
 ## Frontend Integration
 
@@ -187,8 +270,9 @@ The following routes use real backend data:
 
 - /posts
 - /posts/{id}
+- /posts/new
 
-The post listing supports:
+### Post Listing
 
 - Server-side pagination.
 - Search and status/platform filters.
@@ -197,7 +281,7 @@ The post listing supports:
 - Workspace-scoped requests.
 - Request cancellation.
 
-The post details page supports:
+### Post Details
 
 - Post metadata.
 - Platform-specific content.
@@ -211,6 +295,42 @@ in read-only mode.
 Unsupported scheduling information and mock
 statistics are not displayed.
 
+### Post Creation Wizard
+
+The original five-step wizard is integrated
+with the real backend.
+
+1. Media selection.
+2. Platform selection.
+3. Content editing.
+4. Review.
+5. Save draft.
+
+The wizard supports:
+
+- Workspace-scoped media listing.
+- Media search, filtering and pagination.
+- Image and video previews.
+- Optional media selection.
+- Optional platform selection.
+- Independent platform content.
+- General post title and description.
+- Draft validation.
+- Real review data.
+- Secure draft creation.
+- Navigation to the created post details.
+
+Publishing and scheduling remain disabled.
+
+The wizard is reset when the active workspace
+context changes.
+
+Duplicate submissions are prevented while a
+creation request is in progress.
+
+Uncertain creation outcomes are not retried
+automatically.
+
 ## Security
 
 The module includes:
@@ -220,6 +340,7 @@ The module includes:
 - Restricted deletion of referenced media.
 - Existing session and membership validation.
 - Active workspace context validation.
+- Owner-only draft creation.
 - Workspace-scoped post queries.
 - IDOR protection.
 - Pagination and search validation.
@@ -228,12 +349,15 @@ The module includes:
 - No-store response caching policy.
 - Existing global CSRF protection.
 - Request DTOs excluding server-controlled fields.
+- Transactional draft creation.
 - Optimistic concurrency token configuration.
 
 GET endpoints do not require CSRF tokens.
 
-Mutation authorization and concurrency conflict
-handling will be implemented in subsequent stages.
+POST requests require a valid CSRF token.
+
+Concurrency conflict handling for updates
+will be implemented in the next stage.
 
 ## Testing
 
@@ -250,7 +374,7 @@ PostMigrationTests verifies:
 - Cascade deletion of platform content.
 - Preservation of original media.
 
-### API Integration
+### Read API Integration
 
 PostQueryApiTests verifies:
 
@@ -265,25 +389,69 @@ PostQueryApiTests verifies:
 - Workspace switching.
 - Private response cache headers.
 
+### Command API Integration
+
+PostCommandApiTests verifies:
+
+- Anonymous access rejection.
+- Workspace header validation.
+- Active workspace validation.
+- CSRF enforcement.
+- Draft input validation.
+- Duplicate platform and tag rejection.
+- Missing media rejection.
+- Successful draft creation.
+- Created response and Location header.
+- Content normalization and persistence.
+- Minimal draft support.
+- Owner-only creation.
+- Tenant isolation.
+- No persistence from rejected requests.
+
 Integration tests use isolated PostgreSQL 18
 containers through Testcontainers.
 
-### Frontend API Tests
+### Frontend API and Validation Tests
 
-The posts-api.test.mjs suite verifies:
+The posts-api.test.mjs suite contains
+20 post query tests.
 
-- Request construction and workspace headers.
-- Pagination and filtering.
+The post-commands.test.mjs suite contains:
+
+- 12 post creation API tests.
+- 8 draft validation tests.
+
+The tests cover:
+
+- Request construction.
+- Workspace and CSRF headers.
 - Runtime response validation.
-- Duplicate identifier rejection.
-- Cross-workspace response rejection.
-- Post details retrieval.
+- Media attachment identifiers.
+- Server-controlled field exclusion.
 - Error and cancellation handling.
-- Incomplete draft support.
+- Prevention of automatic POST retries.
+- Draft validation and normalization.
 
-Run the frontend post tests:
+Run all 40 frontend post tests:
 
     npm run test:posts
+
+### Manual Verification
+
+Draft creation has been manually verified through
+the API and the five-step post wizard.
+
+The verification includes:
+
+- Drafts with and without media.
+- Multiple platforms.
+- Cross-workspace media rejection.
+- Authorization and CSRF protection.
+- Media search and filtering.
+- Content editing and review.
+- Workspace switching.
+- Duplicate submission prevention.
+- Persistence after page refresh.
 
 ## Implementation Status
 
@@ -291,7 +459,7 @@ Run the frontend post tests:
 | ----- | -------------------------- | --------- |
 | 27.01 | Post Management Foundation | Completed |
 | 27.02 | Post Listing and Details   | Completed |
-| 27.03 | Draft Creation             | Pending   |
+| 27.03 | Draft Creation             | Completed |
 | 27.04 | Post Update and Deletion   | Pending   |
 | 27.05 | Final Verification         | Pending   |
 
@@ -302,4 +470,4 @@ Run the frontend post tests:
 - Automated publishing.
 - Analytics.
 - AI content generation.
-- Final post wizard integration.
+- Final publishing wizard integration.

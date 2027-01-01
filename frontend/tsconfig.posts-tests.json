@@ -15,5 +15,9 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src/lib/api/posts.ts"]
+  "include": [
+    "src/lib/api/posts.ts",
+    "src/lib/api/post-commands.ts",
+    "src/components/Posts/create/draft-validation.ts"
+  ]
 }
