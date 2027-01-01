@@ -13,6 +13,8 @@ import type { Platform } from "@/types/platform/Platform";
 
 import type {
   PostListItemResponse,
+  PostDetailsResponse,
+  PostPlatformContentResponse,
   PostWorkflowStatus,
 } from "@/types/post/PostContracts";
 
@@ -56,6 +58,18 @@ function isWorkflowStatus(value: unknown): value is PostWorkflowStatus {
   return value === "draft" || value === "ready";
 }
 
+function isNullableText(
+  value: unknown,
+  maxLength: number,
+): value is string | null {
+  return (
+    value === null ||
+    (typeof value === "string" &&
+      value.length <= maxLength &&
+      !value.includes("\0"))
+  );
+}
+
 export function parsePostListItem(value: unknown): PostListItemResponse {
   if (
     !isRecord(value) ||
@@ -87,6 +101,76 @@ export function parsePostListItem(value: unknown): PostListItemResponse {
     version: value.version,
     createdAtUtc: value.createdAtUtc,
     updatedAtUtc: value.updatedAtUtc,
+  };
+}
+
+function parsePlatformContent(value: unknown): PostPlatformContentResponse {
+  if (
+    !isRecord(value) ||
+    !isPlatform(value.platform) ||
+    !isNullableText(value.title, 200) ||
+    typeof value.body !== "string" ||
+    value.body.length > 5000 ||
+    value.body.includes("\0") ||
+    !Array.isArray(value.tags) ||
+    value.tags.length > 30 ||
+    !value.tags.every(
+      (tag: unknown) => typeof tag === "string" && !tag.includes("\0"),
+    ) ||
+    !isNullableText(value.callToAction, 500)
+  ) {
+    throw new ApiError("Unexpected platform content response.", 200);
+  }
+
+  return {
+    platform: value.platform,
+    title: value.title,
+    body: value.body,
+    tags: value.tags,
+    callToAction: value.callToAction,
+  };
+}
+
+export function parsePostDetails(
+  value: unknown,
+  workspaceId: string,
+  postId: string,
+): PostDetailsResponse {
+  if (
+    !isRecord(value) ||
+    !isValidId(value.workspaceId) ||
+    value.workspaceId.toLowerCase() !== workspaceId.toLowerCase() ||
+    !isValidId(value.id) ||
+    value.id.toLowerCase() !== postId.toLowerCase() ||
+    !isValidId(value.createdByUserId) ||
+    !isNullableText(value.description, 5000) ||
+    !Array.isArray(value.platformContents) ||
+    value.platformContents.length > 3
+  ) {
+    throw new ApiError("Unexpected post details response.", 200);
+  }
+
+  const platformContents = value.platformContents.map((item: unknown) =>
+    parsePlatformContent(item),
+  );
+
+  const common = parsePostListItem({
+    ...value,
+    platforms: platformContents.map((content) => content.platform),
+  });
+
+  return {
+    id: common.id,
+    workspaceId: value.workspaceId,
+    createdByUserId: value.createdByUserId,
+    title: common.title,
+    description: value.description,
+    mediaAssetId: common.mediaAssetId,
+    workflowStatus: common.workflowStatus,
+    platformContents,
+    version: common.version,
+    createdAtUtc: common.createdAtUtc,
+    updatedAtUtc: common.updatedAtUtc,
   };
 }
 
@@ -197,4 +281,32 @@ export async function listPosts(
     totalItems: response.totalItems,
     totalPages: Math.ceil(response.totalItems / pageSize),
   };
+}
+
+export async function getPostDetails(
+  workspaceId: string,
+  postId: string,
+  signal?: AbortSignal,
+): Promise<PostDetailsResponse> {
+  signal?.throwIfAborted();
+
+  validateWorkspaceSettingsTarget(workspaceId);
+
+  validateWorkspaceSettingsTarget(postId);
+
+  const response = await apiClient<unknown>(
+    `/posts/${postId}`,
+    {
+      method: "GET",
+      headers: {
+        [WORKSPACE_ID_HEADER]: workspaceId,
+      },
+      signal,
+    },
+    200,
+  );
+
+  signal?.throwIfAborted();
+
+  return parsePostDetails(response, workspaceId, postId);
 }
