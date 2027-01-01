@@ -1,7 +1,9 @@
 import { requireSession } from "@/lib/server/require-session";
-import CreatePostWizard from "@/components/Posts/create/CreatePostWizard";
+
+import CreateDraftForm from "@/components/Posts/create/CreateDraftForm";
 
 export default async function CreatePostPage() {
   await requireSession();
-  return <CreatePostWizard />;
+
+  return <CreateDraftForm />;
 }
