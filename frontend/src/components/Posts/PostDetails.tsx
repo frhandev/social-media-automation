@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { ArrowLeft, LoaderCircle, Pencil } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
 
@@ -23,6 +23,8 @@ import { EmptyState, Page, SectionTitle } from "../shared";
 import { Button } from "../ui/button";
 
 import { usePostDetails } from "./usePostDetails";
+
+import DeletePostDialog from "./DeletePostDialog";
 
 function formatPostDate(value: string): string {
   return new Intl.DateTimeFormat("en-GB", {
@@ -88,6 +90,7 @@ export default function PostDetails({ id }: { id: string }) {
           contextVersion={contextVersion}
           postId={id}
           sessionKey={session}
+          canManage={activeWorkspace.role === "owner"}
         />
       )}
     </Page>
@@ -100,12 +103,14 @@ function WorkspacePostDetails({
   contextVersion,
   postId,
   sessionKey,
+  canManage,
 }: {
   workspaceId: string;
   workspaceName: string;
   contextVersion: number;
   postId: string;
   sessionKey: object;
+  canManage: boolean;
 }) {
   const { state, reload } = usePostDetails(
     workspaceId,
@@ -153,9 +158,12 @@ function WorkspacePostDetails({
 
   return (
     <PostContent
+      key={`${state.data.id}:${state.data.version}`}
       post={state.data}
       workspaceName={workspaceName}
       sessionKey={sessionKey}
+      canManage={canManage && state.data.workflowStatus === "draft"}
+      onReload={reload}
     />
   );
 }
@@ -164,10 +172,14 @@ function PostContent({
   post,
   workspaceName,
   sessionKey,
+  canManage,
+  onReload,
 }: {
   post: PostDetailsResponse;
   workspaceName: string;
   sessionKey: object;
+  canManage: boolean;
+  onReload: () => void;
 }) {
   return (
     <>
@@ -181,7 +193,28 @@ function PostContent({
             {workspaceName}
           </>
         }
-        action={<StatusBadge status={post.workflowStatus} />}
+        action={
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge status={post.workflowStatus} />
+
+            {canManage && (
+              <>
+                <Button variant="outline" asChild>
+                  <Link href={`/posts/${post.id}/edit`}>
+                    <Pencil size={15} />
+                    Edit post
+                  </Link>
+                </Button>
+
+                <DeletePostDialog
+                  post={post}
+                  sessionKey={sessionKey}
+                  onReload={onReload}
+                />
+              </>
+            )}
+          </div>
+        }
       />
 
       <div className="editor-layout">
@@ -308,26 +341,31 @@ function PostContent({
             <dl className="facts">
               <div>
                 <dt>Post ID</dt>
+
                 <dd className="break-all">{post.id}</dd>
               </div>
 
               <div>
                 <dt>Workspace</dt>
+
                 <dd className="wrap-break-word">{workspaceName}</dd>
               </div>
 
               <div>
                 <dt>Created</dt>
+
                 <dd>{formatPostDate(post.createdAtUtc)}</dd>
               </div>
 
               <div>
                 <dt>Last updated</dt>
+
                 <dd>{formatPostDate(post.updatedAtUtc)}</dd>
               </div>
 
               <div>
                 <dt>Status</dt>
+
                 <dd>
                   <StatusBadge status={post.workflowStatus} />
                 </dd>
@@ -335,6 +373,7 @@ function PostContent({
 
               <div>
                 <dt>Version</dt>
+
                 <dd>{post.version}</dd>
               </div>
             </dl>

@@ -28,6 +28,7 @@ function buildPayload(request: CreatePostRequest) {
     title: request.title,
     description: request.description,
     mediaAssetId: request.mediaAssetId,
+
     platformContents: request.platformContents.map((content) => ({
       platform: content.platform,
       title: content.title,
@@ -144,4 +145,44 @@ export async function updatePost(
   validateSavedPost(post, request, request.version + 1, 200);
 
   return post;
+}
+
+export async function deletePost(
+  workspaceId: string,
+  postId: string,
+  version: number,
+  signal?: AbortSignal,
+): Promise<void> {
+  signal?.throwIfAborted();
+
+  validateWorkspaceSettingsTarget(workspaceId);
+
+  validateWorkspaceSettingsTarget(postId);
+
+  if (!Number.isSafeInteger(version) || version < 1) {
+    throw new RangeError("Invalid post version.");
+  }
+
+  const csrfToken = await getCsrfToken(signal);
+
+  signal?.throwIfAborted();
+
+  const query = new URLSearchParams({
+    version: String(version),
+  });
+
+  await apiClient<void>(
+    `/posts/${postId}?${query.toString()}`,
+    {
+      method: "DELETE",
+      headers: {
+        "X-CSRF-TOKEN": csrfToken,
+        [WORKSPACE_ID_HEADER]: workspaceId,
+      },
+      signal,
+    },
+    204,
+  );
+
+  signal?.throwIfAborted();
 }
