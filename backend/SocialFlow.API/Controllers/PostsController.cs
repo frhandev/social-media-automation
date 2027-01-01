@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SocialFlow.Application.Common.DTOs;
@@ -105,6 +106,71 @@ public sealed class PostsController(
         return CreatedAtAction(nameof(GetById), new { id = post.Id }, post);
     }
 
+    [HttpPut("{id:guid}")]
+    [Consumes("application/json")]
+    [ProducesResponseType(typeof(PostDetailsResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status415UnsupportedMediaType)]
+    public async Task<ActionResult<PostDetailsResponse>> Update(
+        Guid id,
+        [FromBody] UpdatePostRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var error = ReadContext(out var context);
+
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var result = await commandService.UpdateAsync(context, id, request, cancellationToken);
+
+        if (result.Status != PostCommandStatus.Success)
+        {
+            return CommandError(result.Status, result.Error);
+        }
+
+        var post = result.Value
+            ?? throw new InvalidOperationException("Post update succeeded without a response.");
+
+        return Ok(post);
+    }
+
+    [HttpDelete("{id:guid}")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Delete(
+        Guid id,
+        [FromQuery] [Range(typeof(long), "1", "9223372036854775807")] long version,
+        CancellationToken cancellationToken
+    )
+    {
+        var error = ReadContext(out var context);
+
+        if (error is not null)
+        {
+            return error;
+        }
+
+        var result = await commandService.DeleteAsync(context, id, version, cancellationToken);
+
+        if (result.Status != PostCommandStatus.Success)
+        {
+            return CommandError(result.Status, result.Error);
+        }
+
+        return NoContent();
+    }
+
     private ActionResult? ReadContext(out PostRequestContext context)
     {
         context = default;
@@ -181,12 +247,19 @@ public sealed class PostsController(
 
             PostCommandStatus.Forbidden => Problem(
                 statusCode: StatusCodes.Status403Forbidden,
-                title: "Post creation is forbidden."
+                title: "Post operation is forbidden."
             ),
 
             PostCommandStatus.NotFound => Problem(
                 statusCode: StatusCodes.Status404NotFound,
-                title: "Selected media unavailable."
+                title: "Post or selected media unavailable.",
+                detail: error
+            ),
+
+            PostCommandStatus.Conflict => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: "Post operation conflict.",
+                detail: error
             ),
 
             _ => throw new InvalidOperationException("Unexpected post command result."),
