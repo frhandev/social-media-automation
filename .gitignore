@@ -80,6 +80,15 @@ tmp/
 
 
 # ==============================
+# Google OAuth credentials
+# ==============================
+
+client_secret*.json
+google-oauth-credentials*.json
+youtube-oauth-credentials*.json
+
+
+# ==============================
 # Docker local overrides
 # ==============================
 
