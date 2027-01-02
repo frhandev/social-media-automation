@@ -13,6 +13,7 @@ using SocialFlow.Infrastructure.Media;
 using SocialFlow.Infrastructure.Persistence;
 using SocialFlow.Infrastructure.Posts;
 using SocialFlow.Infrastructure.Workspaces;
+using SocialFlow.Infrastructure.YouTube;
 
 namespace SocialFlow.Infrastructure.DependencyInjection;
 
@@ -31,6 +32,15 @@ public static class DependencyInjection
                 options => !string.IsNullOrWhiteSpace(options.DefaultConnection),
                 "DefaultConnection is required."
             )
+            .ValidateOnStart();
+
+        services.AddSingleton<IValidateOptions<YouTubeOAuthOptions>>(
+            new YouTubeOAuthOptionsValidator(isDevelopment)
+        );
+
+        services
+            .AddOptions<YouTubeOAuthOptions>()
+            .Bind(configuration.GetSection(YouTubeOAuthOptions.SectionName))
             .ValidateOnStart();
 
         services.AddDbContext<ApplicationDbContext>(

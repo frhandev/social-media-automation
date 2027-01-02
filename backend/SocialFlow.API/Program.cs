@@ -10,13 +10,17 @@ using SocialFlow.Application.Authentication;
 using SocialFlow.Infrastructure.DependencyInjection;
 using SocialFlow.Infrastructure.Email;
 using SocialFlow.Infrastructure.Identity;
+using SocialFlow.Infrastructure.YouTube;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
+
 builder.Services.AddApplication();
 
 builder.Services.AddInfrastructure(builder.Configuration, builder.Environment.IsDevelopment());
+
+builder.Services.AddYouTubeIntegration();
 
 builder.Services.AddSocialFlowEmail(builder.Configuration, builder.Environment.IsDevelopment());
 
@@ -104,9 +108,12 @@ builder.Services.AddAntiforgery(options =>
 
 builder.Services.AddSocialFlowRateLimiting();
 
+builder.Logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning);
+
 var app = builder.Build();
 
 app.UseExceptionHandler();
+
 app.UseStatusCodePages();
 
 if (!app.Environment.IsDevelopment())
@@ -119,16 +126,30 @@ app.UseRouting();
 app.Use(
     async (context, next) =>
     {
+        var path = context.Request.Path;
+
         if (
-            context.Request.Path.StartsWithSegments("/api/v1/auth")
-            || context.Request.Path.StartsWithSegments("/api/v1/workspaces")
-            || context.Request.Path.StartsWithSegments("/api/v1/media")
-            || context.Request.Path.StartsWithSegments("/api/v1/posts")
+            path.StartsWithSegments("/api/v1/auth")
+            || path.StartsWithSegments("/api/v1/workspaces")
+            || path.StartsWithSegments("/api/v1/media")
+            || path.StartsWithSegments("/api/v1/posts")
+            || path.StartsWithSegments("/api/v1/social-accounts")
+            || path.StartsWithSegments("/api/v1/integrations/youtube")
         )
         {
             context.Response.OnStarting(() =>
             {
                 context.Response.Headers["Cache-Control"] = "no-store";
+
+                if (
+                    path.StartsWithSegments("/api/v1/integrations/youtube")
+                    || path.StartsWithSegments("/api/v1/social-accounts")
+                )
+                {
+                    context.Response.Headers["Pragma"] = "no-cache";
+
+                    context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                }
 
                 if (
                     context.Response.StatusCode
