@@ -230,6 +230,25 @@ workspace identity, authorization parameters and current access.
 The callback returns an HTTP 303 redirect to the social
 accounts page with a predefined outcome.
 
+| Outcome                 | Meaning                                       |
+| ----------------------- | --------------------------------------------- |
+| connected               | Channel authorization completed               |
+| denied                  | Consent was denied                            |
+| invalid_state           | Authorization state is unavailable or invalid |
+| invalid_request         | Callback parameters are invalid               |
+| session_required        | Application authentication is unavailable     |
+| authorization_failed    | Token exchange or scope validation failed     |
+| channel_unavailable     | Channel identity could not be established     |
+| offline_access_required | Required refresh credentials were unavailable |
+| provider_unavailable    | Provider communication failed                 |
+| conflict                | Concurrent modification was detected          |
+| failed                  | Authorization could not be completed          |
+
+Callback feedback is informational.
+
+The frontend obtains actual connection status from the
+workspace-scoped account listing.
+
 ### List Accounts
 
 ```http
@@ -266,6 +285,9 @@ Stores workspace-owned public channel metadata.
 A unique index prevents duplicate provider account identifiers
 within the same workspace.
 
+The same provider account can exist independently in
+different workspaces.
+
 ### TokenCredentials
 
 Stores protected access and refresh tokens separately
@@ -273,6 +295,10 @@ from public account metadata.
 
 A composite foreign key binds credentials to the correct
 account and workspace.
+
+Each social account has at most one credential record.
+
+Deleting an account removes its associated credential.
 
 ### OAuthStates
 
@@ -287,6 +313,17 @@ OAuth state is bound to the initiating user, session,
 workspace and provider.
 
 Authorization states have a maximum lifetime of ten minutes.
+
+The callback consumes valid state through a conditional
+database update and removes its protected verifier.
+
+### Concurrency
+
+The social account, token credential and OAuth state entities
+use PostgreSQL xmin optimistic concurrency tokens.
+
+Token refresh additionally uses PostgreSQL row-level locking
+to coordinate concurrent operations.
 
 ## Credential Protection
 
@@ -318,6 +355,9 @@ Applications must retain the required key ring across restarts.
 Production environments require separately verified persistent
 and protected key storage.
 
+Database backups and Data Protection key management must
+be considered together during recovery planning.
+
 ## Token Lifecycle
 
 The internal token service checks access token expiry before use.
@@ -341,6 +381,21 @@ The refresh implementation:
 The internal token service must never be exposed directly
 through an HTTP response.
 
+### Provider Failure Handling
+
+| Condition                         | Behavior                                |
+| --------------------------------- | --------------------------------------- |
+| Valid access token                | Return the existing token internally    |
+| Near-expiry token                 | Request refresh                         |
+| Expired access token              | Request refresh                         |
+| Refresh token rotation            | Protect and persist the replacement     |
+| Missing replacement refresh token | Preserve the existing refresh token     |
+| invalid_grant                     | Mark the connection expired             |
+| Missing required granted scopes   | Require reauthorization                 |
+| Temporary provider failure        | Preserve the connection                 |
+| Invalid client configuration      | Report configuration failure internally |
+| Credential protection failure     | Prevent token use                       |
+
 ## Connection Status
 
 | Status        | Meaning                               |
@@ -351,8 +406,28 @@ through an HTTP response.
 | not_connected | Frontend state when no account exists |
 
 The account listing reflects stored connection state.
+
 Provider-side revocation may only become visible after
 a refresh or another provider operation.
+
+## Frontend Integration
+
+The Social Accounts page uses:
+
+- The existing API client.
+- The existing CSRF service.
+- Active workspace context.
+- Workspace-specific request headers.
+- Runtime response validation.
+- AbortController request cancellation.
+- Workspace context version checks.
+- Accessible connection controls.
+- Controlled OAuth callback feedback.
+
+The Dashboard channel section obtains account information
+from the same workspace-scoped API.
+
+OAuth credentials are never written to browser storage.
 
 ## Security Controls
 
@@ -380,13 +455,15 @@ proxy logs, browser storage, telemetry or public API responses.
 
 ## Automated Verification
 
-Backend test groups:
+### Backend Tests
 
-- YouTubeOAuthOptionsTests
-- SocialAccountPersistenceTests
-- YouTubeAuthorizationTests
-- YouTubeTokenLifecycleTests
-- YouTubeAccessSecurityTests
+| Test group                    | Coverage                             |
+| ----------------------------- | ------------------------------------ |
+| YouTubeOAuthOptionsTests      | Configuration and contracts          |
+| SocialAccountPersistenceTests | PostgreSQL integrity and concurrency |
+| YouTubeAuthorizationTests     | Controlled authorization flow        |
+| YouTubeTokenLifecycleTests    | Token refresh and rotation           |
+| YouTubeAccessSecurityTests    | Authorization and permission changes |
 
 From the backend directory:
 
@@ -395,7 +472,24 @@ dotnet test SocialFlow.slnx -c Release `
     --filter "FullyQualifiedName~YouTube|FullyQualifiedName~SocialAccountPersistenceTests"
 ```
 
-Frontend API tests:
+Full backend regression:
+
+```powershell
+dotnet test SocialFlow.slnx -c Release
+```
+
+Migration consistency:
+
+```powershell
+dotnet ef migrations has-pending-model-changes `
+    --project SocialFlow.Infrastructure `
+    --startup-project SocialFlow.API `
+    --context ApplicationDbContext
+```
+
+### Frontend API Tests
+
+From the frontend directory:
 
 ```powershell
 npx tsc -p tsconfig.social-accounts-tests.json
@@ -403,7 +497,7 @@ npx tsc -p tsconfig.social-accounts-tests.json
 node --test tests/social-accounts-api.test.mjs
 ```
 
-Controlled browser simulation:
+### Controlled Browser Simulation
 
 ```powershell
 $env:SOCIALFLOW_E2E_ALLOW_WRITE = "1"
@@ -411,6 +505,10 @@ $env:SOCIALFLOW_E2E_ALLOW_WRITE = "1"
 try {
     npx playwright test tests/e2e/youtube-oauth.spec.mjs `
         --workers=1
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "YouTube browser verification failed."
+    }
 }
 finally {
     Remove-Item Env:SOCIALFLOW_E2E_ALLOW_WRITE `
@@ -426,22 +524,143 @@ the server-side OAuth flow with controlled provider responses.
 
 Real Google account credentials must never be automated.
 
+### Browser Test Coverage
+
+| Scenario            | Expected behavior                                       |
+| ------------------- | ------------------------------------------------------- |
+| Connect             | Display the authorized channel                          |
+| Denied consent      | Keep the account disconnected                           |
+| Reconnect           | Restore the connected state                             |
+| Workspace isolation | Hide accounts belonging to other workspaces             |
+| API recovery        | Allow retry after a temporary failure                   |
+| Invalid destination | Reject unexpected authorization URLs                    |
+| Mobile layout       | Display channel information without horizontal overflow |
+
+### E2E Authentication Strategy
+
+The YouTube browser suite registers one disposable user
+during beforeAll for each Playwright worker execution.
+
+The authenticated cookies are retained in memory.
+
+Each scenario receives an independent browser context
+and creates its own workspace.
+
+The workspace isolation scenario creates an additional
+workspace.
+
+The suite uses one worker and avoids persistent
+authentication state files.
+
+A worker restart may require another registration.
+
+### Registration Rate Limiting
+
+The current registration policy permits five registrations
+per IP address during a one-hour fixed window.
+
+The YouTube suite requires one registration during a normal
+single-worker execution.
+
+The complete browser regression currently includes these
+registration requirements.
+
+| Suite              | Registrations |
+| ------------------ | ------------: |
+| Workspace          |             1 |
+| Workspace Listing  |             3 |
+| Workspace Settings |             1 |
+| Media Library      |             1 |
+| Posts              |             2 |
+| YouTube OAuth      |             1 |
+| Total              |             9 |
+
+Full browser regression can be divided across independent
+disposable test environments or separate permitted rate-limit
+windows.
+
+Recommended grouping:
+
+| Group | Suites                                           | Registrations |
+| ----- | ------------------------------------------------ | ------------: |
+| A     | Workspace, Workspace Listing, Workspace Settings |             5 |
+| B     | Media Library, Posts, YouTube OAuth              |             4 |
+
+Keep application authentication, CSRF protection and rate
+limiting enabled during browser testing.
+
+An HTTP 429 response requires investigation of the applicable
+rate-limit window and test environment.
+
 ## Verification Evidence
 
-| Verification                                | Evidence                                      |
-| ------------------------------------------- | --------------------------------------------- |
-| OAuth foundation                            | Developer-reported acceptance                 |
-| Persistence                                 | Developer-reported 16/16 persistence tests    |
-| Authorization                               | Developer-reported 14/14 acceptance criteria  |
-| Token lifecycle and frontend                | Developer-reported 11/11 acceptance criteria  |
-| Social accounts API tests                   | 13/13 independently executed using Node.js 24 |
-| Final backend regression                    | Pending final execution                       |
-| Final browser regression                    | Pending final execution                       |
-| Real authorization and restart verification | Pending final evidence                        |
-| GitHub Actions                              | No successful workflow result claimed         |
+| Verification                     | Evidence                                                |
+| -------------------------------- | ------------------------------------------------------- |
+| OAuth foundation                 | Developer-reported acceptance                           |
+| Persistence                      | Developer-reported 16/16 persistence tests              |
+| Authorization                    | Developer-reported 14/14 acceptance criteria            |
+| Token lifecycle and frontend     | Developer-reported 11/11 acceptance criteria            |
+| Social accounts API tests        | 13/13 independently executed using Node.js 24           |
+| Final backend regression         | Developer-reported passed                               |
+| Final browser regression         | Developer-reported passed before E2E fixture correction |
+| Final verification tests         | Developer-reported passed                               |
+| Real authorization               | Covered by developer-reported authorization acceptance  |
+| Restart and key persistence      | Covered by developer-reported lifecycle acceptance      |
+| Independent restart verification | Not independently executed                              |
+| GitHub Actions                   | No successful workflow result claimed                   |
 
-These entries distinguish developer reports from independent
-execution and automated CI evidence.
+The verification evidence distinguishes developer-reported
+results from independent execution and automated CI evidence.
+
+The updated YouTube Playwright suite passed all seven
+scenarios during developer-reported local verification.
+
+The corrected browser fixture reuses one authenticated
+test account and maintains separate browser contexts
+and primary workspaces for individual scenarios.
+
+The independent Node.js execution covered frontend API tests.
+It did not include TypeScript compilation, browser execution,
+the .NET backend or PostgreSQL.
+
+## Manual Verification
+
+Real provider acceptance should verify:
+
+1. Authentication with a confirmed workspace owner.
+2. Google authorization consent.
+3. Successful callback processing.
+4. Correct channel name and public identifier.
+5. Workspace-specific account visibility.
+6. Connection persistence after browser reload.
+7. Connection persistence after application restart.
+8. Successful credential use after application restart.
+9. Automatic refresh before access token expiration.
+10. Absence of credential values in browser storage and logs.
+
+The following query displays non-sensitive token timing
+information for local verification.
+
+```sql
+SELECT
+    sa."DisplayName",
+    sa."Status",
+    tc."AccessTokenExpiresAtUtc",
+    tc."UpdatedAtUtc",
+    NOW() AS "DatabaseTime"
+FROM "SocialAccounts" AS sa
+INNER JOIN "TokenCredentials" AS tc
+    ON tc."SocialAccountId" = sa."Id"
+   AND tc."WorkspaceId" = sa."WorkspaceId"
+WHERE sa."Provider" = 'youtube'
+ORDER BY tc."UpdatedAtUtc" DESC;
+```
+
+A successful refresh should advance token expiration and
+credential update timestamps.
+
+Displaying account metadata after restart alone does not
+prove that protected credentials can still be decrypted.
 
 ## Known Limitations
 
@@ -474,3 +693,4 @@ execution and automated CI evidence.
 - [YouTube Videos Insert](https://developers.google.com/youtube/v3/docs/videos/insert)
 - [ASP.NET Core Data Protection](https://learn.microsoft.com/en-us/aspnet/core/security/data-protection/configuration/overview)
 - [Npgsql Concurrency Tokens](https://www.npgsql.org/efcore/modeling/concurrency.html)
+- [Playwright Test Hooks](https://playwright.dev/docs/api/class-test)

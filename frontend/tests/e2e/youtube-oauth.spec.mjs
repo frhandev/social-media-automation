@@ -20,6 +20,41 @@ const channel = {
   lastVerifiedAtUtc: "2027-01-02T12:00:00Z",
 };
 
+let cookies;
+
+test.describe.configure({ mode: "default" });
+
+test.beforeAll(async ({ playwright }, testInfo) => {
+  if (
+    testInfo.project.use.baseURL !== origin ||
+    process.env.SOCIALFLOW_E2E_ALLOW_WRITE !== "1"
+  ) {
+    throw new Error("Use the disposable local E2E database only.");
+  }
+
+  const api = await playwright.request.newContext({
+    baseURL: origin,
+  });
+
+  try {
+    await authenticate(api);
+
+    cookies = (await api.storageState()).cookies;
+
+    expect(cookies.length).toBeGreaterThan(0);
+  } finally {
+    await api.dispose();
+  }
+});
+
+test.beforeEach(async ({ context }) => {
+  await context.addCookies(cookies);
+});
+
+test.afterAll(() => {
+  cookies = undefined;
+});
+
 async function csrf(api) {
   const response = await api.get(`${origin}/api/v1/auth/csrf`);
 
@@ -99,8 +134,6 @@ async function setup(page, baseURL) {
   if (baseURL !== origin || process.env.SOCIALFLOW_E2E_ALLOW_WRITE !== "1") {
     throw new Error("Use the disposable local E2E database only.");
   }
-
-  await authenticate(page.request);
 
   const workspaceId = await createWorkspace(page.request);
 
