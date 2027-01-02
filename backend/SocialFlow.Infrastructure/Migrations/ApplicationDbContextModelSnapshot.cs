@@ -390,6 +390,185 @@ namespace SocialFlow.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.OAuthState", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ConsumedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProtectedCodeVerifier")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StateHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("StateHash")
+                        .IsUnique()
+                        .HasDatabaseName("UX_OAuthStates_StateHash");
+
+                    b.HasIndex("WorkspaceId");
+
+                    b.HasIndex("SessionId", "UserId");
+
+                    b.ToTable("OAuthStates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OAuthStates_CodeVerifier", "\"ProtectedCodeVerifier\" IS NULL OR length(btrim(\"ProtectedCodeVerifier\")) > 0");
+
+                            t.HasCheckConstraint("CK_OAuthStates_Consumption", "\"ConsumedAtUtc\" IS NULL OR (\"ConsumedAtUtc\" >= \"CreatedAtUtc\" AND \"ConsumedAtUtc\" < \"ExpiresAtUtc\")");
+
+                            t.HasCheckConstraint("CK_OAuthStates_Expiration", "\"ExpiresAtUtc\" > \"CreatedAtUtc\" AND \"ExpiresAtUtc\" <= \"CreatedAtUtc\" + interval '10 minutes'");
+
+                            t.HasCheckConstraint("CK_OAuthStates_Provider", "\"Provider\" = 'youtube'");
+
+                            t.HasCheckConstraint("CK_OAuthStates_StateHash", "\"StateHash\" ~ '^[0-9A-F]{64}$'");
+                        });
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.SocialAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("GrantedScopes")
+                        .IsRequired()
+                        .HasMaxLength(4096)
+                        .HasColumnType("character varying(4096)");
+
+                    b.Property<DateTime?>("LastVerifiedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("ProviderAccountId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WorkspaceId", "Provider", "ProviderAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SocialAccounts_Workspace_Provider_Account");
+
+                    b.ToTable("SocialAccounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SocialAccounts_DisplayName", "length(btrim(\"DisplayName\")) > 0");
+
+                            t.HasCheckConstraint("CK_SocialAccounts_GrantedScopes", "length(btrim(\"GrantedScopes\")) > 0");
+
+                            t.HasCheckConstraint("CK_SocialAccounts_Provider", "\"Provider\" = 'youtube'");
+
+                            t.HasCheckConstraint("CK_SocialAccounts_ProviderAccountId", "length(btrim(\"ProviderAccountId\")) > 0 AND \"ProviderAccountId\" = btrim(\"ProviderAccountId\")");
+
+                            t.HasCheckConstraint("CK_SocialAccounts_Status", "\"Status\" IN ('connected', 'expired', 'error')");
+
+                            t.HasCheckConstraint("CK_SocialAccounts_Timestamps", "\"UpdatedAtUtc\" >= \"CreatedAtUtc\"");
+                        });
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.TokenCredential", b =>
+                {
+                    b.Property<Guid>("SocialAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AccessTokenExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProtectedAccessToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ProtectedRefreshToken")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.Property<Guid>("WorkspaceId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SocialAccountId");
+
+                    b.HasIndex("SocialAccountId", "WorkspaceId")
+                        .IsUnique();
+
+                    b.ToTable("TokenCredentials", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TokenCredentials_AccessToken", "length(btrim(\"ProtectedAccessToken\")) > 0");
+
+                            t.HasCheckConstraint("CK_TokenCredentials_RefreshToken", "length(btrim(\"ProtectedRefreshToken\")) > 0");
+                        });
+                });
+
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>
                 {
                     b.Property<Guid>("Id")
@@ -712,6 +891,41 @@ namespace SocialFlow.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.OAuthState", b =>
+                {
+                    b.HasOne("SocialFlow.Domain.Workspaces.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SocialFlow.Domain.Authentication.AuthenticationSession", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId", "UserId")
+                        .HasPrincipalKey("SessionId", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.SocialAccount", b =>
+                {
+                    b.HasOne("SocialFlow.Domain.Workspaces.Workspace", null)
+                        .WithMany()
+                        .HasForeignKey("WorkspaceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SocialFlow.Domain.SocialAccounts.TokenCredential", b =>
+                {
+                    b.HasOne("SocialFlow.Domain.SocialAccounts.SocialAccount", null)
+                        .WithOne()
+                        .HasForeignKey("SocialFlow.Domain.SocialAccounts.TokenCredential", "SocialAccountId", "WorkspaceId")
+                        .HasPrincipalKey("SocialFlow.Domain.SocialAccounts.SocialAccount", "Id", "WorkspaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SocialFlow.Domain.Workspaces.Workspace", b =>

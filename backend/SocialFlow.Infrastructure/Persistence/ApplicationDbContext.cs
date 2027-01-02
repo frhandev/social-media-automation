@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using SocialFlow.Domain.Authentication;
 using SocialFlow.Domain.Media;
 using SocialFlow.Domain.Posts;
+using SocialFlow.Domain.SocialAccounts;
 using SocialFlow.Domain.Workspaces;
 using SocialFlow.Infrastructure.Identity;
 using SocialFlow.Infrastructure.Persistence.Configurations;
@@ -26,6 +27,12 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
     public DbSet<Post> Posts => Set<Post>();
 
     public DbSet<PostPlatformContent> PostPlatformContents => Set<PostPlatformContent>();
+
+    public DbSet<SocialAccount> SocialAccounts => Set<SocialAccount>();
+
+    public DbSet<TokenCredential> TokenCredentials => Set<TokenCredential>();
+
+    public DbSet<OAuthState> OAuthStates => Set<OAuthState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,5 +58,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         modelBuilder.ApplyConfiguration(new PostConfiguration());
 
         modelBuilder.ApplyConfiguration(new PostPlatformContentConfiguration());
+
+        modelBuilder.ApplyConfiguration(new SocialAccountConfiguration());
+
+        modelBuilder.ApplyConfiguration(new TokenCredentialConfiguration());
+
+        modelBuilder.ApplyConfiguration(new OAuthStateConfiguration());
     }
 }
