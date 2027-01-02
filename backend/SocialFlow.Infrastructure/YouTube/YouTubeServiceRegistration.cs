@@ -13,6 +13,20 @@ public static class YouTubeServiceRegistration
 
         services.AddScoped<YouTubeAuthorizationService>();
 
+        services.AddScoped<YouTubeCallbackService>();
+
+        services
+            .AddHttpClient<GoogleYouTubeClient>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(20);
+
+                client.MaxResponseContentBufferSize = 1024 * 1024;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() =>
+                new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
+            )
+            .RemoveAllLoggers();
+
         return services;
     }
 }
