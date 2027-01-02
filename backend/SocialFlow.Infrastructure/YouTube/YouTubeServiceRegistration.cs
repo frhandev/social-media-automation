@@ -15,6 +15,8 @@ public static class YouTubeServiceRegistration
 
         services.AddScoped<YouTubeCallbackService>();
 
+        services.AddScoped<YouTubeAccountQueryService>();
+
         services
             .AddHttpClient<GoogleYouTubeClient>(client =>
             {
