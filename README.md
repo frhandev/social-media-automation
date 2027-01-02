@@ -11,15 +11,21 @@ multiple platforms with AI-assisted content generation.
 **Phase 2 — Backend Development & Frontend Integration**
 
 The application currently provides authentication,
-workspace management, media management and real
-workspace-scoped post management.
+workspace management, media management, workspace-scoped
+post management and YouTube OAuth channel connections.
 
-Task 26 has been merged into main via
+Task 26 was merged through
 [PR #23](https://github.com/frhandev/social-media-automation/pull/23).
 
-Task 27 implementation and local verification are complete.
-Documentation and final merge review are being finalized
-on the `feature/post-management` branch.
+Task 27 was merged through
+[PR #24](https://github.com/frhandev/social-media-automation/pull/24).
+
+Task 28 implements YouTube authorization, protected
+credential persistence, token refresh and connected
+channel presentation.
+
+See [YouTube OAuth Integration](docs/YOUTUBE_OAUTH.md)
+for setup, security controls and verification evidence.
 
 | Capability                               | Status       |
 | ---------------------------------------- | ------------ |
@@ -33,9 +39,9 @@ on the `feature/post-management` branch.
 | Draft creation                           | Implemented  |
 | Draft editing and deletion               | Implemented  |
 | Multi-platform draft content             | Implemented  |
-| YouTube OAuth                            | Planned      |
+| YouTube OAuth                            | Implemented  |
 | Post scheduling                          | Planned      |
-| Social account management                | Planned      |
+| Social account management                | Partial      |
 | Automated publishing                     | Planned      |
 | Calendar integration                     | UI prototype |
 | Analytics                                | UI prototype |
@@ -100,6 +106,25 @@ See [Media Implementation](docs/MEDIA_IMPLEMENTATION.md).
 - Backend-enforced tenant isolation.
 
 See [Post Management](docs/POST_MANAGEMENT.md).
+
+### YouTube OAuth
+
+- Workspace owner authorization.
+- Confirmed email enforcement.
+- Google authorization code flow with PKCE.
+- Single-use OAuth state.
+- YouTube channel identity retrieval.
+- Protected access and refresh token storage.
+- Automatic access token refresh.
+- Refresh token rotation support.
+- Connection and reconnection UI.
+- Workspace-scoped account listing.
+- Dashboard channel integration.
+
+YouTube OAuth prepares credentials for future publishing.
+
+Video publishing, scheduling, disconnect and provider
+revocation remain outside the current milestone.
 
 ## Technology Stack
 
@@ -232,7 +257,17 @@ curl.exe -i http://localhost:3000/api/v1/health/live
 
 ## Testing and Verification
 
-### Latest Local Verification
+### YouTube OAuth Verification
+
+The YouTube integration includes configuration tests,
+PostgreSQL persistence tests, simulated OAuth integration
+tests, token lifecycle tests, authorization security tests
+and controlled Playwright browser scenarios.
+
+See [YouTube OAuth verification](docs/YOUTUBE_OAUTH.md)
+for execution instructions and evidence.
+
+### Historical Post Management Verification
 
 Milestone: TASK 27.05.03
 
@@ -331,6 +366,7 @@ npm run build
 | [Workspace Implementation](docs/WORKSPACE_IMPLEMENTATION.md) | Workspace milestone        |
 | [Media Implementation](docs/MEDIA_IMPLEMENTATION.md)         | Media milestone            |
 | [Post Management](docs/POST_MANAGEMENT.md)                   | Post milestone             |
+| [YouTube OAuth](docs/YOUTUBE_OAUTH.md)                       | OAuth and token lifecycle  |
 
 Module-specific documents contain the latest
 implementation details for their respective modules.
@@ -351,7 +387,9 @@ include historical or planned capabilities.
 
 ## Known Limitations
 
-- Social account OAuth is not implemented.
+- YouTube OAuth is implemented. Other providers remain planned.
+- Disconnect and provider revocation are not yet implemented.
+- Google OAuth Testing mode may require reauthorization after seven days.
 - Scheduling and automated publishing are not implemented.
 - AI-assisted content generation is not implemented.
 - Platform-specific publishing requirements are deferred.
@@ -381,7 +419,8 @@ hardening require separate verification.
 
 ## Next Milestone
 
-After Task 27 is reviewed and merged,
-the next planned implementation is:
+Continue the planned publishing workflow after review
+and merge of the YouTube OAuth milestone.
 
-**TASK 28 — YouTube OAuth Integration**
+Scheduling, publishing and expanded social account
+management remain separate implementation tasks.
