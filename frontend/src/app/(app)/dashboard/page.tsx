@@ -11,19 +11,14 @@ import {
 
 import { Metric } from "@/components/layout/metric";
 import SessionPageHeader from "@/components/layout/SessionPageHeader";
-import { PLATFORMS, PlatformBadge } from "@/components/layout/PlatformBadge";
+import { PlatformBadge } from "@/components/layout/PlatformBadge";
 import { StatusBadge } from "@/components/layout/StatusBadge";
-import SocialAccountStatus from "@/components/SocialAccounts/SocialAccountStatus";
+import DashboardChannels from "@/components/SocialAccounts/DashboardChannels";
 
 import { EmptyState } from "@/components/shared";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
-import {
-  posts,
-  publishingRecords,
-  platformAccounts,
-} from "@/lib/mock-data";
+import { posts, publishingRecords } from "@/lib/mock-data";
 
 import {
   getDashboardMetrics,
@@ -32,7 +27,6 @@ import {
 } from "@/lib/dashboard";
 
 import { formatDate } from "@/lib/helperFunctions";
-import { isAccountConnected } from "@/lib/social-accounts";
 
 export const dynamic = "force-dynamic";
 
@@ -160,53 +154,7 @@ export default async function Dashboard() {
         </div>
 
         <div className="min-w-0 space-y-10">
-          {/* Connected accounts */}
-          <section>
-            <div className="mb-4 flex items-center justify-between gap-3 border-b border-border pb-3">
-              <h2 className="editorial text-xl">Channels</h2>
-
-              <div className="flex items-center gap-3">
-                <Badge variant="outline">
-                  {platformAccounts.filter(isAccountConnected).length}/
-                  {platformAccounts.length}
-                </Badge>
-
-                <Link
-                  href="/social-accounts"
-                  className="inline-flex items-center gap-1 text-xs font-semibold hover:underline"
-                >
-                  Manage
-                  <ArrowUpRight size={13} />
-                </Link>
-              </div>
-            </div>
-
-            <ul className="space-y-3">
-              {platformAccounts.map((account) => {
-                const { icon: Icon, label } = PLATFORMS[account.platform];
-
-                return (
-                  <li
-                    key={account.platform}
-                    className="flex min-w-0 flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4"
-                  >
-                    <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-secondary">
-                      <Icon size={16} />
-                    </span>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold">{label}</p>
-                      <p className="truncate text-xs text-subtle">
-                        {account.account || "No account linked"}
-                      </p>
-                    </div>
-
-                    <SocialAccountStatus status={account.status} />
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          <DashboardChannels />
 
           {/* Dated publishing activity */}
           <section>
